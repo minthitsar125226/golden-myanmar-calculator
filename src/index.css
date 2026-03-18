@@ -6,40 +6,40 @@
 
 @layer base {
   :root {
-    --background: 0 0% 6%;
-    --foreground: 0 0% 95%;
+    --background: 24 60% 10%;
+    --foreground: 43 76% 52%;
 
-    --card: 0 0% 10%;
-    --card-foreground: 0 0% 95%;
+    --card: 24 50% 13%;
+    --card-foreground: 43 76% 52%;
 
-    --popover: 0 0% 10%;
-    --popover-foreground: 0 0% 95%;
+    --popover: 24 50% 13%;
+    --popover-foreground: 43 76% 52%;
 
-    --primary: 46 65% 52%;
-    --primary-foreground: 0 0% 6%;
+    --primary: 43 76% 52%;
+    --primary-foreground: 0 0% 0%;
 
-    --secondary: 0 0% 15%;
-    --secondary-foreground: 0 0% 95%;
+    --secondary: 24 40% 18%;
+    --secondary-foreground: 43 76% 52%;
 
-    --muted: 0 0% 15%;
-    --muted-foreground: 0 0% 60%;
+    --muted: 24 30% 18%;
+    --muted-foreground: 43 40% 45%;
 
-    --accent: 46 30% 30%;
-    --accent-foreground: 0 0% 95%;
+    --accent: 43 30% 30%;
+    --accent-foreground: 43 76% 52%;
 
     --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 95%;
 
-    --border: 0 0% 18%;
-    --input: 0 0% 14%;
-    --ring: 46 65% 52%;
+    --border: 43 50% 25%;
+    --input: 24 45% 15%;
+    --ring: 43 76% 52%;
 
     --radius: 0.75rem;
 
-    --gold: 46 65% 52%;
-    --gold-muted: 46 30% 30%;
-    --surface-1: 0 0% 10%;
-    --surface-2: 0 0% 15%;
+    --gold: 43 76% 52%;
+    --gold-muted: 43 30% 30%;
+    --surface-1: 24 50% 13%;
+    --surface-2: 24 40% 18%;
   }
 }
 
@@ -71,9 +71,16 @@
     padding-bottom: env(safe-area-inset-bottom, 16px);
   }
   .gold-glow {
-    box-shadow: 0 0 0 1px hsl(46 65% 52% / 0.1), 0 4px 12px hsl(0 0% 0% / 0.5);
+    box-shadow: 0 0 0 1px hsl(43 76% 52% / 0.2), 0 4px 12px hsl(0 0% 0% / 0.5);
   }
   .gold-ring {
-    box-shadow: 0 0 0 1px hsl(46 65% 52% / 0.15);
+    box-shadow: 0 0 0 1px hsl(43 76% 52% / 0.2);
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
   }
 }

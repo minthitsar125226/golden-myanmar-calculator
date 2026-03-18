@@ -1,7 +1,8 @@
+import { AppFooter } from '@/components/AppFooter';
+
 export function HomeScreen() {
   return (
     <div className="flex flex-col items-center justify-center min-h-[80vh] px-6 text-center space-y-8">
-      {/* Title */}
       <div className="space-y-3">
         <h1 className="text-3xl font-bold text-primary">
           ✨ မြန်မာ့ရွှေပန်းတိမ်သုံး
@@ -11,7 +12,6 @@ export function HomeScreen() {
         </p>
       </div>
 
-      {/* Video intro */}
       <div className="w-full max-w-sm rounded-xl overflow-hidden gold-glow">
         <video
           autoPlay
@@ -28,7 +28,6 @@ export function HomeScreen() {
         </video>
       </div>
 
-      {/* Quick stats */}
       <div className="grid grid-cols-3 gap-3 w-full max-w-sm">
         {[
           { label: '၁ ကျပ်', value: '16.606g' },
@@ -41,6 +40,16 @@ export function HomeScreen() {
           </div>
         ))}
       </div>
+
+      <div className="bg-card rounded-xl p-4 gold-ring w-full max-w-sm">
+        <p className="text-xs text-muted-foreground mb-2">⚠️ အသိပေးချက်</p>
+        <p className="text-xs text-muted-foreground leading-relaxed">
+          ဤ App ပါ တွက်ချက်မှုများသည် အတတ်နိုင်ဆုံး အမှန်ကန်ဆုံးဖြစ်အောင် ကြိုးစားထားပါသည်။
+          အကယ်၍ အမှားအယွင်း တစ်စုံတစ်ရာ ရှိခဲ့ပါက အသုံးပြုသူ၏ တာဝန်သာ ဖြစ်ပါသည်။
+        </p>
+      </div>
+
+      <AppFooter />
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { fromGramsOld, fromGramsNew, formatWeight } from '@/lib/goldUtils';
+import { AppFooter } from '@/components/AppFooter';
 
 export function GramConverterScreen() {
   const [grams, setGrams] = useState('');
@@ -59,6 +60,8 @@ export function GramConverterScreen() {
           <div className="text-foreground font-mono">1 ကျပ် = 16.329g</div>
         </div>
       </div>
+
+      <AppFooter />
     </div>
   );
 }

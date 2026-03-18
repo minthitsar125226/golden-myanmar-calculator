@@ -4,7 +4,7 @@ import {
   normalizeWeight,
   toGrams,
   formatWeight,
-  fromGrams,
+  fromGramsOld,
   type GoldWeight,
 } from '@/lib/goldUtils';
 import { getGeminiApiKey } from '@/screens/SettingsScreen';

@@ -4,43 +4,99 @@ import {
   emptyWeight,
   addWeights,
   subtractWeights,
-  toGrams,
   calculatePrice,
-  formatWeight,
-  formatMMK,
-  normalizeWeight,
   goldToMoney,
   cashToGold,
   calculateGoldDifference,
   gemToGoldUnits,
-  fromGramsOld,
-  fromGramsNew,
-  weightPerInch,
   waxToGold,
+  weightPerInch,
+  calculateRatiPrice,
+  formatWeight,
+  formatMMK,
+  normalizeWeight,
+  toTotalPoints,
   fromTotalPoints,
   type GoldWeight,
-  type GoldDifferenceResult,
 } from '@/lib/goldUtils';
 import { Plus, Trash2 } from 'lucide-react';
 
-type Mode = 'add' | 'subtract' | 'price' | 'gram' | 'goldToMoney' | 'cashToGold' | 'difference' | 'gem' | 'wax' | 'perInch';
+type SubMenu =
+  | 'goldToMoney'
+  | 'moneyToGold'
+  | 'addSub'
+  | 'perInch'
+  | 'sizing'
+  | 'takeReturn'
+  | 'gem'
+  | 'wax'
+  | 'ratiPrice';
+
+const SUB_MENUS: { id: SubMenu; label: string; icon: string }[] = [
+  { id: 'goldToMoney', label: 'ရွှေ→ငွေ', icon: '💰' },
+  { id: 'moneyToGold', label: 'ငွေ→ရွှေ', icon: '💵' },
+  { id: 'addSub', label: 'ပေါင်း/နုတ်', icon: '⚖️' },
+  { id: 'perInch', label: 'လက်မတွက်', icon: '📏' },
+  { id: 'sizing', label: 'လက်စွပ်/ကောက်', icon: '💍' },
+  { id: 'takeReturn', label: 'အထည်ယူ/အပ်', icon: '📋' },
+  { id: 'gem', label: 'စိန်/ကျောက်', icon: '💎' },
+  { id: 'wax', label: 'ဖယောင်း', icon: '🕯️' },
+  { id: 'ratiPrice', label: 'ရတီဈေး', icon: '💎' },
+];
+
+// Ring size data from Python
+const RING_SIZES: Record<number, number> = {
+  1:13.1,2:13.4,3:13.7,4:14.0,5:14.3,6:14.6,7:15.0,8:15.3,9:15.6,10:15.9,
+  11:16.2,12:16.5,13:16.8,14:17.2,15:17.5,16:17.8,17:18.2,18:18.5,19:18.8,20:19.2,
+  21:19.5,22:19.8,23:20.2,24:20.5,25:20.8,26:21.2,27:21.5,28:21.8,29:22.2,30:22.5,
+};
+
+function mmToInchPae(mm: number): { inches: number; pae: number } {
+  if (mm <= 0) return { inches: 0, pae: 0 };
+  const totalInches = mm / 25.4;
+  const inches = Math.floor(totalInches);
+  const pae = Math.round((totalInches - inches) * 8 * 10) / 10;
+  return { inches, pae };
+}
 
 export function CalculatorScreen() {
-  const [mode, setMode] = useState<Mode>('add');
-  const [weights, setWeights] = useState<GoldWeight[]>([emptyWeight(), emptyWeight()]);
+  const [subMenu, setSubMenu] = useState<SubMenu>('goldToMoney');
+
+  // Shared
   const [marketPrice, setMarketPrice] = useState('');
   const [purity, setPurity] = useState('16');
-  const [wastage, setWastage] = useState<GoldWeight>(emptyWeight());
 
-  // Cash to gold
+  // Gold to Money
+  const [gtmWeight, setGtmWeight] = useState<GoldWeight>(emptyWeight());
+  const [gtmWastage, setGtmWastage] = useState<GoldWeight>(emptyWeight());
+
+  // Money to Gold
   const [cashAmount, setCashAmount] = useState('');
+  const [paeyayValue, setPaeyayValue] = useState('16');
   const [wastageYway, setWastageYway] = useState('');
   const [laborFee, setLaborFee] = useState('');
-  const [paeyayValue, setPaeyayValue] = useState('16');
   const [useWaste, setUseWaste] = useState(true);
   const [useLabor, setUseLabor] = useState(true);
 
-  // Gold difference
+  // Add/Subtract
+  const [addSubMode, setAddSubMode] = useState<'add' | 'sub'>('add');
+  const [weights, setWeights] = useState<GoldWeight[]>([emptyWeight(), emptyWeight()]);
+
+  // Per Inch
+  const [inches, setInches] = useState('');
+  const [ywayPerInch, setYwayPerInch] = useState('');
+  const [pointPerInch, setPointPerInch] = useState('');
+
+  // Length multiplier
+  const [targetInch, setTargetInch] = useState('');
+  const [ratioVal, setRatioVal] = useState('');
+
+  // Sizing
+  const [sizingMode, setSizingMode] = useState<'ring' | 'bangle'>('ring');
+  const [ringSize, setRingSize] = useState(12);
+  const [bangleDiameter, setBangleDiameter] = useState('54');
+
+  // Take/Return
   const [givenWeight, setGivenWeight] = useState<GoldWeight>(emptyWeight());
   const [returnedWeight, setReturnedWeight] = useState<GoldWeight>(emptyWeight());
   const [wasteWeight, setWasteWeight] = useState<GoldWeight>(emptyWeight());
@@ -48,415 +104,395 @@ export function CalculatorScreen() {
   // Gem
   const [carat, setCarat] = useState('');
 
-  // Gram converter
-  const [grams, setGrams] = useState('');
-
   // Wax
   const [waxWeight, setWaxWeight] = useState('');
   const [waxPaeYe, setWaxPaeYe] = useState('14');
 
-  // Per inch
-  const [inches, setInches] = useState('');
-  const [ywayPerInch, setYwayPerInch] = useState('');
-  const [pointPerInch, setPointPerInch] = useState('');
+  // Rati price
+  const [ratiCarat, setRatiCarat] = useState('');
+  const [pricePerRati, setPricePerRati] = useState('');
 
   const updateWeight = (i: number, w: GoldWeight) => {
     const next = [...weights];
     next[i] = w;
     setWeights(next);
   };
-
   const addRow = () => setWeights([...weights, emptyWeight()]);
   const removeRow = (i: number) => {
     if (weights.length <= 2) return;
     setWeights(weights.filter((_, idx) => idx !== i));
   };
 
-  const normalized = weights.map(normalizeWeight);
-  const total =
-    mode === 'subtract'
-      ? (subtractWeights(normalized[0], normalized[1]) ?? emptyWeight())
-      : addWeights(normalized);
+  // Input helper
+  const NumberInput = ({ value, onChange, label, placeholder }: {
+    value: string; onChange: (v: string) => void; label: string; placeholder?: string;
+  }) => (
+    <div>
+      <label className="text-[10px] uppercase tracking-widest text-primary/60 font-medium">{label}</label>
+      <input type="number" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder}
+        className="w-full bg-input gold-ring focus:ring-2 focus:ring-primary/50 rounded-lg p-3 text-foreground font-mono outline-none mt-1" />
+    </div>
+  );
 
-  const totalGrams = toGrams(total);
-  const price = marketPrice ? calculatePrice(total, parseFloat(marketPrice)) : 0;
-
-  const modes: { id: Mode; label: string }[] = [
-    { id: 'add', label: 'ပေါင်း' },
-    { id: 'subtract', label: 'နုတ်' },
-    { id: 'price', label: 'ဈေးတွက်' },
-    { id: 'gram', label: 'ဂရမ်' },
-    { id: 'goldToMoney', label: 'ရွှေ→ငွေ' },
-    { id: 'cashToGold', label: 'ငွေ→ရွှေ' },
-    { id: 'difference', label: 'ခြားနားချက်' },
-    { id: 'gem', label: 'ကျောက်' },
-    { id: 'wax', label: 'ဖယောင်း' },
-    { id: 'perInch', label: 'လက်မ' },
-  ];
-
-  // Compute results for each mode
-  const goldToMoneyResult = mode === 'goldToMoney' && marketPrice
-    ? goldToMoney(weights[0], wastage, parseFloat(marketPrice), parseFloat(purity))
-    : 0;
-
-  const cashToGoldResult = mode === 'cashToGold' && cashAmount && marketPrice
-    ? cashToGold(
-        parseFloat(cashAmount),
-        parseFloat(marketPrice),
-        parseFloat(wastageYway) || 0,
-        parseFloat(laborFee) || 0,
-        parseFloat(paeyayValue),
-        useWaste,
-        useLabor
-      )
-    : null;
-
-  const differenceResult: GoldDifferenceResult | null = mode === 'difference'
-    ? calculateGoldDifference(givenWeight, returnedWeight, wasteWeight)
-    : null;
-
-  const gemResult = mode === 'gem' && carat ? gemToGoldUnits(parseFloat(carat)) : null;
-
-  const gramResultOld = mode === 'gram' && grams ? fromGramsOld(parseFloat(grams)) : null;
-  const gramResultNew = mode === 'gram' && grams ? fromGramsNew(parseFloat(grams)) : null;
-
-  const waxResult = mode === 'wax' && waxWeight
-    ? waxToGold(parseFloat(waxWeight), parseFloat(waxPaeYe))
-    : null;
-
-  const perInchResult = mode === 'perInch' && inches
-    ? weightPerInch(parseFloat(inches), parseFloat(ywayPerInch) || 0, parseFloat(pointPerInch) || 0)
-    : null;
+  const ResultBox = ({ title, children }: { title: string; children: React.ReactNode }) => (
+    <div className="sticky top-0 z-10 bg-card rounded-xl p-4 gold-glow space-y-1">
+      <p className="text-xs text-muted-foreground uppercase tracking-widest">{title}</p>
+      {children}
+    </div>
+  );
 
   return (
     <div className="px-4 pb-28 space-y-4">
-      {/* Mode tabs - scrollable */}
-      <div className="flex gap-1 bg-card rounded-xl p-1 overflow-x-auto no-scrollbar">
-        {modes.map((m) => (
+      {/* Sub-menu tabs - scrollable */}
+      <div className="flex gap-1.5 overflow-x-auto no-scrollbar py-1">
+        {SUB_MENUS.map((m) => (
           <button
             key={m.id}
-            onClick={() => {
-              setMode(m.id);
-              if (m.id === 'subtract') setWeights([emptyWeight(), emptyWeight()]);
-            }}
-            className={`flex-shrink-0 py-2 px-3 text-xs font-medium rounded-lg transition-colors ${
-              mode === m.id
-                ? 'bg-primary text-primary-foreground'
-                : 'text-muted-foreground hover:text-foreground'
+            onClick={() => setSubMenu(m.id)}
+            className={`flex-shrink-0 py-2 px-3 text-xs font-medium rounded-xl transition-all ${
+              subMenu === m.id
+                ? 'bg-primary text-primary-foreground shadow-lg'
+                : 'bg-card text-muted-foreground hover:text-foreground gold-ring'
             }`}
           >
-            {m.label}
+            <span className="mr-1">{m.icon}</span>{m.label}
           </button>
         ))}
       </div>
 
-      {/* === ADD / SUBTRACT === */}
-      {(mode === 'add' || mode === 'subtract') && (
-        <>
-          <div className="sticky top-0 z-10 bg-card rounded-xl p-4 gold-glow space-y-1">
-            <p className="text-xs text-muted-foreground uppercase tracking-widest">ရလဒ်</p>
-            <p className="text-2xl font-bold text-primary font-mono">{formatWeight(total)}</p>
-            <p className="text-sm text-muted-foreground font-mono">{totalGrams.toFixed(3)} ဂရမ်</p>
-            {mode === 'subtract' && subtractWeights(normalized[0], normalized[1]) === null && (
-              <p className="text-sm text-destructive">ပထမအလေးချိန်က ပိုနည်းနေပါသည်</p>
+      {/* ===== ရွှေ → ငွေ (Gold to Money) ===== */}
+      {subMenu === 'goldToMoney' && (() => {
+        const price = parseFloat(marketPrice) || 0;
+        const pur = parseFloat(purity) || 16;
+        const cost = price ? goldToMoney(gtmWeight, gtmWastage, price, pur) : 0;
+        return (
+          <>
+            <ResultBox title={`စုစုပေါင်း ကျသင့်ငွေ (${pur} ပဲရည်)`}>
+              <p className="text-2xl font-bold text-primary font-mono">{formatMMK(cost)} ကျပ်</p>
+            </ResultBox>
+            <div className="bg-card rounded-xl p-4 gold-ring space-y-3">
+              <div className="grid grid-cols-2 gap-2">
+                <NumberInput value={marketPrice} onChange={setMarketPrice} label="ဈေးနှုန်း (၁ ကျပ်သား)" placeholder="10900000" />
+                <div>
+                  <label className="text-[10px] uppercase tracking-widest text-primary/60 font-medium">ပဲရည်</label>
+                  <select value={purity} onChange={(e) => setPurity(e.target.value)}
+                    className="w-full bg-input gold-ring rounded-lg p-3 text-foreground font-mono outline-none mt-1">
+                    {[16, 15, 14.2, 14, 13, 12].map(v => <option key={v} value={v}>{v}</option>)}
+                  </select>
+                </div>
+              </div>
+            </div>
+            <div className="bg-card rounded-xl p-4 gold-ring">
+              <GoldWeightInput value={gtmWeight} onChange={setGtmWeight} label="ရွှေအလေးချိန်" />
+            </div>
+            <div className="bg-card rounded-xl p-4 gold-ring">
+              <GoldWeightInput value={gtmWastage} onChange={setGtmWastage} label="အလျော့တွက် (Wastage)" />
+            </div>
+          </>
+        );
+      })()}
+
+      {/* ===== ငွေ → ရွှေ (Money to Gold) ===== */}
+      {subMenu === 'moneyToGold' && (() => {
+        const result = cashAmount && marketPrice
+          ? cashToGold(
+              parseFloat(cashAmount), parseFloat(marketPrice),
+              parseFloat(wastageYway) || 0, parseFloat(laborFee) || 0,
+              parseFloat(paeyayValue), useWaste, useLabor
+            )
+          : null;
+        return (
+          <>
+            {result && (
+              <ResultBox title="ရရှိမည့် ရွှေအလေးချိန်">
+                <p className="text-2xl font-bold text-primary font-mono">{formatWeight(result)}</p>
+                <p className="text-sm text-muted-foreground">
+                  {result.kyat} ကျပ် {result.pae} ပဲ {result.yway} ရွေး {result.point} ပွိုင့်
+                </p>
+              </ResultBox>
             )}
-          </div>
-
-          {(mode === 'subtract' ? weights.slice(0, 2) : weights).map((w, i) => (
-            <div key={i} className="bg-card rounded-xl p-4 gold-ring relative">
-              {mode !== 'subtract' && weights.length > 2 && (
-                <button
-                  onClick={() => removeRow(i)}
-                  className="absolute top-3 right-3 text-muted-foreground hover:text-destructive transition-colors"
-                >
-                  <Trash2 size={14} />
-                </button>
-              )}
-              <GoldWeightInput
-                value={w}
-                onChange={(v) => updateWeight(i, v)}
-                label={
-                  mode === 'subtract'
-                    ? i === 0 ? 'အလေးချိန် (က)' : 'နုတ်ရန် (ခ)'
-                    : `အလေးချိန် ${i + 1}`
-                }
-              />
+            <div className="bg-card rounded-xl p-4 gold-ring space-y-3">
+              <NumberInput value={cashAmount} onChange={setCashAmount} label="လက်ရှိငွေသား (ကျပ်)" placeholder="1000000" />
+              <div className="grid grid-cols-2 gap-2">
+                <NumberInput value={marketPrice} onChange={setMarketPrice} label="၁၆ ပဲရည်ဈေး" placeholder="10900000" />
+                <div>
+                  <label className="text-[10px] uppercase tracking-widest text-primary/60 font-medium">ပဲရည်</label>
+                  <select value={paeyayValue} onChange={(e) => setPaeyayValue(e.target.value)}
+                    className="w-full bg-input gold-ring rounded-lg p-3 text-foreground font-mono outline-none mt-1">
+                    {[16, 15, 14.2, 14, 13, 12].map(v => <option key={v} value={v}>{v}</option>)}
+                  </select>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <div className="flex items-center gap-3">
+                  <input type="checkbox" checked={useWaste} onChange={(e) => setUseWaste(e.target.checked)} className="accent-primary w-4 h-4" />
+                  <span className="text-sm text-muted-foreground">အလျော့တွက် ထည့်မည်</span>
+                </div>
+                {useWaste && <NumberInput value={wastageYway} onChange={setWastageYway} label="အလျော့ (ရွေး)" placeholder="1" />}
+                <div className="flex items-center gap-3">
+                  <input type="checkbox" checked={useLabor} onChange={(e) => setUseLabor(e.target.checked)} className="accent-primary w-4 h-4" />
+                  <span className="text-sm text-muted-foreground">လက်ခ ထည့်မည်</span>
+                </div>
+                {useLabor && <NumberInput value={laborFee} onChange={setLaborFee} label="လက်ခ (ကျပ်)" placeholder="30000" />}
+              </div>
             </div>
-          ))}
+          </>
+        );
+      })()}
 
-          {mode !== 'subtract' && (
-            <button
-              onClick={addRow}
-              className="w-full flex items-center justify-center gap-2 py-3 rounded-xl border border-dashed border-primary/30 text-primary/70 hover:text-primary hover:border-primary/50 transition-colors text-sm"
-            >
-              <Plus size={16} /> အလေးချိန် ထပ်ထည့်ရန်
-            </button>
-          )}
-        </>
-      )}
-
-      {/* === PRICE === */}
-      {mode === 'price' && (
-        <>
-          <div className="sticky top-0 z-10 bg-card rounded-xl p-4 gold-glow space-y-1">
-            <p className="text-xs text-muted-foreground uppercase tracking-widest">ရလဒ်</p>
-            <p className="text-2xl font-bold text-primary font-mono">{formatWeight(total)}</p>
-            {price > 0 && (
-              <p className="text-lg font-bold text-foreground font-mono">{formatMMK(price)} ကျပ်</p>
+      {/* ===== ပေါင်း / နုတ် (Add/Subtract) ===== */}
+      {subMenu === 'addSub' && (() => {
+        const normalized = weights.map(normalizeWeight);
+        const total = addSubMode === 'sub'
+          ? (subtractWeights(normalized[0], normalized[1]) ?? emptyWeight())
+          : addWeights(normalized);
+        const subFailed = addSubMode === 'sub' && subtractWeights(normalized[0], normalized[1]) === null;
+        return (
+          <>
+            <div className="flex gap-2">
+              {(['add', 'sub'] as const).map(m => (
+                <button key={m} onClick={() => { setAddSubMode(m); if (m === 'sub') setWeights([emptyWeight(), emptyWeight()]); }}
+                  className={`flex-1 py-2 text-sm rounded-lg transition-colors ${addSubMode === m ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground gold-ring'}`}>
+                  {m === 'add' ? '➕ ပေါင်း' : '➖ နုတ်'}
+                </button>
+              ))}
+            </div>
+            <ResultBox title="ရလဒ်">
+              <p className="text-2xl font-bold text-primary font-mono">{formatWeight(total)}</p>
+              {subFailed && <p className="text-sm text-destructive">⚠️ ပထမရွှေချိန် နည်းနေပါသည်</p>}
+            </ResultBox>
+            {(addSubMode === 'sub' ? weights.slice(0, 2) : weights).map((w, i) => (
+              <div key={i} className="bg-card rounded-xl p-4 gold-ring relative">
+                {addSubMode === 'add' && weights.length > 2 && (
+                  <button onClick={() => removeRow(i)} className="absolute top-3 right-3 text-muted-foreground hover:text-destructive"><Trash2 size={14} /></button>
+                )}
+                <GoldWeightInput value={w} onChange={(v) => updateWeight(i, v)}
+                  label={addSubMode === 'sub' ? (i === 0 ? 'ပထမ ရွှေချိန်' : 'နုတ်ရန် ရွှေချိန်') : `အလေးချိန် ${i + 1}`} />
+              </div>
+            ))}
+            {addSubMode === 'add' && (
+              <button onClick={addRow}
+                className="w-full flex items-center justify-center gap-2 py-3 rounded-xl border border-dashed border-primary/30 text-primary/70 hover:text-primary transition-colors text-sm">
+                <Plus size={16} /> ထပ်ထည့်ရန်
+              </button>
             )}
-          </div>
+          </>
+        );
+      })()}
 
-          <div className="bg-card rounded-xl p-4 gold-ring space-y-2">
-            <label className="text-[10px] uppercase tracking-widest text-primary/60 font-medium">
-              ဈေးနှုန်း (၁ ကျပ်သား)
-            </label>
-            <input
-              type="number"
-              value={marketPrice}
-              onChange={(e) => setMarketPrice(e.target.value)}
-              placeholder="e.g. 4500000"
-              className="w-full bg-input gold-ring focus:ring-2 focus:ring-primary/50 rounded-lg p-3 text-foreground text-lg font-mono outline-none"
-            />
-          </div>
+      {/* ===== လက်မအလိုက် ရွှေအလေးချိန် (Weight per Inch) ===== */}
+      {subMenu === 'perInch' && (() => {
+        const result = inches
+          ? weightPerInch(parseFloat(inches), parseFloat(ywayPerInch) || 0, parseFloat(pointPerInch) || 0)
+          : null;
+        // Length multiplier
+        const tIn = parseFloat(targetInch) || 0;
+        const rVal = parseFloat(ratioVal) || 0;
+        const totalIn = tIn * rVal;
+        const feet = Math.floor(totalIn / 12);
+        const remIn = Math.floor(totalIn % 12);
+        return (
+          <>
+            <h3 className="text-sm font-bold text-primary">⚖️ လက်မအလိုက် ရွှေအလေးချိန်</h3>
+            <div className="bg-card rounded-xl p-4 gold-ring space-y-3">
+              <NumberInput value={inches} onChange={setInches} label="အရှည် (လက်မ)" placeholder="20" />
+              <div className="grid grid-cols-2 gap-2">
+                <NumberInput value={ywayPerInch} onChange={setYwayPerInch} label="၁လက်မစာ (ရွေး)" placeholder="0" />
+                <NumberInput value={pointPerInch} onChange={setPointPerInch} label="၁လက်မစာ (Point)" placeholder="0" />
+              </div>
+            </div>
+            {result && (
+              <ResultBox title="စုစုပေါင်း ရွှေအလေးချိန်">
+                <p className="text-2xl font-bold text-primary font-mono">{formatWeight(result)}</p>
+                <p className="text-sm text-muted-foreground font-mono">စုစုပေါင်း {result.totalPts} Point</p>
+              </ResultBox>
+            )}
 
-          {weights.map((w, i) => (
-            <div key={i} className="bg-card rounded-xl p-4 gold-ring relative">
-              {weights.length > 2 && (
-                <button onClick={() => removeRow(i)} className="absolute top-3 right-3 text-muted-foreground hover:text-destructive transition-colors">
-                  <Trash2 size={14} />
+            <div className="border-t border-border my-2" />
+            <h3 className="text-sm font-bold text-primary">📏 အချိုးကျ အလျားမြှောက်စက်</h3>
+            <div className="bg-card rounded-xl p-4 gold-ring space-y-3">
+              <div className="grid grid-cols-2 gap-2">
+                <NumberInput value={targetInch} onChange={setTargetInch} label="မူလ လက်မ" placeholder="20" />
+                <NumberInput value={ratioVal} onChange={setRatioVal} label="အချိုး" placeholder="7" />
+              </div>
+            </div>
+            {tIn > 0 && rVal > 0 && (
+              <ResultBox title="တွက်ချက်မှု ရလဒ်">
+                <p className="text-2xl font-bold text-primary font-mono">{feet} ပေ {remIn} လက်မ</p>
+                <p className="text-sm text-muted-foreground font-mono">စုစုပေါင်း {totalIn} လက်မ</p>
+              </ResultBox>
+            )}
+          </>
+        );
+      })()}
+
+      {/* ===== လက်စွပ်/လက်ကောက် (Sizing) ===== */}
+      {subMenu === 'sizing' && (() => {
+        const ringData = RING_SIZES[ringSize];
+        const circumference = ringData ? ringData * Math.PI : 0;
+        const ringInchPae = mmToInchPae(circumference);
+        const bMM = parseFloat(bangleDiameter) || 0;
+        const bCirc = bMM * Math.PI;
+        const bangleInchPae = mmToInchPae(bCirc);
+        return (
+          <>
+            <div className="flex gap-2">
+              {(['ring', 'bangle'] as const).map(m => (
+                <button key={m} onClick={() => setSizingMode(m)}
+                  className={`flex-1 py-2 text-sm rounded-lg transition-colors ${sizingMode === m ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground gold-ring'}`}>
+                  {m === 'ring' ? '💍 လက်စွပ်' : '📏 လက်ကောက်'}
                 </button>
-              )}
-              <GoldWeightInput value={w} onChange={(v) => updateWeight(i, v)} label={`အလေးချိန် ${i + 1}`} />
+              ))}
             </div>
-          ))}
-          <button
-            onClick={addRow}
-            className="w-full flex items-center justify-center gap-2 py-3 rounded-xl border border-dashed border-primary/30 text-primary/70 hover:text-primary hover:border-primary/50 transition-colors text-sm"
-          >
-            <Plus size={16} /> ထပ်ထည့်ရန်
-          </button>
-        </>
-      )}
 
-      {/* === GRAM CONVERTER === */}
-      {mode === 'gram' && (
-        <>
-          <div className="bg-card rounded-xl p-4 gold-ring space-y-2">
-            <label className="text-[10px] uppercase tracking-widest text-primary/60 font-medium">ဂရမ် ထည့်ပါ</label>
-            <input
-              type="number"
-              value={grams}
-              onChange={(e) => setGrams(e.target.value)}
-              placeholder="e.g. 50"
-              className="w-full bg-input gold-ring focus:ring-2 focus:ring-primary/50 rounded-lg p-3 text-foreground text-lg font-mono outline-none"
-            />
-          </div>
+            {sizingMode === 'ring' && (
+              <>
+                <div className="bg-card rounded-xl p-4 gold-ring space-y-3">
+                  <label className="text-[10px] uppercase tracking-widest text-primary/60 font-medium">
+                    လက်တိုင်း နံပါတ်: {ringSize}
+                  </label>
+                  <input type="range" min={1} max={30} value={ringSize}
+                    onChange={(e) => setRingSize(parseInt(e.target.value))}
+                    className="w-full accent-primary" />
+                </div>
+                {ringData && (
+                  <ResultBox title={`လက်တိုင်း နံပါတ် ${ringSize}`}>
+                    <p className="text-lg font-bold text-foreground">Diameter: {ringData} mm</p>
+                    <p className="text-2xl font-bold text-primary font-mono">
+                      {ringInchPae.inches} လက်မ {ringInchPae.pae} ပဲ
+                    </p>
+                  </ResultBox>
+                )}
+                {/* Size chart */}
+                <div className="bg-card rounded-xl p-3 gold-ring">
+                  <p className="text-xs text-muted-foreground uppercase tracking-widest mb-2">အရွယ်အစားဇယား</p>
+                  <div className="grid grid-cols-5 gap-1 text-center text-xs">
+                    {Object.entries(RING_SIZES).map(([s, d]) => (
+                      <div key={s} className={`py-1.5 rounded ${parseInt(s) === ringSize ? 'bg-primary text-primary-foreground font-bold' : 'bg-muted/30 text-muted-foreground'}`}>
+                        <div>{s}</div>
+                        <div className="text-[9px]">{d}mm</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
 
-          {gramResultOld && (
-            <div className="bg-card rounded-xl p-4 gold-glow space-y-1">
-              <p className="text-xs text-muted-foreground uppercase tracking-widest">ချိန်စနစ်ဟောင်း (16.606g/ကျပ်)</p>
-              <p className="text-xl font-bold text-primary font-mono">{formatWeight(gramResultOld)}</p>
+            {sizingMode === 'bangle' && (
+              <>
+                <div className="bg-card rounded-xl p-4 gold-ring">
+                  <NumberInput value={bangleDiameter} onChange={setBangleDiameter} label="လက်ကောက် အချင်း (mm)" placeholder="54" />
+                </div>
+                {bMM > 0 && (
+                  <ResultBox title="လက်ကောက်အလျား">
+                    <p className="text-2xl font-bold text-primary font-mono">
+                      {bangleInchPae.inches} လက်မ {bangleInchPae.pae} ပဲ
+                    </p>
+                  </ResultBox>
+                )}
+              </>
+            )}
+          </>
+        );
+      })()}
+
+      {/* ===== အထည်ယူ / အထည်အပ် (Take/Return) ===== */}
+      {subMenu === 'takeReturn' && (() => {
+        const diff = calculateGoldDifference(givenWeight, returnedWeight, wasteWeight);
+        return (
+          <>
+            <ResultBox title="ခြားနားချက်">
+              <p className="text-2xl font-bold text-primary font-mono">{formatWeight(diff)}</p>
+              <p className={`text-sm font-bold ${
+                diff.status === 'ပိုအပ်' ? 'text-green-500' :
+                diff.status === 'လိုအပ်' ? 'text-destructive' : 'text-foreground'
+              }`}>
+                {diff.status === 'ကိုက်ညီ' ? '✅ ကိုက်ညီပါသည်' : `${diff.status}ရွှေ`}
+              </p>
+            </ResultBox>
+            <div className="bg-card rounded-xl p-4 gold-ring">
+              <GoldWeightInput value={givenWeight} onChange={setGivenWeight} label="💰 ပေးရွှေ" />
             </div>
-          )}
-          {gramResultNew && (
-            <div className="bg-card rounded-xl p-4 gold-ring space-y-1">
-              <p className="text-xs text-muted-foreground uppercase tracking-widest">ချိန်စနစ်သစ် (16.329g/ကျပ်)</p>
-              <p className="text-xl font-bold text-primary font-mono">{formatWeight(gramResultNew)}</p>
+            <div className="bg-card rounded-xl p-4 gold-ring">
+              <GoldWeightInput value={returnedWeight} onChange={setReturnedWeight} label="💍 ပြန်အပ်ရွှေ (အထည်)" />
             </div>
-          )}
-        </>
-      )}
-
-      {/* === GOLD TO MONEY === */}
-      {mode === 'goldToMoney' && (
-        <>
-          <div className="sticky top-0 z-10 bg-card rounded-xl p-4 gold-glow space-y-1">
-            <p className="text-xs text-muted-foreground uppercase tracking-widest">စုစုပေါင်းတန်ဖိုး</p>
-            <p className="text-2xl font-bold text-primary font-mono">{formatMMK(goldToMoneyResult)} ကျပ်</p>
-          </div>
-
-          <div className="bg-card rounded-xl p-4 gold-ring space-y-3">
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="text-[10px] uppercase tracking-widest text-primary/60 font-medium">ဈေးနှုန်း (၁ ကျပ်သား)</label>
-                <input type="number" value={marketPrice} onChange={(e) => setMarketPrice(e.target.value)} placeholder="4500000"
-                  className="w-full bg-input gold-ring focus:ring-2 focus:ring-primary/50 rounded-lg p-3 text-foreground font-mono outline-none mt-1" />
-              </div>
-              <div>
-                <label className="text-[10px] uppercase tracking-widest text-primary/60 font-medium">ပဲရည် (Purity)</label>
-                <input type="number" value={purity} onChange={(e) => setPurity(e.target.value)} placeholder="16"
-                  className="w-full bg-input gold-ring focus:ring-2 focus:ring-primary/50 rounded-lg p-3 text-foreground font-mono outline-none mt-1" />
-              </div>
+            <div className="bg-card rounded-xl p-4 gold-ring">
+              <GoldWeightInput value={wasteWeight} onChange={setWasteWeight} label="🔥 အလျော့တွက်" />
             </div>
-          </div>
+          </>
+        );
+      })()}
 
-          <div className="bg-card rounded-xl p-4 gold-ring">
-            <GoldWeightInput value={weights[0]} onChange={(v) => updateWeight(0, v)} label="ရွှေအလေးချိန်" />
-          </div>
-          <div className="bg-card rounded-xl p-4 gold-ring">
-            <GoldWeightInput value={wastage} onChange={setWastage} label="အလျော့တွက် (Wastage)" />
-          </div>
-        </>
-      )}
-
-      {/* === CASH TO GOLD === */}
-      {mode === 'cashToGold' && (
-        <>
-          {cashToGoldResult && (
-            <div className="sticky top-0 z-10 bg-card rounded-xl p-4 gold-glow space-y-1">
-              <p className="text-xs text-muted-foreground uppercase tracking-widest">ရရှိမည့် ရွှေအလေးချိန်</p>
-              <p className="text-2xl font-bold text-primary font-mono">{formatWeight(cashToGoldResult)}</p>
+      {/* ===== စိန်/ကျောက် (Gem) ===== */}
+      {subMenu === 'gem' && (() => {
+        const c = parseFloat(carat) || 0;
+        const result = c > 0 ? gemToGoldUnits(c) : null;
+        return (
+          <>
+            <div className="bg-card rounded-xl p-4 gold-ring">
+              <NumberInput value={carat} onChange={setCarat} label="ကာရက် (Carat)" placeholder="1.5" />
             </div>
-          )}
+            {result && (
+              <ResultBox title="ရွှေအလေးချိန်အဖြစ်">
+                <p className="text-2xl font-bold text-primary font-mono">{formatWeight(result)}</p>
+                <p className="text-sm text-muted-foreground font-mono">{result.ratti} ရတီ</p>
+              </ResultBox>
+            )}
+          </>
+        );
+      })()}
 
-          <div className="bg-card rounded-xl p-4 gold-ring space-y-3">
-            <div>
-              <label className="text-[10px] uppercase tracking-widest text-primary/60 font-medium">ငွေပမာဏ</label>
-              <input type="number" value={cashAmount} onChange={(e) => setCashAmount(e.target.value)} placeholder="1000000"
-                className="w-full bg-input gold-ring focus:ring-2 focus:ring-primary/50 rounded-lg p-3 text-foreground font-mono outline-none mt-1" />
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="text-[10px] uppercase tracking-widest text-primary/60 font-medium">ဈေးနှုန်း (၁ ကျပ်သား)</label>
-                <input type="number" value={marketPrice} onChange={(e) => setMarketPrice(e.target.value)} placeholder="4500000"
-                  className="w-full bg-input gold-ring focus:ring-2 focus:ring-primary/50 rounded-lg p-3 text-foreground font-mono outline-none mt-1" />
-              </div>
+      {/* ===== ဖယောင်း (Wax to Gold) ===== */}
+      {subMenu === 'wax' && (() => {
+        const ww = parseFloat(waxWeight) || 0;
+        const baseGrams = ww > 0 ? waxToGold(ww, parseFloat(waxPaeYe)) : null;
+        const sprueGrams = baseGrams !== null ? baseGrams * 1.15 : null;
+        return (
+          <>
+            <div className="bg-card rounded-xl p-4 gold-ring space-y-3">
+              <NumberInput value={waxWeight} onChange={setWaxWeight} label="ဖယောင်းအလေးချိန် (Gram)" placeholder="5" />
               <div>
                 <label className="text-[10px] uppercase tracking-widest text-primary/60 font-medium">ပဲရည်</label>
-                <input type="number" value={paeyayValue} onChange={(e) => setPaeyayValue(e.target.value)} placeholder="16"
-                  className="w-full bg-input gold-ring focus:ring-2 focus:ring-primary/50 rounded-lg p-3 text-foreground font-mono outline-none mt-1" />
+                <select value={waxPaeYe} onChange={(e) => setWaxPaeYe(e.target.value)}
+                  className="w-full bg-input gold-ring rounded-lg p-3 text-foreground font-mono outline-none mt-1">
+                  {[12, 13, 14, 14.2, 15, 15.2, 16].map(v => <option key={v} value={v}>{v} ပဲရည်</option>)}
+                </select>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div className="flex items-center gap-2">
-                <input type="checkbox" checked={useWaste} onChange={(e) => setUseWaste(e.target.checked)} className="accent-primary" />
-                <label className="text-xs text-muted-foreground">အလျော့ (ရွေး)</label>
-                {useWaste && (
-                  <input type="number" value={wastageYway} onChange={(e) => setWastageYway(e.target.value)} placeholder="0"
-                    className="w-16 bg-input gold-ring rounded-lg p-2 text-foreground font-mono outline-none text-sm" />
-                )}
-              </div>
-              <div className="flex items-center gap-2">
-                <input type="checkbox" checked={useLabor} onChange={(e) => setUseLabor(e.target.checked)} className="accent-primary" />
-                <label className="text-xs text-muted-foreground">လုပ်ခ</label>
-                {useLabor && (
-                  <input type="number" value={laborFee} onChange={(e) => setLaborFee(e.target.value)} placeholder="0"
-                    className="w-16 bg-input gold-ring rounded-lg p-2 text-foreground font-mono outline-none text-sm" />
-                )}
-              </div>
-            </div>
-          </div>
-        </>
-      )}
+            {baseGrams !== null && sprueGrams !== null && (
+              <ResultBox title="ရွှေချိန် ခန့်မှန်းချက်">
+                <p className="text-sm text-muted-foreground">အသားတင်: <span className="text-foreground font-mono">{baseGrams.toFixed(2)} ဂရမ်</span></p>
+                <p className="text-sm text-muted-foreground">Sprue 15% ပါ:</p>
+                <p className="text-2xl font-bold text-primary font-mono">{sprueGrams.toFixed(2)} ဂရမ်</p>
+              </ResultBox>
+            )}
+            <p className="text-xs text-muted-foreground px-1">
+              💡 ဤရလဒ်သည် ပျမ်းမျှတွက်ချက်မှုသာဖြစ်ပါသည်။
+            </p>
+          </>
+        );
+      })()}
 
-      {/* === GOLD DIFFERENCE === */}
-      {mode === 'difference' && (
-        <>
-          {differenceResult && (
-            <div className="sticky top-0 z-10 bg-card rounded-xl p-4 gold-glow space-y-1">
-              <p className="text-xs text-muted-foreground uppercase tracking-widest">ခြားနားချက်</p>
-              <p className="text-2xl font-bold text-primary font-mono">{formatWeight(differenceResult)}</p>
-              <p className={`text-sm font-bold ${
-                differenceResult.status === 'ပိုအပ်' ? 'text-green-500' :
-                differenceResult.status === 'လိုအပ်' ? 'text-destructive' : 'text-foreground'
-              }`}>
-                {differenceResult.status}
-              </p>
+      {/* ===== ကာရက်မှ ရတီဈေး (Rati Price) ===== */}
+      {subMenu === 'ratiPrice' && (() => {
+        const c = parseFloat(ratiCarat) || 0;
+        const p = parseFloat(pricePerRati) || 0;
+        const result = c > 0 && p > 0 ? calculateRatiPrice(c, p) : null;
+        return (
+          <>
+            <div className="bg-card rounded-xl p-4 gold-ring space-y-3">
+              <NumberInput value={ratiCarat} onChange={setRatiCarat} label="ကာရက် (ct)" placeholder="5" />
+              <NumberInput value={pricePerRati} onChange={setPricePerRati} label="တစ်ရတီဈေးနှုန်း (ကျပ်)" placeholder="15000" />
             </div>
-          )}
-
-          <div className="bg-card rounded-xl p-4 gold-ring">
-            <GoldWeightInput value={givenWeight} onChange={setGivenWeight} label="ပေးအပ်ရွှေ" />
-          </div>
-          <div className="bg-card rounded-xl p-4 gold-ring">
-            <GoldWeightInput value={returnedWeight} onChange={setReturnedWeight} label="ပြန်အပ်ရွှေ (အထည်)" />
-          </div>
-          <div className="bg-card rounded-xl p-4 gold-ring">
-            <GoldWeightInput value={wasteWeight} onChange={setWasteWeight} label="အလျော့တွက်" />
-          </div>
-        </>
-      )}
-
-      {/* === GEM / CARAT === */}
-      {mode === 'gem' && (
-        <>
-          <div className="bg-card rounded-xl p-4 gold-ring space-y-2">
-            <label className="text-[10px] uppercase tracking-widest text-primary/60 font-medium">ကာရက် (Carat)</label>
-            <input type="number" value={carat} onChange={(e) => setCarat(e.target.value)} placeholder="e.g. 1.5"
-              className="w-full bg-input gold-ring focus:ring-2 focus:ring-primary/50 rounded-lg p-3 text-foreground text-lg font-mono outline-none" />
-          </div>
-
-          {gemResult && (
-            <div className="bg-card rounded-xl p-4 gold-glow space-y-2">
-              <p className="text-xs text-muted-foreground uppercase tracking-widest">ရွှေအလေးချိန်အဖြစ်</p>
-              <p className="text-2xl font-bold text-primary font-mono">{formatWeight(gemResult)}</p>
-              <p className="text-sm text-muted-foreground font-mono">{gemResult.ratti} ရတီ</p>
-            </div>
-          )}
-        </>
-      )}
-
-      {/* === WAX TO GOLD === */}
-      {mode === 'wax' && (
-        <>
-          <div className="bg-card rounded-xl p-4 gold-ring space-y-3">
-            <div>
-              <label className="text-[10px] uppercase tracking-widest text-primary/60 font-medium">ဖယောင်းအလေးချိန် (ဂရမ်)</label>
-              <input type="number" value={waxWeight} onChange={(e) => setWaxWeight(e.target.value)} placeholder="e.g. 5"
-                className="w-full bg-input gold-ring focus:ring-2 focus:ring-primary/50 rounded-lg p-3 text-foreground text-lg font-mono outline-none mt-1" />
-            </div>
-            <div>
-              <label className="text-[10px] uppercase tracking-widest text-primary/60 font-medium">ပဲရည်</label>
-              <select value={waxPaeYe} onChange={(e) => setWaxPaeYe(e.target.value)}
-                className="w-full bg-input gold-ring rounded-lg p-3 text-foreground font-mono outline-none mt-1">
-                {[12, 13, 14, 14.2, 15, 15.2, 16].map(v => (
-                  <option key={v} value={v}>{v} ပဲရည်</option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {waxResult !== null && (
-            <div className="bg-card rounded-xl p-4 gold-glow space-y-1">
-              <p className="text-xs text-muted-foreground uppercase tracking-widest">ရွှေအလေးချိန် (ဂရမ်)</p>
-              <p className="text-2xl font-bold text-primary font-mono">{waxResult.toFixed(2)} ဂရမ်</p>
-            </div>
-          )}
-        </>
-      )}
-
-      {/* === WEIGHT PER INCH === */}
-      {mode === 'perInch' && (
-        <>
-          <div className="bg-card rounded-xl p-4 gold-ring space-y-3">
-            <div>
-              <label className="text-[10px] uppercase tracking-widest text-primary/60 font-medium">လက်မ အရေအတွက်</label>
-              <input type="number" value={inches} onChange={(e) => setInches(e.target.value)} placeholder="e.g. 20"
-                className="w-full bg-input gold-ring focus:ring-2 focus:ring-primary/50 rounded-lg p-3 text-foreground font-mono outline-none mt-1" />
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="text-[10px] uppercase tracking-widest text-primary/60 font-medium">ရွေး / လက်မ</label>
-                <input type="number" value={ywayPerInch} onChange={(e) => setYwayPerInch(e.target.value)} placeholder="0"
-                  className="w-full bg-input gold-ring focus:ring-2 focus:ring-primary/50 rounded-lg p-3 text-foreground font-mono outline-none mt-1" />
-              </div>
-              <div>
-                <label className="text-[10px] uppercase tracking-widest text-primary/60 font-medium">ပွိုင့် / လက်မ</label>
-                <input type="number" value={pointPerInch} onChange={(e) => setPointPerInch(e.target.value)} placeholder="0"
-                  className="w-full bg-input gold-ring focus:ring-2 focus:ring-primary/50 rounded-lg p-3 text-foreground font-mono outline-none mt-1" />
-              </div>
-            </div>
-          </div>
-
-          {perInchResult && (
-            <div className="bg-card rounded-xl p-4 gold-glow space-y-1">
-              <p className="text-xs text-muted-foreground uppercase tracking-widest">စုစုပေါင်း အလေးချိန်</p>
-              <p className="text-2xl font-bold text-primary font-mono">{formatWeight(perInchResult)}</p>
-              <p className="text-sm text-muted-foreground font-mono">စုစုပေါင်း {perInchResult.totalPts} ပွိုင့်</p>
-            </div>
-          )}
-        </>
-      )}
+            {result && (
+              <ResultBox title="ရလဒ်">
+                <p className="text-lg text-foreground font-mono">{result.ratiTotal.toFixed(2)} ရတီ</p>
+                <p className="text-2xl font-bold text-primary font-mono">{formatMMK(result.totalPrice)} ကျပ်</p>
+              </ResultBox>
+            )}
+          </>
+        );
+      })()}
     </div>
   );
 }

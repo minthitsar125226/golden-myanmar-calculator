@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { GoldWeightInput } from '@/components/GoldWeightInput';
+import { AppFooter } from '@/components/AppFooter';
 import {
   emptyWeight,
   addWeights,

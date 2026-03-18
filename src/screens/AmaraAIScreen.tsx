@@ -4,7 +4,7 @@ import {
   normalizeWeight,
   toGrams,
   formatWeight,
-  fromGrams,
+  fromGramsOld,
   type GoldWeight,
 } from '@/lib/goldUtils';
 import { getGeminiApiKey } from '@/screens/SettingsScreen';
@@ -32,7 +32,7 @@ function parseGoldQueryLocally(input: string): string | null {
   const gramMatch = lower.match(/(\d+(?:\.\d+)?)\s*(?:gram|ဂရမ်|g\b)/);
   if (gramMatch) {
     const grams = parseFloat(gramMatch[1]);
-    const w = fromGrams(grams);
+    const w = fromGramsOld(grams);
     return `${grams} ဂရမ် = ${formatWeight(w)} ဖြစ်ပါတယ်။`;
   }
 

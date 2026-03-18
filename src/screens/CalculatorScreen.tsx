@@ -548,6 +548,8 @@ export function CalculatorScreen() {
           </>
         );
       })()}
+
+      <AppFooter />
     </div>
   );
 }

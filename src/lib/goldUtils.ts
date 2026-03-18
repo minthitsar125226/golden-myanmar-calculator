@@ -118,21 +118,28 @@ export interface GoldDifferenceResult extends GoldWeight {
   status: 'ပိုအပ်' | 'လိုအပ်' | 'ကိုက်ညီ';
 }
 
+/** Gold difference using Python's 1200/75/10 point system */
 export function calculateGoldDifference(
   given: GoldWeight,
   returned: GoldWeight,
   waste: GoldWeight
 ): GoldDifferenceResult {
-  const givenTotal = toTotalPoints(given);
-  const returnTotal = toTotalPoints(returned);
-  const wasteTotal = toTotalPoints(waste);
+  // Python: (k * 1200) + (p * 75) + (y * 10) + pt
+  const toPoints = (w: GoldWeight) => (w.kyat * 1200) + (w.pae * 75) + (w.yway * 10) + w.point;
+  
+  const givenTotal = toPoints(given);
+  const returnTotal = toPoints(returned);
+  const wasteTotal = toPoints(waste);
   const actualReturn = returnTotal + wasteTotal;
 
   const diff = actualReturn - givenTotal;
   const absDiff = Math.abs(diff);
 
   return {
-    ...fromTotalPoints(absDiff),
+    kyat: Math.floor(absDiff / 1200),
+    pae: Math.floor((absDiff % 1200) / 75),
+    yway: Math.floor((absDiff % 75) / 10),
+    point: Math.round((absDiff % 10) * 10) / 10,
     status: diff > 0 ? 'ပိုအပ်' : diff < 0 ? 'လိုအပ်' : 'ကိုက်ညီ',
   };
 }

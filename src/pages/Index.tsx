@@ -4,6 +4,7 @@ import { HomeScreen } from '@/screens/HomeScreen';
 import { CalculatorScreen } from '@/screens/CalculatorScreen';
 import { AmaraAIScreen } from '@/screens/AmaraAIScreen';
 import { SizingScreen } from '@/screens/SizingScreen';
+import { SettingsScreen } from '@/screens/SettingsScreen';
 
 const Index = () => {
   const [tab, setTab] = useState<TabId>('home');
@@ -14,6 +15,7 @@ const Index = () => {
       {tab === 'ai' && <AmaraAIScreen />}
       {tab === 'calculator' && <CalculatorScreen />}
       {tab === 'sizing' && <SizingScreen />}
+      {tab === 'settings' && <SettingsScreen />}
       <BottomNav active={tab} onChange={setTab} />
     </div>
   );

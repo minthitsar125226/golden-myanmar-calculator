@@ -3,7 +3,7 @@ import { BottomNav, type TabId } from '@/components/BottomNav';
 import { HomeScreen } from '@/screens/HomeScreen';
 import { CalculatorScreen } from '@/screens/CalculatorScreen';
 import { AmaraAIScreen } from '@/screens/AmaraAIScreen';
-import { SizingScreen } from '@/screens/SizingScreen';
+import { GramConverterScreen } from '@/screens/GramConverterScreen';
 import { SettingsScreen } from '@/screens/SettingsScreen';
 
 const Index = () => {
@@ -14,7 +14,7 @@ const Index = () => {
       {tab === 'home' && <HomeScreen />}
       {tab === 'ai' && <AmaraAIScreen />}
       {tab === 'calculator' && <CalculatorScreen />}
-      {tab === 'sizing' && <SizingScreen />}
+      {tab === 'gram' && <GramConverterScreen />}
       {tab === 'settings' && <SettingsScreen />}
       <BottomNav active={tab} onChange={setTab} />
     </div>

@@ -328,12 +328,26 @@ export function CalculatorScreen() {
 
       {/* ===== လက်စွပ်/လက်ကောက် (Sizing) ===== */}
       {subMenu === 'sizing' && (() => {
+        const BANGLE_SIZES: { label: string; mm: number }[] = [
+          { label: '1.0', mm: 48 },
+          { label: '1.2', mm: 51 },
+          { label: '1.4', mm: 54 },
+          { label: '1.6', mm: 57 },
+          { label: '1.8', mm: 60 },
+          { label: '2.0', mm: 63.5 },
+        ];
         const ringData = RING_SIZES[ringSize];
         const circumference = ringData ? ringData * Math.PI : 0;
         const ringInchPae = mmToInchPae(circumference);
         const bMM = parseFloat(bangleDiameter) || 0;
         const bCirc = bMM * Math.PI;
         const bangleInchPae = mmToInchPae(bCirc);
+        
+        // Visual circle: scale diameter for mobile display
+        const displayDiameter = sizingMode === 'ring'
+          ? Math.min((ringData || 17) * 10, 220)
+          : Math.min(bMM * 2.5, 220);
+
         return (
           <>
             <div className="flex gap-2">
@@ -345,6 +359,28 @@ export function CalculatorScreen() {
               ))}
             </div>
 
+            {/* Visual circle display */}
+            <div className="flex flex-col items-center gap-3">
+              <div className="relative flex items-center justify-center" style={{ height: 240 }}>
+                <div
+                  className="rounded-full border-2 border-primary/80 transition-all duration-200"
+                  style={{
+                    width: displayDiameter,
+                    height: displayDiameter,
+                    boxShadow: '0 0 30px hsl(43 76% 52% / 0.15), inset 0 0 20px hsl(43 76% 52% / 0.05)',
+                  }}
+                />
+                <div className="absolute text-center">
+                  <p className="text-2xl font-bold text-primary font-mono">
+                    {sizingMode === 'ring' ? `${ringData || 0} mm` : `${bMM} mm`}
+                  </p>
+                  {sizingMode === 'ring' && (
+                    <p className="text-sm text-muted-foreground">Size {ringSize}</p>
+                  )}
+                </div>
+              </div>
+            </div>
+
             {sizingMode === 'ring' && (
               <>
                 <div className="bg-card rounded-xl p-4 gold-ring space-y-3">
@@ -354,6 +390,9 @@ export function CalculatorScreen() {
                   <input type="range" min={1} max={30} value={ringSize}
                     onChange={(e) => setRingSize(parseInt(e.target.value))}
                     className="w-full accent-primary" />
+                  <div className="flex justify-between text-[10px] text-muted-foreground font-mono">
+                    <span>1</span><span>30</span>
+                  </div>
                 </div>
                 {ringData && (
                   <ResultBox title={`လက်တိုင်း နံပါတ် ${ringSize}`}>
@@ -390,6 +429,21 @@ export function CalculatorScreen() {
                     </p>
                   </ResultBox>
                 )}
+                {/* Burmese bangle size chart */}
+                <div className="bg-card rounded-xl p-3 gold-ring">
+                  <p className="text-xs text-muted-foreground uppercase tracking-widest mb-2">မြန်မာ လက်ကောက် ဆိုဒ်ဇယား</p>
+                  <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                    {BANGLE_SIZES.map((bs) => (
+                      <div key={bs.label}
+                        className={`py-2 rounded-lg ${Math.abs(bMM - bs.mm) < 2 ? 'bg-primary text-primary-foreground font-bold' : 'bg-muted/30 text-muted-foreground'}`}
+                        onClick={() => setBangleDiameter(String(bs.mm))}
+                      >
+                        <div className="font-bold">ဆိုဒ် {bs.label}</div>
+                        <div className="text-[10px]">{bs.mm} mm</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </>
             )}
           </>

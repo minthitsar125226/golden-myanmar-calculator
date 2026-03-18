@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Settings, Eye, EyeOff, Check, ExternalLink } from 'lucide-react';
+import { AppFooter } from '@/components/AppFooter';
 
 const API_KEY_STORAGE_KEY = 'gemini_api_key';
 
@@ -44,7 +45,6 @@ export function SettingsScreen() {
 
   return (
     <div className="px-4 py-6 space-y-6 h-[calc(100vh-80px)] overflow-y-auto">
-      {/* Header */}
       <div className="flex items-center gap-3">
         <div className="w-10 h-10 rounded-xl bg-primary/20 flex items-center justify-center">
           <Settings size={20} className="text-primary" />
@@ -55,7 +55,6 @@ export function SettingsScreen() {
         </div>
       </div>
 
-      {/* API Key Section */}
       <div className="bg-card rounded-2xl p-5 space-y-4 border border-border">
         <div className="space-y-1">
           <h2 className="text-sm font-semibold text-foreground">Google Gemini API Key</h2>
@@ -64,7 +63,6 @@ export function SettingsScreen() {
           </p>
         </div>
 
-        {/* Input */}
         <div className="relative">
           <input
             type={showKey ? 'text' : 'password'}
@@ -81,7 +79,6 @@ export function SettingsScreen() {
           </button>
         </div>
 
-        {/* Buttons */}
         <div className="flex gap-2">
           <button
             onClick={handleSave}
@@ -100,7 +97,6 @@ export function SettingsScreen() {
           )}
         </div>
 
-        {/* Status */}
         {hasExisting && (
           <div className="flex items-center gap-2 text-xs text-emerald-500">
             <div className="w-2 h-2 rounded-full bg-emerald-500" />
@@ -109,7 +105,6 @@ export function SettingsScreen() {
         )}
       </div>
 
-      {/* Help */}
       <div className="bg-card rounded-2xl p-5 space-y-3 border border-border">
         <h2 className="text-sm font-semibold text-foreground">API Key ရယူနည်း</h2>
         <ol className="text-xs text-muted-foreground space-y-2 list-decimal list-inside">
@@ -128,10 +123,11 @@ export function SettingsScreen() {
         </a>
       </div>
 
-      {/* Note */}
       <p className="text-[10px] text-muted-foreground text-center px-4">
-        သင့် API Key ကို ဤစက်ပေါ်တွင်သာ သိမ်းဆည်းထားပြီး မည်သည့်နေရာသို့မျှ မပို့ပါ။
+        🛡️ သင့် API Key ကို ဤစက်ပေါ်တွင်သာ သိမ်းဆည်းထားပြီး မည်သည့်နေရာသို့မျှ မပို့ပါ။
       </p>
+
+      <AppFooter />
     </div>
   );
 }

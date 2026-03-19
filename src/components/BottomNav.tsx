@@ -1,8 +1,7 @@
-import { Home, Sparkles, Calculator, Scale, Settings } from 'lucide-react';
+import { Home, Calculator, Scale, Settings } from 'lucide-react';
 
 const items = [
   { id: 'home' as const, icon: Home, label: 'ပင်မ' },
-  { id: 'ai' as const, icon: Sparkles, label: 'အမရာ' },
   { id: 'calculator' as const, icon: Calculator, label: 'ရွှေတွက်' },
   { id: 'gram' as const, icon: Scale, label: 'ဂရမ်' },
   { id: 'settings' as const, icon: Settings, label: 'ဆက်တင်' },

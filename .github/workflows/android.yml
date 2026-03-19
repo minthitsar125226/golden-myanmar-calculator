@@ -1,51 +1,28 @@
 name: Build Android APK
-
 on:
   push:
-    branches: [main]
+    branches: [ main ]
+  workflow_dispatch: # ဒီစာကြောင်းက Manual ခလုတ် ပေါ်လာအောင် လုပ်ပေးတာပါ
 
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 20
-
-      - name: Setup Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Install dependencies
+      - name: Install Dependencies
         run: npm install
-
-      - name: Build web project
+      - name: Build Web Project
         run: npm run build
-
-      - name: Verify Capacitor setup
-        run: npx cap --version
-
-      - name: Prepare Android platform
+      - name: Setup Capacitor
         run: |
-          if [ ! -d android ]; then
-            npx cap add android
-          fi
           npx cap sync android
-
-      - name: Build debug APK
-        working-directory: android
+      - name: Build APK
         run: |
-          chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace --no-daemon
-
-      - name: Upload APK artifact
+          cd android && chmod +x gradlew && ./gradlew assembleDebug
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: GoldenMyanmarCalc-APK

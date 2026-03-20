@@ -130,7 +130,7 @@ export function CalculatorScreen() {
   }) => (
     <div>
       <label className="text-[10px] uppercase tracking-widest text-primary/60 font-medium">{label}</label>
-      <input type="number" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder}
+      <input type="number" inputMode="decimal" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder}
         className="w-full bg-input gold-ring focus:ring-2 focus:ring-primary/50 rounded-lg p-3 text-foreground font-mono outline-none mt-1" />
     </div>
   );

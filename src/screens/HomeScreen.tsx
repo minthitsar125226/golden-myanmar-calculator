@@ -1,9 +1,11 @@
 import { AppFooter } from '@/components/AppFooter';
+import hintharLogo from '@/assets/hinthar-logo.png';
 
 export function HomeScreen() {
   return (
-    <div className="flex flex-col items-center justify-center min-h-[80vh] px-6 text-center space-y-8">
+    <div className="flex flex-col items-center justify-center min-h-[80vh] px-6 text-center space-y-6">
       <div className="space-y-3">
+        <img src={hintharLogo} alt="ဟင်္သါချိန်ခွင်" className="w-20 h-20 mx-auto drop-shadow-[0_0_12px_hsl(43_76%_52%/0.4)]" />
         <h1 className="text-3xl font-bold text-primary">
           ✨ မြန်မာ့ရွှေပန်းတိမ်သုံး
         </h1>

@@ -1,11 +1,21 @@
 import { useState, useEffect } from 'react';
-import { Settings, Eye, EyeOff, Check, ExternalLink } from 'lucide-react';
+import { Settings, Eye, EyeOff, Check, ExternalLink, Sun, Moon, Globe } from 'lucide-react';
 import { AppFooter } from '@/components/AppFooter';
 
 const API_KEY_STORAGE_KEY = 'gemini_api_key';
+const THEME_STORAGE_KEY = 'app_theme';
+const LANG_STORAGE_KEY = 'app_language';
 
 export function getGeminiApiKey(): string | null {
   return localStorage.getItem(API_KEY_STORAGE_KEY);
+}
+
+export function getAppTheme(): 'dark' | 'light' {
+  return (localStorage.getItem(THEME_STORAGE_KEY) as 'dark' | 'light') || 'dark';
+}
+
+export function getAppLanguage(): 'my' | 'en' {
+  return (localStorage.getItem(LANG_STORAGE_KEY) as 'my' | 'en') || 'my';
 }
 
 export function SettingsScreen() {
@@ -13,6 +23,8 @@ export function SettingsScreen() {
   const [showKey, setShowKey] = useState(false);
   const [saved, setSaved] = useState(false);
   const [hasExisting, setHasExisting] = useState(false);
+  const [theme, setTheme] = useState<'dark' | 'light'>(getAppTheme());
+  const [language, setLanguage] = useState<'my' | 'en'>(getAppLanguage());
 
   useEffect(() => {
     const stored = localStorage.getItem(API_KEY_STORAGE_KEY);
@@ -43,24 +55,94 @@ export function SettingsScreen() {
     setTimeout(() => setSaved(false), 2000);
   };
 
+  const toggleTheme = () => {
+    const next = theme === 'dark' ? 'light' : 'dark';
+    setTheme(next);
+    localStorage.setItem(THEME_STORAGE_KEY, next);
+    // For now just store preference - full theme switching would need CSS variable changes
+  };
+
+  const toggleLanguage = () => {
+    const next = language === 'my' ? 'en' : 'my';
+    setLanguage(next);
+    localStorage.setItem(LANG_STORAGE_KEY, next);
+  };
+
+  const t = {
+    title: language === 'my' ? 'ဆက်တင်များ' : 'Settings',
+    subtitle: language === 'my' ? 'App စီမံခန့်ခွဲမှု' : 'App Configuration',
+    apiTitle: 'Google Gemini API Key',
+    apiDesc: language === 'my' ? 'အမရာ AI လမ်းညွှန်အတွက် Gemini API Key ထည့်သွင်းပါ။' : 'Enter your Gemini API Key for the Amara AI assistant.',
+    save: language === 'my' ? 'သိမ်းဆည်းမည်' : 'Save',
+    saved: language === 'my' ? 'သိမ်းဆည်းပြီး' : 'Saved',
+    clear: language === 'my' ? 'ဖျက်မည်' : 'Clear',
+    connected: language === 'my' ? 'API Key ချိတ်ဆက်ထားပြီး' : 'API Key connected',
+    howTo: language === 'my' ? 'API Key ရယူနည်း' : 'How to get API Key',
+    goTo: language === 'my' ? 'Google AI Studio သို့ သွားမည်' : 'Go to Google AI Studio',
+    privacy: language === 'my' ? '🛡️ သင့် API Key ကို ဤစက်ပေါ်တွင်သာ သိမ်းဆည်းထားပြီး မည်သည့်နေရာသို့မျှ မပို့ပါ။' : '🛡️ Your API Key is stored only on this device and never sent anywhere.',
+    appearance: language === 'my' ? 'အသွင်အပြင်' : 'Appearance',
+    darkMode: language === 'my' ? 'အမှောင်မုဒ်' : 'Dark Mode',
+    lightMode: language === 'my' ? 'အလင်းမုဒ်' : 'Light Mode',
+    lang: language === 'my' ? 'ဘာသာစကား' : 'Language',
+  };
+
   return (
-    <div className="px-4 py-6 space-y-6 h-[calc(100vh-80px)] overflow-y-auto">
+    <div className="px-4 py-6 space-y-4 h-[calc(100vh-80px)] overflow-y-auto">
       <div className="flex items-center gap-3">
         <div className="w-10 h-10 rounded-xl bg-primary/20 flex items-center justify-center">
           <Settings size={20} className="text-primary" />
         </div>
         <div>
-          <h1 className="text-lg font-bold text-foreground">ဆက်တင်များ</h1>
-          <p className="text-xs text-muted-foreground">API Key စီမံခန့်ခွဲမှု</p>
+          <h1 className="text-lg font-bold text-foreground">{t.title}</h1>
+          <p className="text-xs text-muted-foreground">{t.subtitle}</p>
         </div>
       </div>
 
+      {/* Appearance Toggle */}
+      <div className="bg-card rounded-2xl p-4 border border-border space-y-3">
+        <h2 className="text-sm font-semibold text-foreground">{t.appearance}</h2>
+        <button
+          onClick={toggleTheme}
+          className="w-full flex items-center justify-between py-3 px-4 bg-input rounded-xl"
+        >
+          <div className="flex items-center gap-3">
+            {theme === 'dark' ? <Moon size={18} className="text-primary" /> : <Sun size={18} className="text-primary" />}
+            <span className="text-sm text-foreground">{theme === 'dark' ? t.darkMode : t.lightMode}</span>
+          </div>
+          <div className={`w-10 h-6 rounded-full transition-colors relative ${theme === 'dark' ? 'bg-primary' : 'bg-muted'}`}>
+            <div className={`absolute top-1 w-4 h-4 rounded-full bg-primary-foreground transition-transform ${theme === 'dark' ? 'left-5' : 'left-1'}`} />
+          </div>
+        </button>
+      </div>
+
+      {/* Language Switcher */}
+      <div className="bg-card rounded-2xl p-4 border border-border space-y-3">
+        <h2 className="text-sm font-semibold text-foreground">{t.lang}</h2>
+        <div className="flex gap-2">
+          {[
+            { id: 'my' as const, label: 'မြန်မာ', flag: '🇲🇲' },
+            { id: 'en' as const, label: 'English', flag: '🇬🇧' },
+          ].map((l) => (
+            <button
+              key={l.id}
+              onClick={() => { setLanguage(l.id); localStorage.setItem(LANG_STORAGE_KEY, l.id); }}
+              className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-medium transition-all ${
+                language === l.id
+                  ? 'bg-primary text-primary-foreground'
+                  : 'bg-input text-muted-foreground gold-ring'
+              }`}
+            >
+              <span>{l.flag}</span> {l.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* API Key */}
       <div className="bg-card rounded-2xl p-5 space-y-4 border border-border">
         <div className="space-y-1">
-          <h2 className="text-sm font-semibold text-foreground">Google Gemini API Key</h2>
-          <p className="text-xs text-muted-foreground">
-            အမရာ AI လမ်းညွှန်အတွက် Gemini API Key ထည့်သွင်းပါ။
-          </p>
+          <h2 className="text-sm font-semibold text-foreground">{t.apiTitle}</h2>
+          <p className="text-xs text-muted-foreground">{t.apiDesc}</p>
         </div>
 
         <div className="relative">
@@ -85,14 +167,14 @@ export function SettingsScreen() {
             className="flex-1 bg-primary text-primary-foreground py-2.5 rounded-xl text-sm font-medium hover:opacity-90 transition-opacity flex items-center justify-center gap-2"
           >
             {saved ? <Check size={16} /> : null}
-            {saved ? 'သိမ်းဆည်းပြီး' : 'သိမ်းဆည်းမည်'}
+            {saved ? t.saved : t.save}
           </button>
           {hasExisting && (
             <button
               onClick={handleClear}
               className="px-4 py-2.5 rounded-xl text-sm text-destructive border border-destructive/30 hover:bg-destructive/10 transition-colors"
             >
-              ဖျက်မည်
+              {t.clear}
             </button>
           )}
         </div>
@@ -100,13 +182,13 @@ export function SettingsScreen() {
         {hasExisting && (
           <div className="flex items-center gap-2 text-xs text-emerald-500">
             <div className="w-2 h-2 rounded-full bg-emerald-500" />
-            API Key ချိတ်ဆက်ထားပြီး
+            {t.connected}
           </div>
         )}
       </div>
 
       <div className="bg-card rounded-2xl p-5 space-y-3 border border-border">
-        <h2 className="text-sm font-semibold text-foreground">API Key ရယူနည်း</h2>
+        <h2 className="text-sm font-semibold text-foreground">{t.howTo}</h2>
         <ol className="text-xs text-muted-foreground space-y-2 list-decimal list-inside">
           <li>Google AI Studio သို့ သွားပါ</li>
           <li>"Get API Key" ကို နှိပ်ပါ</li>
@@ -119,13 +201,11 @@ export function SettingsScreen() {
           rel="noopener noreferrer"
           className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline"
         >
-          Google AI Studio သို့ သွားမည် <ExternalLink size={12} />
+          {t.goTo} <ExternalLink size={12} />
         </a>
       </div>
 
-      <p className="text-[10px] text-muted-foreground text-center px-4">
-        🛡️ သင့် API Key ကို ဤစက်ပေါ်တွင်သာ သိမ်းဆည်းထားပြီး မည်သည့်နေရာသို့မျှ မပို့ပါ။
-      </p>
+      <p className="text-[10px] text-muted-foreground text-center px-4">{t.privacy}</p>
 
       <AppFooter />
     </div>

@@ -112,6 +112,7 @@ export function CalculatorScreen() {
   // Rati price
   const [ratiCarat, setRatiCarat] = useState('');
   const [pricePerRati, setPricePerRati] = useState('');
+  const [rattiPerCarat, setRattiPerCarat] = useState('');
 
   const updateWeight = (i: number, w: GoldWeight) => {
     const next = [...weights];
@@ -533,13 +534,19 @@ export function CalculatorScreen() {
       {subMenu === 'ratiPrice' && (() => {
         const c = parseFloat(ratiCarat) || 0;
         const p = parseFloat(pricePerRati) || 0;
-        const result = c > 0 && p > 0 ? calculateRatiPrice(c, p) : null;
+        const rattiFactor = parseFloat(rattiPerCarat);
+        const result = c > 0 && p > 0 && Number.isFinite(rattiFactor) && rattiFactor > 0
+          ? calculateRatiPrice(c, p, rattiFactor) : null;
         return (
           <>
             <div className="bg-card rounded-xl p-4 gold-ring space-y-3">
               <NumberInput value={ratiCarat} onChange={setRatiCarat} label="ကာရက် (ct)" placeholder="5" />
               <NumberInput value={pricePerRati} onChange={setPricePerRati} label="တစ်ရတီဈေးနှုန်း (ကျပ်)" placeholder="15000" />
+              <NumberInput value={rattiPerCarat} onChange={setRattiPerCarat} label="၁ ကာရက်လျှင် ရတီ (ဆိုင်စံနှုန်း)" placeholder="ဆိုင်မှ အတည်ပြုထားသောနှုန်း" />
             </div>
+            {!result && (
+              <p className="text-xs text-muted-foreground px-1">ကာရက်မှ ရတီသို့ ပြောင်းရန် ဆိုင်၏ ရတီစံနှုန်းကို ထည့်သွင်းအတည်ပြုပါ။</p>
+            )}
             {result && (
               <ResultBox title="ရလဒ်">
                 <p className="text-lg text-foreground font-mono">{result.ratiTotal.toFixed(2)} ရတီ</p>

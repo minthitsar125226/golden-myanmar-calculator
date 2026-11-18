@@ -10,6 +10,17 @@ function ControlledGoldWeightInput() {
 }
 
 describe('GoldWeightInput focus behavior', () => {
+  it('appends custom keypad digits once per tap', () => {
+    render(<ControlledGoldWeightInput />);
+    const kyatInput = screen.getAllByPlaceholderText('0')[0];
+    kyatInput.focus();
+
+    fireEvent.click(screen.getByRole('button', { name: '1' }));
+    fireEvent.click(screen.getByRole('button', { name: '2' }));
+
+    expect(kyatInput).toHaveValue(12);
+  });
+
   it('keeps the selected unit field focused when its value changes', () => {
     render(<ControlledGoldWeightInput />);
     const kyatInput = screen.getAllByPlaceholderText('0')[0];

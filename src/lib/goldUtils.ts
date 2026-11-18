@@ -1,13 +1,24 @@
+/**
+ * Production calculation core for Myanmar goldsmith workflows.
+ *
+ * Canonical units:
+ *   1 kyat = 16 pae = 128 yway = 1,280 points
+ *   1 pae = 80 points; 1 yway = 10 points
+ *
+ * Monetary functions assume goldPrice16Pae is the market price for one
+ * kyat (16 pae) at 16-pae purity. Purity is expressed on a 0..16 scale.
+ */
 export const UNITS = {
   KYAT_TO_PAE: 16,
   PAE_TO_YWAY: 8,
   YWAY_TO_POINT: 10,
   KYAT_TO_GRAM_OLD: 16.606,
   KYAT_TO_GRAM_NEW: 16.329,
-  POINTS_PER_KYAT: 1280, // 16 * 8 * 10
-  POINTS_PER_PAE: 80,    // 8 * 10
+  POINTS_PER_KYAT: 1280,
+  POINTS_PER_PAE: 80,
   POINTS_PER_YWAY: 10,
-};
+  CARAT_TO_GRAM: 0.2,
+} as const;
 
 export interface GoldWeight {
   kyat: number;
@@ -16,222 +27,193 @@ export interface GoldWeight {
   point: number;
 }
 
-/** Convert weight to total points: 1K=1280pt, 1P=80pt, 1Y=10pt */
-export function toTotalPoints(w: GoldWeight): number {
-  return (((w.kyat * 16 + w.pae) * 8 + w.yway) * 10) + w.point;
+export type GramStandard = 'old' | 'new';
+
+const round1 = (value: number): number => Math.round((value + Number.EPSILON) * 10) / 10;
+
+function assertFinite(name: string, value: number): void {
+  if (!Number.isFinite(value)) throw new RangeError(`${name} must be a finite number`);
+}
+function assertNonNegative(name: string, value: number): void {
+  assertFinite(name, value);
+  if (value < 0) throw new RangeError(`${name} must not be negative`);
+}
+function assertWeight(weight: GoldWeight, name = 'weight'): void {
+  if (!weight || typeof weight !== 'object') throw new TypeError(`${name} is required`);
+  for (const key of ['kyat', 'pae', 'yway', 'point'] as const) {
+    assertNonNegative(`${name}.${key}`, weight[key]);
+  }
+}
+function assertPositive(name: string, value: number): void {
+  assertFinite(name, value);
+  if (value <= 0) throw new RangeError(`${name} must be greater than zero`);
 }
 
-/** Convert total points back to Kyat/Pae/Yway/Point (matching Python pts_to_gold) */
+/** Convert a normalized or overflow-form weight to canonical points. */
+export function toTotalPoints(w: GoldWeight): number {
+  assertWeight(w);
+  return round1((((w.kyat * 16 + w.pae) * 8 + w.yway) * 10) + w.point);
+}
+
+/** Convert canonical points to kyat/pae/yway/point, rounded to 0.1 point. */
 export function fromTotalPoints(totalPts: number): GoldWeight {
-  const point = Math.round((totalPts % 10) * 10) / 10;
-  const totalYway = Math.floor(totalPts / 10);
-  const yway = totalYway % 8;
-  const totalPae = Math.floor(totalYway / 8);
-  const pae = totalPae % 16;
-  const kyat = Math.floor(totalPae / 16);
+  assertNonNegative('totalPts', totalPts);
+  let remaining = round1(totalPts);
+  const kyat = Math.floor(remaining / 1280);
+  remaining = round1(remaining - kyat * 1280);
+  const pae = Math.floor(remaining / 80);
+  remaining = round1(remaining - pae * 80);
+  const yway = Math.floor(remaining / 10);
+  const point = round1(remaining - yway * 10);
   return { kyat, pae, yway, point };
 }
 
-/** Normalize a weight (overflow handling) */
 export function normalizeWeight(w: GoldWeight): GoldWeight {
   return fromTotalPoints(toTotalPoints(w));
 }
 
-/** Add two or more gold weights (Python: gold_addition) */
 export function addWeights(weights: GoldWeight[]): GoldWeight {
-  const total = weights.reduce((sum, w) => sum + toTotalPoints(w), 0);
-  return fromTotalPoints(total);
+  if (!Array.isArray(weights)) throw new TypeError('weights must be an array');
+  return fromTotalPoints(weights.reduce((sum, w) => sum + toTotalPoints(w), 0));
 }
 
-/** Subtract weight b from a. Returns null if a < b (Python: gold_subtraction) */
 export function subtractWeights(a: GoldWeight, b: GoldWeight): GoldWeight | null {
-  const ptsA = toTotalPoints(a);
-  const ptsB = toTotalPoints(b);
-  if (ptsA < ptsB) return null;
-  return fromTotalPoints(ptsA - ptsB);
+  const difference = toTotalPoints(a) - toTotalPoints(b);
+  return difference < 0 ? null : fromTotalPoints(difference);
 }
 
-/** Gold to money with purity (Python: gold_to_money) */
+/** Price including workmanship wastage weight. */
 export function goldToMoney(
-  weight: GoldWeight,
-  wastage: GoldWeight,
-  goldPrice: number,
-  purity: number
+  weight: GoldWeight, wastage: GoldWeight, goldPrice16Pae: number, purity: number
 ): number {
-  const totalPae = toTotalPoints(weight) / UNITS.POINTS_PER_PAE +
-                   toTotalPoints(wastage) / UNITS.POINTS_PER_PAE;
-  return (goldPrice / 16) * (purity / 16) * totalPae;
+  assertPositive('goldPrice16Pae', goldPrice16Pae);
+  assertFinite('purity', purity);
+  if (purity <= 0 || purity > 16) throw new RangeError('purity must be in the range (0, 16]');
+  const totalPae = (toTotalPoints(weight) + toTotalPoints(wastage)) / 80;
+  return (goldPrice16Pae / 16) * (purity / 16) * totalPae;
 }
 
-/** Money to gold: how much gold you get for a budget (Python: money_to_gold) */
+/** Return purchasable gold in pae after deducting wastage weight from budget. */
 export function moneyToGold(
-  budget: number,
-  goldPrice: number,
-  purity: number,
-  wastage: GoldWeight
+  budget: number, goldPrice16Pae: number, purity: number, wastage: GoldWeight
 ): number {
-  const onePaePrice = (goldPrice / 16) * (purity / 16);
-  const totalPaeFromMoney = onePaePrice > 0 ? budget / onePaePrice : 0;
-  const wastagePae = toTotalPoints(wastage) / UNITS.POINTS_PER_PAE;
-  return Math.max(0, totalPaeFromMoney - wastagePae);
+  assertNonNegative('budget', budget);
+  assertPositive('goldPrice16Pae', goldPrice16Pae);
+  assertFinite('purity', purity);
+  if (purity <= 0 || purity > 16) throw new RangeError('purity must be in the range (0, 16]');
+  const onePaePrice = (goldPrice16Pae / 16) * (purity / 16);
+  return Math.max(0, budget / onePaePrice - toTotalPoints(wastage) / 80);
 }
 
-/** Comprehensive gold price calculation (Python: calculate_gold_price_comprehensive) */
-export function calculatePrice(w: GoldWeight, goldPrice: number): number {
-  const totalPae = (w.kyat * 16) + w.pae + (w.yway / 8) + (w.point / 80);
-  return (totalPae / 16) * goldPrice;
+/** Price a weight using a 16-pae kyat price; no purity adjustment is applied. */
+export function calculatePrice(w: GoldWeight, goldPrice16Pae: number): number {
+  assertPositive('goldPrice16Pae', goldPrice16Pae);
+  return (toTotalPoints(w) / 1280) * goldPrice16Pae;
 }
 
-/** Cash to gold with wastage and labor (Python: cash_to_gold_flexible) */
+/** Convert budget to gold after optional wastage and labor deductions. */
 export function cashToGold(
-  cashAmount: number,
-  goldPrice16Pae: number,
-  wastageYway: number,
-  laborFee: number,
-  paeyayValue: number,
-  useWaste: boolean,
-  useLabor: boolean
+  cashAmount: number, goldPrice16Pae: number, wastageYway: number, laborFee: number,
+  paeyayValue: number, useWaste: boolean, useLabor: boolean
 ): GoldWeight {
-  const currentGoldPrice = (goldPrice16Pae / 16) * paeyayValue;
-  const pricePerPoint = currentGoldPrice / 1280;
-
-  let deduction = 0;
-  if (useWaste) deduction += wastageYway * (currentGoldPrice / 128);
-  if (useLabor) deduction += laborFee;
-
-  const remainingCash = cashAmount - deduction;
-  if (remainingCash <= 0) return emptyWeight();
-
-  const totalPoints = remainingCash / pricePerPoint;
-  const k = Math.floor(totalPoints / 1280);
-  let remaining = totalPoints % 1280;
-  const p = Math.floor(remaining / 80);
-  remaining = remaining % 80;
-  const y = Math.floor(remaining / 10);
-  const pt = Math.round((remaining % 10) * 10) / 10;
-
-  return { kyat: k, pae: p, yway: y, point: pt };
+  assertNonNegative('cashAmount', cashAmount);
+  assertPositive('goldPrice16Pae', goldPrice16Pae);
+  assertNonNegative('wastageYway', wastageYway);
+  assertNonNegative('laborFee', laborFee);
+  assertFinite('paeyayValue', paeyayValue);
+  if (paeyayValue <= 0 || paeyayValue > 16) throw new RangeError('paeyayValue must be in the range (0, 16]');
+  const currentKyatPrice = goldPrice16Pae * (paeyayValue / 16);
+  const pricePerPoint = currentKyatPrice / 1280;
+  const wastageFee = useWaste ? wastageYway * (currentKyatPrice / 128) : 0;
+  const labor = useLabor ? laborFee : 0;
+  const available = cashAmount - wastageFee - labor;
+  if (available <= 0) return emptyWeight();
+  return fromTotalPoints(available / pricePerPoint);
 }
 
-/** Gold difference calculation (Python: calculate_gold_difference) */
 export interface GoldDifferenceResult extends GoldWeight {
   status: 'ပိုအပ်' | 'လိုအပ်' | 'ကိုက်ညီ';
 }
 
-/** Gold difference using Python's 1200/75/10 point system */
+/** Given vs returned + wastage. Positive means customer returned more than given. */
 export function calculateGoldDifference(
-  given: GoldWeight,
-  returned: GoldWeight,
-  waste: GoldWeight
+  given: GoldWeight, returned: GoldWeight, waste: GoldWeight
 ): GoldDifferenceResult {
-  // Python: (k * 1200) + (p * 75) + (y * 10) + pt
-  const toPoints = (w: GoldWeight) => (w.kyat * 1200) + (w.pae * 75) + (w.yway * 10) + w.point;
-  
-  const givenTotal = toPoints(given);
-  const returnTotal = toPoints(returned);
-  const wasteTotal = toPoints(waste);
-  const actualReturn = returnTotal + wasteTotal;
-
-  const diff = actualReturn - givenTotal;
-  const absDiff = Math.abs(diff);
-
+  const difference = toTotalPoints(returned) + toTotalPoints(waste) - toTotalPoints(given);
   return {
-    kyat: Math.floor(absDiff / 1200),
-    pae: Math.floor((absDiff % 1200) / 75),
-    yway: Math.floor((absDiff % 75) / 10),
-    point: Math.round((absDiff % 10) * 10) / 10,
-    status: diff > 0 ? 'ပိုအပ်' : diff < 0 ? 'လိုအပ်' : 'ကိုက်ညီ',
+    ...fromTotalPoints(Math.abs(difference)),
+    status: difference > 0 ? 'ပိုအပ်' : difference < 0 ? 'လိုအပ်' : 'ကိုက်ညီ',
   };
 }
 
-/** Gem carat to gold units (Python: gem_to_gold_units) */
+/**
+ * Metric carat is exact (1 ct = 0.2 g). The displayed Myanmar gold-weight
+ * equivalent is a mass conversion using the selected kyat/gram convention;
+ * it is NOT a statement that gemstone mass is equivalent to gold value.
+ * Ratti is deliberately null: no single Myanmar-market ratti convention has
+ * been verified. Callers must obtain a shop-approved mg-per-ratti setting.
+ */
 export interface GemConversion extends GoldWeight {
-  ratti: number;
+  grams: number;
+  ratti: number | null;
+}
+export function gemToGoldUnits(carat: number, gramStandard: GramStandard = 'old'): GemConversion {
+  assertNonNegative('carat', carat);
+  const grams = carat * UNITS.CARAT_TO_GRAM;
+  const gramsPerKyat = gramStandard === 'old' ? UNITS.KYAT_TO_GRAM_OLD : UNITS.KYAT_TO_GRAM_NEW;
+  return { ...fromTotalPoints((grams / gramsPerKyat) * 1280), grams, ratti: null };
 }
 
-export function gemToGoldUnits(carat: number): GemConversion {
-  const totalGoldPoints = carat * 19.264;
-  return {
-    kyat: Math.floor(totalGoldPoints / 120),
-    pae: Math.floor((totalGoldPoints % 120) / 7.5),
-    yway: Math.floor((totalGoldPoints % 7.5) / 1),
-    point: Math.round((totalGoldPoints % 1) * 100) / 10,
-    ratti: Math.round(carat * 1.1 * 100) / 100,
-  };
-}
-
-/** Wax to gold calculator (Python: wax_to_gold_calculator) */
+/** Wax factors are shop/process-specific. Unknown purity is rejected, never guessed. */
+const WAX_FACTORS: Readonly<Record<number, number>> = {
+  12: 13.5, 13: 14.0, 14: 14.5, 14.2: 14.6, 15: 15.0, 15.2: 15.2, 16: 15.8,
+};
 export function waxToGold(waxWeight: number, paeYe: number): number {
-  const factors: Record<number, number> = {
-    12: 13.5, 13: 14.0, 14: 14.5, 14.2: 14.6,
-    15: 15.0, 15.2: 15.2, 16: 15.8,
-  };
-  const factor = factors[paeYe] ?? 14.5;
+  assertNonNegative('waxWeight', waxWeight);
+  const factor = WAX_FACTORS[paeYe];
+  if (factor === undefined) throw new RangeError('Unsupported purity: configure a verified wax factor');
   return waxWeight * factor;
 }
 
-/** Weight per inch comprehensive (Python: weight_per_inch_comprehensive) */
 export function weightPerInch(
-  inches: number,
-  ywayPerInch: number,
-  pointPerInch: number
+  inches: number, ywayPerInch: number, pointPerInch: number
 ): GoldWeight & { totalPts: number } {
-  const totalPointsPerInch = ywayPerInch * 10 + pointPerInch;
-  const grandTotalPoints = inches * totalPointsPerInch;
-  return {
-    ...fromTotalPoints(grandTotalPoints),
-    totalPts: Math.round(grandTotalPoints * 10) / 10,
-  };
+  assertNonNegative('inches', inches);
+  assertNonNegative('ywayPerInch', ywayPerInch);
+  assertNonNegative('pointPerInch', pointPerInch);
+  const totalPts = round1(inches * (ywayPerInch * 10 + pointPerInch));
+  return { ...fromTotalPoints(totalPts), totalPts };
 }
 
-/** Convert grams to gold weight - old system 16.606g per kyat */
-export function fromGramsOld(grams: number): GoldWeight {
-  const totalKyat = grams / UNITS.KYAT_TO_GRAM_OLD;
-  const kyat = Math.floor(totalKyat);
-  const pae = Math.floor((totalKyat - kyat) * 16);
-  const yway = Math.round(((totalKyat - kyat) * 16 - pae) * 8);
-  // Handle overflow
-  let finalPae = pae;
-  let finalYway = yway;
-  let finalKyat = kyat;
-  if (finalYway === 8) { finalPae += 1; finalYway = 0; }
-  if (finalPae === 16) { finalKyat += 1; finalPae = 0; }
-  return { kyat: finalKyat, pae: finalPae, yway: finalYway, point: 0 };
+function gramsPerKyat(standard: GramStandard): number {
+  return standard === 'old' ? UNITS.KYAT_TO_GRAM_OLD : UNITS.KYAT_TO_GRAM_NEW;
+}
+export function fromGrams(grams: number, standard: GramStandard = 'old'): GoldWeight {
+  assertNonNegative('grams', grams);
+  return fromTotalPoints((grams / gramsPerKyat(standard)) * 1280);
+}
+export function fromGramsOld(grams: number): GoldWeight { return fromGrams(grams, 'old'); }
+export function fromGramsNew(grams: number): GoldWeight { return fromGrams(grams, 'new'); }
+export function toGrams(w: GoldWeight, standard: GramStandard = 'old'): number {
+  return (toTotalPoints(w) / 1280) * gramsPerKyat(standard);
 }
 
-/** Convert grams to gold weight - new system 16.329g per kyat */
-export function fromGramsNew(grams: number): GoldWeight {
-  const totalKyat = grams / UNITS.KYAT_TO_GRAM_NEW;
-  const kyat = Math.floor(totalKyat);
-  const pae = Math.floor((totalKyat - kyat) * 16);
-  const yway = Math.round(((totalKyat - kyat) * 16 - pae) * 8);
-  let finalPae = pae;
-  let finalYway = yway;
-  let finalKyat = kyat;
-  if (finalYway === 8) { finalPae += 1; finalYway = 0; }
-  if (finalPae === 16) { finalKyat += 1; finalPae = 0; }
-  return { kyat: finalKyat, pae: finalPae, yway: finalYway, point: 0 };
-}
-
-/** Convert gold weight to grams (old system) */
-export function toGrams(w: GoldWeight): number {
-  const kyatEquivalent =
-    w.kyat + w.pae / 16 + w.yway / 128 + w.point / 1280;
-  return kyatEquivalent * UNITS.KYAT_TO_GRAM_OLD;
-}
-
-/** Calculate rati price (Python: calculate_rati_price) */
-export function calculateRatiPrice(carat: number, pricePerRati: number): { ratiTotal: number; totalPrice: number } {
-  const ratiTotal = carat * 1.1;
+export function calculateRatiPrice(
+  carat: number, pricePerRati: number, rattiPerCarat = 1.1
+): { ratiTotal: number; totalPrice: number } {
+  assertNonNegative('carat', carat);
+  assertNonNegative('pricePerRati', pricePerRati);
+  assertPositive('rattiPerCarat', rattiPerCarat);
+  const ratiTotal = round1(carat * rattiPerCarat * 100) / 100;
   return { ratiTotal, totalPrice: ratiTotal * pricePerRati };
 }
 
 export function formatWeight(w: GoldWeight): string {
-  return `${w.kyat}K ${w.pae}P ${w.yway}Y ${w.point}Pt`;
+  const n = normalizeWeight(w);
+  return `${n.kyat}K ${n.pae}P ${n.yway}Y ${n.point}Pt`;
 }
-
 export function formatMMK(amount: number): string {
-  return new Intl.NumberFormat('en-US').format(Math.round(amount));
+  assertFinite('amount', amount);
+  return new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(Math.round(amount));
 }
-
 export const emptyWeight = (): GoldWeight => ({ kyat: 0, pae: 0, yway: 0, point: 0 });

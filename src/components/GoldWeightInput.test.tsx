@@ -12,7 +12,7 @@ function ControlledGoldWeightInput() {
 describe('GoldWeightInput focus behavior', () => {
   it('keeps the selected unit field focused when its value changes', () => {
     render(<ControlledGoldWeightInput />);
-    const kyatInput = screen.getByLabelText('ကျပ် (K)');
+    const kyatInput = screen.getAllByPlaceholderText('0')[0];
 
     kyatInput.focus();
     fireEvent.change(kyatInput, { target: { value: '1' } });

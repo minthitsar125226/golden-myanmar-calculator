@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest';
+import {
+  UNITS, addWeights, calculateGoldDifference, cashToGold, fromGrams,
+  fromTotalPoints, gemToGoldUnits, goldToMoney, normalizeWeight,
+  subtractWeights, toGrams, toTotalPoints, waxToGold, weightPerInch,
+  type GoldWeight,
+} from './goldUtils';
+
+const zero: GoldWeight = { kyat: 0, pae: 0, yway: 0, point: 0 };
+
+describe('canonical Myanmar gold units', () => {
+  it('uses the approved 1280-point hierarchy', () => {
+    expect(UNITS.POINTS_PER_KYAT).toBe(1280);
+    expect(toTotalPoints({ kyat: 1, pae: 0, yway: 0, point: 0 })).toBe(1280);
+    expect(toTotalPoints({ kyat: 0, pae: 1, yway: 0, point: 0 })).toBe(80);
+    expect(toTotalPoints({ kyat: 0, pae: 0, yway: 1, point: 0 })).toBe(10);
+  });
+
+  it('normalizes overflow without changing total weight', () => {
+    const value = { kyat: 0, pae: 16, yway: 8, point: 10 };
+    expect(normalizeWeight(value)).toEqual({ kyat: 1, pae: 1, yway: 1, point: 0 });
+    expect(toTotalPoints(normalizeWeight(value))).toBe(toTotalPoints(value));
+  });
+
+  it('adds and subtracts weights in the same point system', () => {
+    const onePae: GoldWeight = { kyat: 0, pae: 1, yway: 0, point: 0 };
+    const threeYway: GoldWeight = { kyat: 0, pae: 0, yway: 3, point: 0 };
+    expect(addWeights([onePae, threeYway])).toEqual({ kyat: 0, pae: 1, yway: 3, point: 0 });
+    expect(subtractWeights(onePae, threeYway)).toEqual({ kyat: 0, pae: 0, yway: 5, point: 0 });
+    expect(subtractWeights(threeYway, onePae)).toBeNull();
+  });
+
+  it('round-trips points to one decimal point', () => {
+    expect(fromTotalPoints(1290.4)).toEqual({ kyat: 1, pae: 0, yway: 1, point: 0.4 });
+  });
+});
+
+describe('gold money and workshop calculations', () => {
+  it('prices gold and wastage with purity on a 16-pae scale', () => {
+    const oneKyat = { kyat: 1, pae: 0, yway: 0, point: 0 };
+    expect(goldToMoney(oneKyat, zero, 10_900_000, 16)).toBe(10_900_000);
+    expect(goldToMoney(oneKyat, zero, 10_900_000, 8)).toBe(5_450_000);
+  });
+
+  it('rejects invalid market prices, purity and negative amounts', () => {
+    expect(() => goldToMoney(zero, zero, 0, 16)).toThrow(RangeError);
+    expect(() => goldToMoney(zero, zero, 100, 17)).toThrow(RangeError);
+    expect(() => toTotalPoints({ ...zero, pae: -1 })).toThrow(RangeError);
+  });
+
+  it('converts cash into the same 1280-point weight scale', () => {
+    const result = cashToGold(1_000_000, 10_900_000, 0, 0, 16, false, false);
+    expect(toTotalPoints(result)).toBeCloseTo(1_000_000 / (10_900_000 / 1280), 6);
+  });
+
+  it('calculates take/return using identical 1280-point units', () => {
+    const onePae = { kyat: 0, pae: 1, yway: 0, point: 0 };
+    const eightYway = { kyat: 0, pae: 0, yway: 8, point: 0 };
+    expect(calculateGoldDifference(onePae, eightYway, zero)).toMatchObject({
+      kyat: 0, pae: 0, yway: 0, point: 0, status: 'ကိုက်ညီ',
+    });
+    expect(calculateGoldDifference(onePae, onePae, { ...zero, point: 1 }).status).toBe('ပိုအပ်');
+    expect(calculateGoldDifference(onePae, { ...onePae, point: 0 }, { ...zero, point: 0 }).status).toBe('ကိုက်ညီ');
+  });
+
+  it('uses canonical points for per-inch totals', () => {
+    expect(weightPerInch(2, 1, 0)).toMatchObject({ yway: 2, totalPts: 20 });
+  });
+});
+
+describe('metric conversion and shop-specific estimates', () => {
+  it('uses exact metric carat mass and does not invent a ratti convention', () => {
+    const result = gemToGoldUnits(1);
+    expect(result.grams).toBe(0.2);
+    expect(result.ratti).toBeNull();
+    expect(toGrams(result)).toBeCloseTo(0.2, 8);
+  });
+
+  it('supports both configured gram-per-kyat standards', () => {
+    expect(fromGrams(16.606, 'old')).toEqual({ kyat: 1, pae: 0, yway: 0, point: 0 });
+    expect(fromGrams(16.329, 'new')).toEqual({ kyat: 1, pae: 0, yway: 0, point: 0 });
+  });
+
+  it('preserves sub-yway gram precision', () => {
+    const weight = fromGrams(1, 'old');
+    expect(toGrams(weight, 'old')).toBeCloseTo(1, 2);
+  });
+
+  it('rejects unknown wax factors instead of silently defaulting', () => {
+    expect(waxToGold(5, 14)).toBe(72.5);
+    expect(() => waxToGold(5, 11)).toThrow(RangeError);
+  });
+});

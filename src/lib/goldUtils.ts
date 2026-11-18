@@ -199,7 +199,7 @@ export function toGrams(w: GoldWeight, standard: GramStandard = 'old'): number {
 }
 
 export function calculateRatiPrice(
-  carat: number, pricePerRati: number, rattiPerCarat = 1.1
+  carat: number, pricePerRati: number, rattiPerCarat: number
 ): { ratiTotal: number; totalPrice: number } {
   assertNonNegative('carat', carat);
   assertNonNegative('pricePerRati', pricePerRati);

@@ -26,26 +26,24 @@ export function GoldWeightInput({ value, onChange, label }: Props) {
 
   const handleKey = useCallback((digit: string) => {
     if (!activeField) return;
-    setFieldText((prev) => {
-      const current = prev[activeField] || '';
-      const next = current + digit;
-      const num = parseFloat(next);
-      if (isNaN(num) || num < 0) return prev;
-      onChange({ ...value, [activeField]: num });
-      return { ...prev, [activeField]: next };
-    });
-  }, [activeField, value, onChange]);
+    const current = fieldText[activeField] || '';
+    const next = current + digit;
+    const num = Number(next);
+    if (!Number.isFinite(num) || num < 0) return;
+
+    setFieldText((prev) => ({ ...prev, [activeField]: next }));
+    onChange({ ...value, [activeField]: num });
+  }, [activeField, fieldText, value, onChange]);
 
   const handleBackspace = useCallback(() => {
     if (!activeField) return;
-    setFieldText((prev) => {
-      const current = prev[activeField] || '';
-      const next = current.slice(0, -1);
-      const num = next === '' ? 0 : parseFloat(next);
-      onChange({ ...value, [activeField]: isNaN(num) ? 0 : num });
-      return { ...prev, [activeField]: next };
-    });
-  }, [activeField, value, onChange]);
+    const current = fieldText[activeField] || '';
+    const next = current.slice(0, -1);
+    const num = next === '' ? 0 : Number(next);
+
+    setFieldText((prev) => ({ ...prev, [activeField]: next }));
+    onChange({ ...value, [activeField]: Number.isFinite(num) ? num : 0 });
+  }, [activeField, fieldText, value, onChange]);
 
   const handleClear = useCallback(() => {
     if (!activeField) return;
@@ -54,8 +52,9 @@ export function GoldWeightInput({ value, onChange, label }: Props) {
   }, [activeField, value, onChange]);
 
   const handleChange = (key: keyof GoldWeight, val: string) => {
-    const num = val === '' ? 0 : parseFloat(val);
-    if (isNaN(num) || num < 0) return;
+    const num = val === '' ? 0 : Number(val);
+    if (!Number.isFinite(num) || num < 0) return;
+    setFieldText((prev) => ({ ...prev, [key]: val }));
     onChange({ ...value, [key]: num });
   };
 
@@ -72,7 +71,7 @@ export function GoldWeightInput({ value, onChange, label }: Props) {
             </label>
             <input
               type="number"
-              inputMode="numeric"
+              inputMode="none"
               min={0}
               value={value[key] || ''}
               onChange={(e) => handleChange(key, e.target.value)}

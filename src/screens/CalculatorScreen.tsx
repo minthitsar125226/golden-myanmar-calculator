@@ -490,7 +490,8 @@ export function CalculatorScreen() {
             {result && (
               <ResultBox title="ရွှေအလေးချိန်အဖြစ်">
                 <p className="text-2xl font-bold text-primary font-mono">{formatWeight(result)}</p>
-                <p className="text-sm text-muted-foreground font-mono">{result.ratti} ရတီ</p>
+                <p className="text-sm text-muted-foreground font-mono">{result.grams.toFixed(3)} ဂရမ် (၁ ကာရက် = ၀.၂ ဂရမ်)</p>
+                <p className="text-xs text-muted-foreground">ရတီပြောင်းလဲမှုကို ဆိုင်သုံးစံနှုန်း အတည်ပြုပြီးမှ ထည့်သွင်းအသုံးပြုနိုင်ပါသည်။</p>
               </ResultBox>
             )}
           </>

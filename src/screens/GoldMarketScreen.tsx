@@ -94,7 +94,8 @@ export function GoldMarketScreen() {
     setLoading((current) => current && quotes.length === 0);
     try {
       const response = await fetch(API_URL, {
-        headers: { Accept: 'application/json' },
+        method: 'POST',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
         cache: 'no-store',
       });
       if (!response.ok) {

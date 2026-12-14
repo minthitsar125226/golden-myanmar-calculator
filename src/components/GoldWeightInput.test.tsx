@@ -14,6 +14,7 @@ describe('GoldWeightInput focus behavior', () => {
     render(<ControlledGoldWeightInput />);
     const kyatInput = screen.getAllByPlaceholderText('0')[0];
     kyatInput.focus();
+    fireEvent.focus(kyatInput);
 
     fireEvent.click(screen.getByRole('button', { name: '1' }));
     fireEvent.click(screen.getByRole('button', { name: '2' }));
@@ -36,6 +37,7 @@ describe('GoldWeightInput focus behavior', () => {
     render(<ControlledGoldWeightInput />);
     const pointInput = screen.getAllByPlaceholderText('0')[3];
     pointInput.focus();
+    fireEvent.focus(pointInput);
 
     fireEvent.click(screen.getByRole('button', { name: '.' }));
     fireEvent.click(screen.getByRole('button', { name: '5' }));

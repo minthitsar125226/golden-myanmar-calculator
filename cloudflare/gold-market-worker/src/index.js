@@ -177,8 +177,14 @@ export default {
           await updateSnapshot(env);
           cached = await env.GOLD_MARKET_KV.get(CACHE_KEY);
         } catch (error) {
-          console.error("Market snapshot update failed:", error);
-          return json({ result: 0, message: "ဈေးနှုန်းရင်းမြစ်မှ ဒေတာရယူမရသေးပါ။ ခဏအကြာ ပြန်စစ်ပါ။" }, 502);
+          const diagnostic = error instanceof Error ? error.message : String(error);
+          console.error("Market snapshot update failed:", diagnostic);
+          return json({
+            result: 0,
+            message: "ဈေးနှုန်းရင်းမြစ်မှ ဒေတာရယူမရသေးပါ။",
+            diagnostic,
+            checked_at: new Date().toISOString(),
+          }, 502);
         }
       }
     }

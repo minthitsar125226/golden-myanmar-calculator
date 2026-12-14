@@ -1,50 +1,36 @@
 # Gold Market Dashboard API
 
-The app's Gold Market tab reads domestic Myanmar gold buy/sell quotes from the Cloudflare Worker endpoint.
+The app's Gold Market tab reads a combined snapshot from the Cloudflare Worker.
+
+## Market data
+
+- **Domestic Myanmar gold:** SetLive buy/sell quotes by provider grade, in MMK per kyattha.
+- **International spot gold:** GoldAPI.net XAU/USD. `bid` is displayed as အဝယ်ဈေး and `ask` as အရောင်းဈေး, in USD per Troy Ounce.
 
 ## Update schedule
 
-The Worker is designed to fetch SetLive once at each of these Myanmar local times:
+The Worker fetches both providers at these Myanmar local times:
 
 - 09:00 (UTC 02:30)
 - 13:00 (UTC 06:30)
 - 17:00 (UTC 10:30)
 
-The app reads the latest stored snapshot from the Worker. Opening the tab and its five-minute foreground refresh do **not** call SetLive; they read Cloudflare KV only. The user can also refresh manually, which still reads the stored snapshot.
-
-## App configuration
-
-Set this build-time variable to the HTTPS URL of the deployed Worker endpoint:
-
-```env
-VITE_GOLD_MARKET_API_URL=https://gold-market-api.minthitsaraung06.workers.dev/api/market-prices/gold
-```
-
-If omitted, the app requests the same-origin path `/api/market-prices/gold`.
+The app reads the latest stored snapshot from the Worker. Opening the tab and its five-minute foreground refresh read Cloudflare KV only; they do not call either provider.
 
 ## Cloudflare Worker
 
-Source code: `cloudflare/gold-market-worker/src/index.ts`.
-
-- Worker name: `gold-market-api`
-- KV namespace: `gold-market-quotes`
+- Worker: `gold-market-api`
 - KV binding: `GOLD_MARKET_KV`
-- Secret: `SETLIVE_API_KEY`
+- Domestic provider secret: `SETLIVE_API_KEY`
+- International provider secret: `GOLDAPI_API_KEY`
 
-The Worker calls `GET https://setlive.myanmarnode.com/api/v1/market-prices/gold` with the `X-API-Key` header, validates the buy/sell quote payload, and stores the last successful response in KV. It never overwrites a good snapshot after an upstream failure. Stored data expires after 48 hours; if no recent successful snapshot exists, the endpoint returns HTTP 503 rather than presenting indefinitely stale prices.
+GoldAPI.net endpoint: `GET https://app.goldapi.net/price/XAU/USD?x-api-key=...`. The API key must remain a Worker secret and must never be included in `VITE_*`, browser JavaScript, Android assets, or the APK.
 
-See `cloudflare/gold-market-worker/README.md` for secret configuration and operational details.
+The Worker validates both providers before replacing the combined snapshot. If either provider fails, it retains the previous good snapshot. Stored data expires after 48 hours.
 
-## Security requirements
+## Sources
 
-- Never put a SetLive API key in `VITE_*`, browser JavaScript, Android assets, or the APK.
-- Store the provider key as the Worker secret `SETLIVE_API_KEY`.
-- The Worker is a fixed-purpose read-only API, not a generic proxy.
-- The app displays provider timestamps and the provider's `stale` flag.
-- The app must retain the SetLive attribution link and the indicative-price disclaimer.
+- SetLive Market Prices API: https://setlive.myanmarnode.com/en/api-docs
+- GoldAPI.net documentation: https://www.goldapi.net/docs
 
-## Provider
-
-SetLive Market Prices API documentation: https://setlive.myanmarnode.com/en/api-docs
-
-Confirm the provider plan, data coverage, attribution requirements and production usage terms before release. External-market quotes are indicative and may differ from actual shop transaction prices.
+Confirm provider plan, usage terms and attribution requirements before production release. All quotes are indicative and may differ from actual shop transaction prices.

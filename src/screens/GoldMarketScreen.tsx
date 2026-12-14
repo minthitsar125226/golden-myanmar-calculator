@@ -42,18 +42,24 @@ function readQuotes(payload: GoldApiResponse): GoldQuote[] {
   );
 }
 
-function formatMMK(value: string): string {
-  return new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(Number(value));
+function formatPrice(value: string, currency: string): string {
+  const digits = currency === 'USD' ? 2 : 0;
+  const formatted = new Intl.NumberFormat('en-US', {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(Number(value));
+  return currency === 'USD' ? `$${formatted}` : `${formatted} ကျပ်`;
 }
 
-function formatChange(value?: string | null): string {
+function formatChange(value?: string | null, currency = 'MMK'): string {
   if (value == null || !Number.isFinite(Number(value))) return '—';
   const amount = Number(value);
   if (amount === 0) return 'မပြောင်းလဲ';
-  return `${amount > 0 ? '+' : '−'}${formatMMK(String(Math.abs(amount)))} ကျပ်`;
+  const formatted = formatPrice(String(Math.abs(amount)), currency);
+  return `${amount > 0 ? '+' : '−'}${formatted}`;
 }
 
-function ChangeLabel({ value }: { value?: string | null }) {
+function ChangeLabel({ value, currency }: { value?: string | null; currency: string }) {
   const amount = Number(value);
   if (value == null || !Number.isFinite(amount)) {
     return <span className="text-xs text-muted-foreground">ယခင်ဈေးနှုန်း မရရှိပါ</span>;
@@ -62,7 +68,7 @@ function ChangeLabel({ value }: { value?: string | null }) {
   const color = amount > 0 ? 'text-emerald-500' : amount < 0 ? 'text-destructive' : 'text-muted-foreground';
   return (
     <span className={`inline-flex items-center gap-1 text-xs ${color}`}>
-      <Icon size={14} /> {formatChange(value)}
+      <Icon size={14} /> {formatChange(value, currency)}
     </span>
   );
 }
@@ -137,8 +143,8 @@ export function GoldMarketScreen() {
     <main className="px-4 pb-28 pt-3 space-y-4">
       <header className="flex items-center justify-between gap-3">
         <div>
-          <p className="text-xs text-muted-foreground">ပြည်တွင်း ပြင်ပဈေးကွက်</p>
-          <h1 className="text-xl font-bold text-primary">နေ့စဉ် ရွှေဈေးနှုန်း</h1>
+          <p className="text-xs text-muted-foreground">ပြည်တွင်း / ကမ္ဘာ့ဈေးကွက်</p>
+          <h1 className="text-xl font-bold text-primary">ရွှေဈေးနှုန်း Dashboard</h1>
         </div>
         <button
           type="button"
@@ -178,7 +184,7 @@ export function GoldMarketScreen() {
             <span>{error}</span>
           </div>
           {hasQuotes && <p className="text-xs text-muted-foreground">စက်ထဲတွင် သိမ်းထားသော နောက်ဆုံးရဈေးနှုန်းကို ပြသထားပါသည်။ ဈေးနှုန်းဟောင်းဖြစ်နိုင်သည်။</p>}
-          {!hasQuotes && <p className="text-xs text-muted-foreground">ဈေးနှုန်းဝန်ဆောင်မှု ချိတ်ဆက်ပြီးမှ တိုက်ရိုက်ဈေးနှုန်းများ ပြသနိုင်ပါမည်။</p>}
+          {!hasQuotes && <p className="text-xs text-muted-foreground">ဈေးနှုန်းဝန်ဆောင်မှု ချိတ်ဆက်ပြီးမှ ဈေးနှုန်းများ ပြသနိုင်ပါမည်။</p>}
         </div>
       )}
 
@@ -197,38 +203,49 @@ export function GoldMarketScreen() {
 
       {hasQuotes && (
         <section className="space-y-3">
-          {quotes.map((item) => (
-            <article key={item.series.code} className="rounded-xl border border-primary/20 bg-card p-4 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="font-semibold text-foreground">{item.series.name?.my || item.series.name?.en || item.series.code}</h2>
-                <span className="rounded-full bg-primary/10 px-2 py-1 text-[10px] text-primary">တစ်ကျပ်သား</span>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="min-w-0">
-                  <p className="text-xs text-muted-foreground mb-1">အဝယ်ဈေး</p>
-                  <p className="text-lg font-bold font-mono text-emerald-500 break-all">{formatMMK(item.quote.buy)}</p>
-                  <ChangeLabel value={item.quote.buy_change} />
+          {quotes.map((item) => {
+            const currency = item.series.quote_currency || 'MMK';
+            const isInternational = item.series.code === 'XAU/USD';
+            return (
+              <article key={item.series.code} className="rounded-xl border border-primary/20 bg-card p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h2 className="font-semibold text-foreground">{item.series.name?.my || item.series.name?.en || item.series.code}</h2>
+                    {isInternational && <p className="text-[10px] text-muted-foreground">Spot Gold · USD / Troy Ounce</p>}
+                  </div>
+                  <span className="rounded-full bg-primary/10 px-2 py-1 text-[10px] text-primary">
+                    {isInternational ? 'Troy Ounce' : 'တစ်ကျပ်သား'}
+                  </span>
                 </div>
-                <div className="min-w-0 border-l border-border pl-3">
-                  <p className="text-xs text-muted-foreground mb-1">အရောင်းဈေး</p>
-                  <p className="text-lg font-bold font-mono text-primary break-all">{formatMMK(item.quote.sell)}</p>
-                  <ChangeLabel value={item.quote.sell_change} />
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="min-w-0">
+                    <p className="text-xs text-muted-foreground mb-1">{isInternational ? 'Bid · အဝယ်ဈေး' : 'အဝယ်ဈေး'}</p>
+                    <p className="text-lg font-bold font-mono text-emerald-500 break-all">{formatPrice(item.quote.buy, currency)}</p>
+                    <ChangeLabel value={item.quote.buy_change} currency={currency} />
+                  </div>
+                  <div className="min-w-0 border-l border-border pl-3">
+                    <p className="text-xs text-muted-foreground mb-1">{isInternational ? 'Ask · အရောင်းဈေး' : 'အရောင်းဈေး'}</p>
+                    <p className="text-lg font-bold font-mono text-primary break-all">{formatPrice(item.quote.sell, currency)}</p>
+                    <ChangeLabel value={item.quote.sell_change} currency={currency} />
+                  </div>
                 </div>
-              </div>
-              <div className="flex items-center justify-between gap-2 border-t border-border pt-2 text-[10px] text-muted-foreground">
-                <span>ရင်းမြစ်: {item.quote.source || 'ဈေးကွက်ဒေတာ'}</span>
-                <span>{new Date(item.quote.recorded_at).toLocaleTimeString('my-MM')}</span>
-              </div>
-            </article>
-          ))}
+                <div className="flex items-center justify-between gap-2 border-t border-border pt-2 text-[10px] text-muted-foreground">
+                  <span>ရင်းမြစ်: {item.quote.source || 'ဈေးကွက်ဒေတာ'}</span>
+                  <span>{new Date(item.quote.recorded_at).toLocaleTimeString('my-MM')}</span>
+                </div>
+              </article>
+            );
+          })}
         </section>
       )}
 
       <p className="text-[11px] leading-relaxed text-muted-foreground">
-        အသိပေးချက် — ဤဈေးနှုန်းများသည် ပြင်ပဈေးကွက်မှ ရရှိသော ရည်ညွှန်းအချက်အလက်များသာ ဖြစ်သည်။ ဆိုင်အလိုက် အမှန်တကယ် အဝယ်/အရောင်းဈေး ကွာခြားနိုင်သဖြင့် အရောင်းအဝယ်မပြုမီ သက်ဆိုင်ရာဆိုင်တွင် ထပ်မံအတည်ပြုပါ။
+        အသိပေးချက် — ဤဈေးနှုန်းများသည် ရည်ညွှန်းဈေးနှုန်းများသာ ဖြစ်ပြီး ဆိုင်အလိုက် အမှန်တကယ် အဝယ်/အရောင်းဈေး ကွာခြားနိုင်ပါသည်။ အရောင်းအဝယ်မပြုမီ သက်ဆိုင်ရာဆိုင်တွင် ထပ်မံအတည်ပြုပါ။
       </p>
       <p className="text-center text-[11px] text-muted-foreground">
         Data by <a href="https://setlive.myanmarnode.com" target="_blank" rel="noreferrer" className="text-primary underline">SetLive</a>
+        {' · '}
+        <a href="https://www.goldapi.net" target="_blank" rel="noreferrer" className="text-primary underline">GoldAPI.net</a>
       </p>
       <AppFooter />
     </main>

@@ -1,5 +1,6 @@
 const CACHE_KEY = "latest-gold-market-quotes-v1";
-const PROVIDER_URL = "https://setlive.myanmarnode.com/api/v1/market-prices/gold";
+const SETLIVE_URL = "https://setlive.myanmarnode.com/api/v1/market-prices/gold";
+const GOLDAPI_URL = "https://app.goldapi.net/price/XAU/USD";
 const ALLOWED_CRONS = new Set(["30 2 * * *", "30 6 * * *", "30 10 * * *"]);
 
 function json(data, status = 200, headers = {}) {
@@ -16,10 +17,10 @@ function json(data, status = 200, headers = {}) {
   });
 }
 
-function getQuotes(payload) {
+function getDomesticQuotes(payload) {
   const quotes = Array.isArray(payload.data) ? payload.data : payload.data?.data;
   if (payload.result === 0 || !Array.isArray(quotes) || quotes.length === 0) {
-    throw new Error(payload.message || "Provider returned no gold quotes.");
+    throw new Error(payload.message || "SetLive returned no domestic gold quotes.");
   }
 
   const valid = quotes.filter((item) =>
@@ -29,27 +30,78 @@ function getQuotes(payload) {
     Number.isFinite(Number(item.quote?.sell)),
   );
 
-  if (valid.length === 0) throw new Error("Provider response contained no valid buy/sell quotes.");
+  if (valid.length === 0) throw new Error("SetLive response contained no valid buy/sell quotes.");
   return valid;
 }
 
-async function updateSnapshot(env) {
-  if (!env.SETLIVE_API_KEY) throw new Error("SETLIVE_API_KEY secret is not configured.");
+function getInternationalQuote(payload) {
+  const bid = Number(payload?.bid);
+  const ask = Number(payload?.ask);
+  const timestamp = Number(payload?.timestamp);
+  if (payload?.metal !== "XAU" || payload?.currency !== "USD" ||
+      !Number.isFinite(bid) || bid <= 0 ||
+      !Number.isFinite(ask) || ask <= 0 || ask < bid ||
+      !Number.isFinite(timestamp) || timestamp <= 0) {
+    throw new Error("GoldAPI.net response did not contain a valid XAU/USD bid/ask quote.");
+  }
 
-  const response = await fetch(PROVIDER_URL, {
+  return {
+    series: {
+      code: "XAU/USD",
+      name: { my: "ကမ္ဘာ့ရွှေဈေး (XAU/USD)", en: "World Gold Spot (XAU/USD)" },
+      unit: "Troy Ounce",
+      quote_currency: "USD",
+    },
+    quote: {
+      recorded_at: new Date(timestamp * 1000).toISOString(),
+      buy: String(bid),
+      buy_change: null,
+      sell: String(ask),
+      sell_change: null,
+      source: payload.exchange ? `GoldAPI.net · ${payload.exchange}` : "GoldAPI.net",
+    },
+    stale: false,
+  };
+}
+
+async function fetchDomesticQuote(env) {
+  if (!env.SETLIVE_API_KEY) throw new Error("SETLIVE_API_KEY secret is not configured.");
+  const response = await fetch(SETLIVE_URL, {
     method: "GET",
     headers: { Accept: "application/json", "X-API-Key": env.SETLIVE_API_KEY },
     signal: AbortSignal.timeout(15_000),
   });
-
   if (!response.ok) throw new Error(`SetLive request failed with HTTP ${response.status}.`);
+  return getDomesticQuotes(await response.json());
+}
 
-  const payload = await response.json();
-  getQuotes(payload);
+async function fetchInternationalQuote(env) {
+  if (!env.GOLDAPI_API_KEY) throw new Error("GOLDAPI_API_KEY secret is not configured.");
+  const url = new URL(GOLDAPI_URL);
+  url.searchParams.set("x-api-key", env.GOLDAPI_API_KEY);
+  const response = await fetch(url, {
+    method: "GET",
+    headers: { Accept: "application/json" },
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!response.ok) throw new Error(`GoldAPI.net request failed with HTTP ${response.status}.`);
+  return getInternationalQuote(await response.json());
+}
+
+async function updateSnapshot(env) {
+  const [domestic, international] = await Promise.all([
+    fetchDomesticQuote(env),
+    fetchInternationalQuote(env),
+  ]);
+  const payload = {
+    result: 1,
+    data: [...domestic, international],
+    updated_at: new Date().toISOString(),
+  };
 
   await env.GOLD_MARKET_KV.put(CACHE_KEY, JSON.stringify(payload), {
     expirationTtl: 60 * 60 * 48,
-    metadata: { fetchedAt: new Date().toISOString(), provider: "SetLive" },
+    metadata: { fetchedAt: payload.updated_at, providers: "SetLive,GoldAPI.net" },
   });
 }
 
@@ -71,7 +123,13 @@ export default {
 
     if (request.method !== "GET") return json({ message: "Method not allowed." }, 405);
     if (url.pathname === "/health") {
-      return json({ ok: true, service: "gold-market-api", schedule: ["09:00", "13:00", "17:00"], timezone: "Asia/Yangon" });
+      return json({
+        ok: true,
+        service: "gold-market-api",
+        providers: ["SetLive domestic gold", "GoldAPI.net XAU/USD"],
+        schedule: ["09:00", "13:00", "17:00"],
+        timezone: "Asia/Yangon",
+      });
     }
     if (url.pathname !== "/api/market-prices/gold") return json({ message: "Not found." }, 404);
 

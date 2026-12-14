@@ -24,6 +24,7 @@ type GoldQuote = {
 type GoldApiResponse = {
   result?: number;
   message?: string;
+  diagnostic?: string;
   warnings?: string[];
   data?: GoldQuote[] | { data?: GoldQuote[] };
 };
@@ -101,11 +102,22 @@ export function GoldMarketScreen() {
         cache: 'no-store',
       });
       if (!response.ok) {
+        let failure: GoldApiResponse = {};
+        try {
+          failure = await response.clone().json() as GoldApiResponse;
+        } catch {
+          // Keep the HTTP status when the server does not return JSON.
+        }
         if (response.status === 401 || response.status === 403) {
           throw new Error('ဈေးနှုန်းဝန်ဆောင်မှု ခွင့်ပြုချက်မရပါ။');
         }
         if (response.status === 429) throw new Error('တောင်းဆိုမှုများလွန်းနေပါသည်။ ခဏစောင့်ပြီး ပြန်ကြိုးစားပါ။');
-        throw new Error(`ဈေးနှုန်းရယူမရပါ (HTTP ${response.status})`);
+        const diagnostic = typeof failure.diagnostic === 'string' ? failure.diagnostic : '';
+        const message = typeof failure.message === 'string' ? failure.message : '';
+        const detail = diagnostic || message;
+        throw new Error(detail
+          ? `ဈေးနှုန်းရယူမရပါ (HTTP ${response.status}) — ${detail}`
+          : `ဈေးနှုန်းရယူမရပါ (HTTP ${response.status})`);
       }
       const payload = await response.json() as GoldApiResponse;
       if (payload.result === 0) throw new Error(payload.message || 'ဈေးနှုန်းရယူမရပါ။');

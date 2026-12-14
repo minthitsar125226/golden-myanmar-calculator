@@ -89,13 +89,38 @@ async function fetchInternationalQuote(env) {
 }
 
 async function updateSnapshot(env) {
-  const [domestic, international] = await Promise.all([
+  const previousRaw = await env.GOLD_MARKET_KV.get(CACHE_KEY);
+  let previous = null;
+  try { previous = previousRaw ? JSON.parse(previousRaw) : null; } catch { previous = null; }
+
+  const [domesticResult, internationalResult] = await Promise.allSettled([
     fetchDomesticQuote(env),
     fetchInternationalQuote(env),
   ]);
+  const previousQuotes = Array.isArray(previous?.data) ? previous.data : [];
+  const domestic = domesticResult.status === "fulfilled"
+    ? domesticResult.value
+    : previousQuotes.filter((item) => item?.series?.code !== "XAU/USD").map((item) => ({ ...item, stale: true }));
+  const international = internationalResult.status === "fulfilled"
+    ? [internationalResult.value]
+    : previousQuotes.filter((item) => item?.series?.code === "XAU/USD").map((item) => ({ ...item, stale: true }));
+
+  const data = [...domestic, ...international];
+  if (data.length === 0) {
+    const reasons = [domesticResult, internationalResult]
+      .filter((result) => result.status === "rejected")
+      .map((result) => result.reason instanceof Error ? result.reason.message : String(result.reason));
+    throw new Error(reasons.join(" | ") || "No market quotes available.");
+  }
+
+  const warnings = [];
+  if (domesticResult.status === "rejected") warnings.push("ပြည်တွင်းဈေးနှုန်း ရယူမရပါ။ ယခင်ဒေတာရှိပါက ဆက်လက်ပြသထားသည်။");
+  if (internationalResult.status === "rejected") warnings.push("ကမ္ဘာ့ရွှေဈေး ရယူမရပါ။ ယခင်ဒေတာရှိပါက ဆက်လက်ပြသထားသည်။");
+
   const payload = {
     result: 1,
-    data: [...domestic, international],
+    data,
+    warnings,
     updated_at: new Date().toISOString(),
   };
 
@@ -134,15 +159,27 @@ export default {
     if (url.pathname !== "/api/market-prices/gold") return json({ message: "Not found." }, 404);
 
     let cached = await env.GOLD_MARKET_KV.get(CACHE_KEY);
-    if (request.method === "POST" && !cached) {
-      // Bootstrap only when the first scheduled snapshot has not arrived.
-      // Once initialized, manual checks read the stored snapshot and use no extra provider credits.
-      try {
-        await updateSnapshot(env);
-        cached = await env.GOLD_MARKET_KV.get(CACHE_KEY);
-      } catch (error) {
-        console.error("Initial market snapshot failed:", error);
-        return json({ result: 0, message: "ဈေးနှုန်းရင်းမြစ်မှ ဒေတာရယူမရသေးပါ။ ခဏအကြာ ပြန်စစ်ပါ။" }, 502);
+    if (request.method === "POST") {
+      let shouldFetch = !cached;
+      if (cached) {
+        try {
+          const snapshot = JSON.parse(cached);
+          const updatedAt = Date.parse(snapshot.updated_at || "");
+          // Keep provider usage within the three scheduled updates per day.
+          // A manual check fetches only when the stored snapshot is absent or at least four hours old.
+          shouldFetch = !Number.isFinite(updatedAt) || Date.now() - updatedAt >= 4 * 60 * 60 * 1000;
+        } catch {
+          shouldFetch = true;
+        }
+      }
+      if (shouldFetch) {
+        try {
+          await updateSnapshot(env);
+          cached = await env.GOLD_MARKET_KV.get(CACHE_KEY);
+        } catch (error) {
+          console.error("Market snapshot update failed:", error);
+          return json({ result: 0, message: "ဈေးနှုန်းရင်းမြစ်မှ ဒေတာရယူမရသေးပါ။ ခဏအကြာ ပြန်စစ်ပါ။" }, 502);
+        }
       }
     }
     if (!cached) {

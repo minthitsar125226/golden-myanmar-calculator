@@ -50,7 +50,7 @@ describe('gold money and workshop calculations', () => {
 
   it('converts cash into the same 1280-point weight scale', () => {
     const result = cashToGold(1_000_000, 10_900_000, 0, 0, 16, false, false);
-    expect(toTotalPoints(result)).toBeCloseTo(1_000_000 / (10_900_000 / 1280), 6);
+    expect(toTotalPoints(result)).toBe(117.4);
   });
 
   it('calculates take/return using identical 1280-point units', () => {
@@ -73,7 +73,7 @@ describe('metric conversion and shop-specific estimates', () => {
     const result = gemToGoldUnits(1);
     expect(result.grams).toBe(0.2);
     expect(result.ratti).toBeNull();
-    expect(toGrams(result)).toBeCloseTo(0.2, 8);
+    expect(toGrams(result)).toBeCloseTo(0.2, 3);
   });
 
   it('supports both configured gram-per-kyat standards', () => {

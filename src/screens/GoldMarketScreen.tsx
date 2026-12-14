@@ -227,6 +227,9 @@ export function GoldMarketScreen() {
       <p className="text-[11px] leading-relaxed text-muted-foreground">
         အသိပေးချက် — ဤဈေးနှုန်းများသည် ပြင်ပဈေးကွက်မှ ရရှိသော ရည်ညွှန်းအချက်အလက်များသာ ဖြစ်သည်။ ဆိုင်အလိုက် အမှန်တကယ် အဝယ်/အရောင်းဈေး ကွာခြားနိုင်သဖြင့် အရောင်းအဝယ်မပြုမီ သက်ဆိုင်ရာဆိုင်တွင် ထပ်မံအတည်ပြုပါ။
       </p>
+      <p className="text-center text-[11px] text-muted-foreground">
+        Data by <a href="https://setlive.myanmarnode.com" target="_blank" rel="noreferrer" className="text-primary underline">SetLive</a>
+      </p>
       <AppFooter />
     </main>
   );

@@ -7,6 +7,7 @@ describe('CalculatorScreen numeric input focus', () => {
     render(<CalculatorScreen />);
 
     const priceInput = screen.getByPlaceholderText('10900000');
+    expect(priceInput).toHaveAttribute('min', '0');
     priceInput.focus();
     fireEvent.change(priceInput, { target: { value: '1' } });
 

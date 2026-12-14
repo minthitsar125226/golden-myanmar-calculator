@@ -1,67 +1,50 @@
 # Gold Market Dashboard API
 
-The app's Gold Market tab reads domestic Myanmar gold buy/sell quotes from a server-side proxy.
+The app's Gold Market tab reads domestic Myanmar gold buy/sell quotes from the Cloudflare Worker endpoint.
+
+## Update schedule
+
+The Worker is designed to fetch SetLive once at each of these Myanmar local times:
+
+- 09:00 (UTC 02:30)
+- 13:00 (UTC 06:30)
+- 17:00 (UTC 10:30)
+
+The app reads the latest stored snapshot from the Worker. Opening the tab and its five-minute foreground refresh do **not** call SetLive; they read Cloudflare KV only. The user can also refresh manually, which still reads the stored snapshot.
 
 ## App configuration
 
-Set this build-time variable to the HTTPS URL of your own backend endpoint:
+Set this build-time variable to the HTTPS URL of the deployed Worker endpoint:
 
 ```env
-VITE_GOLD_MARKET_API_URL=https://your-api.example.com/api/market-prices/gold
+VITE_GOLD_MARKET_API_URL=https://gold-market-api.<your-subdomain>.workers.dev/api/market-prices/gold
 ```
 
-If it is omitted, the app requests the same-origin path `/api/market-prices/gold`.
+If omitted, the app requests the same-origin path `/api/market-prices/gold`.
 
-## Required backend behavior
+## Cloudflare Worker
 
-The backend must call the market data provider and return its JSON response to the app. The current adapter accepts the SetLive response shape:
+Source code: `cloudflare/gold-market-worker/src/index.ts`.
 
-```json
-{
-  "result": 1,
-  "message": "Request completed successfully.",
-  "data": [
-    {
-      "series": {
-        "kind": "myanmar_gold",
-        "code": "16peye",
-        "name": { "my": "၁၆ ပဲရည်", "en": "16 Pe Ye" },
-        "unit": "kyattha",
-        "quote_type": "two_way",
-        "quote_currency": "MMK"
-      },
-      "quote": {
-        "recorded_at": "2026-09-11T15:59:37+06:30",
-        "date": "2026-09-11",
-        "buy": "10050000",
-        "buy_change": "20000",
-        "sell": "10120000",
-        "sell_change": "20000",
-        "source": "feed"
-      },
-      "stale": false
-    }
-  ]
-}
-```
+- Worker name: `gold-market-api`
+- KV namespace: `gold-market-quotes`
+- KV binding: `GOLD_MARKET_KV`
+- Secret: `SETLIVE_API_KEY`
 
-The dashboard displays every returned grade as MMK per kyattha, with buy/sell prices, change from the previous quote, source and provider timestamp.
+The Worker calls `GET https://setlive.myanmarnode.com/api/v1/market-prices/gold` with the `X-API-Key` header, validates the buy/sell quote payload, and stores the last successful response in KV. It never overwrites a good snapshot after an upstream failure. Stored data expires after 48 hours; if no recent successful snapshot exists, the endpoint returns HTTP 503 rather than presenting indefinitely stale prices.
+
+See `cloudflare/gold-market-worker/README.md` for secret configuration and operational details.
 
 ## Security requirements
 
-- Never put a SetLive API key in `VITE_*`, browser JavaScript, Android assets, or the APK. Vite variables prefixed with `VITE_` are public.
-- Store the provider key as a server-side secret (for example `SETLIVE_API_KEY`) and send it to SetLive in the `X-API-Key` header.
-- The backend should request `GET https://setlive.myanmarnode.com/api/v1/market-prices/gold`.
-- Apply server-side caching/rate limiting and return the provider's `stale` flag and `recorded_at` timestamp unchanged.
-- Allow only the app's expected origins where applicable; do not expose a generic proxy.
-- Return appropriate HTTP status codes for authentication, rate-limit and provider failures.
-
-## Refresh and offline behavior
-
-The app refreshes on opening the Gold Market tab and every 60 seconds while the app is visible. It caches the latest successful quote set locally and shows it with a warning if the network/provider request fails. A cached quote is never labelled as live; its original provider timestamp remains visible.
+- Never put a SetLive API key in `VITE_*`, browser JavaScript, Android assets, or the APK.
+- Store the provider key as the Worker secret `SETLIVE_API_KEY`.
+- The Worker is a fixed-purpose read-only API, not a generic proxy.
+- The app displays provider timestamps and the provider's `stale` flag.
+- The app must retain the SetLive attribution link and the indicative-price disclaimer.
 
 ## Provider
 
 SetLive Market Prices API documentation: https://setlive.myanmarnode.com/en/api-docs
 
-Confirm the provider plan, data coverage, attribution requirements and production usage terms before release. Do not treat indicative market prices as a guaranteed shop quote.
+Confirm the provider plan, data coverage, attribution requirements and production usage terms before release. External-market quotes are indicative and may differ from actual shop transaction prices.

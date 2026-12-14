@@ -1,6 +1,6 @@
 # Gold Market Cloudflare Worker
 
-This Worker fetches SetLive Myanmar gold buy/sell quotes **three times daily** and stores the last successful provider response in Workers KV. App requests only read the stored snapshot; they never call SetLive directly.
+This Worker fetches Myanmar domestic gold buy/sell quotes from SetLive and the global XAU/USD spot bid/ask from GoldAPI.net three times daily. It stores one combined snapshot in Workers KV. The app reads that snapshot only; it never calls either provider directly.
 
 ## Myanmar-time schedule
 
@@ -10,37 +10,39 @@ This Worker fetches SetLive Myanmar gold buy/sell quotes **three times daily** a
 | 13:00 | `30 6 * * *` |
 | 17:00 | `30 10 * * *` |
 
-Cloudflare Cron Triggers use UTC. These expressions therefore match the intended Yangon schedule.
+Cloudflare Cron Triggers use UTC. These expressions match the intended Yangon schedule.
 
 ## Cloudflare resources
 
 - Worker: `gold-market-api`
 - KV namespace: `gold-market-quotes`
 - KV binding: `GOLD_MARKET_KV`
-- Secret: `SETLIVE_API_KEY`
+- Secret: `SETLIVE_API_KEY` for domestic quotes
+- Secret: `GOLDAPI_API_KEY` for international XAU/USD quotes
 
-The KV namespace has been provisioned in the connected Cloudflare account. Do not commit the SetLive API key or put it in any `VITE_*` variable.
+Do not commit either API key or put it in any `VITE_*` variable.
 
-## Configure the provider secret
+## Configure provider secrets
 
 In Cloudflare Dashboard, open **Workers & Pages → gold-market-api → Settings → Variables and Secrets → Add → Secret**.
 
-- Name: `SETLIVE_API_KEY`
-- Value: your SetLive API key
+| Secret name | Used for |
+| --- | --- |
+| `SETLIVE_API_KEY` | Myanmar domestic gold buy/sell quotes |
+| `GOLDAPI_API_KEY` | Global XAU/USD spot bid/ask |
 
-Save and deploy the new version. Keep this value private; do not paste it into GitHub, source code, or chat.
+GoldAPI.net is called server-side at `GET https://app.goldapi.net/price/XAU/USD?x-api-key=...`. The key is never returned to the app.
 
-## Endpoints
+## API response
 
-- `GET /api/market-prices/gold` — returns the latest stored SetLive response.
-- `GET /health` — service health and configured Yangon schedule.
+- Domestic SetLive records retain their provider buy/sell quotes, MMK values, purity/grade and timestamps.
+- Global GoldAPI.net record is normalized to `series.code = XAU/USD`, `quote.buy = bid`, and `quote.sell = ask`.
+- The global quote is denominated in USD per Troy Ounce. Bid is labelled အဝယ်ဈေး and Ask is labelled အရောင်းဈေး.
+- `GET /api/market-prices/gold` returns the combined snapshot.
+- `GET /health` returns service and schedule information.
 
-The quote endpoint returns HTTP 503 until the first successful scheduled fetch. Successful snapshots expire after 48 hours so the app cannot silently present indefinitely old prices as current. Provider timestamps and the provider's `stale` flag are preserved.
+The scheduled update validates both provider responses before replacing the combined snapshot. If either upstream provider fails, the previous good combined snapshot is retained. Snapshots expire after 48 hours. The app polls KV every five minutes while visible; this does not mean providers are queried every five minutes.
 
-## Operational notes
+## Attribution and price disclaimer
 
-- The scheduled handler validates the response and writes KV only after a successful fetch.
-- Provider errors do not overwrite the last good snapshot.
-- The SetLive API key is sent only in the server-side `X-API-Key` header.
-- The public endpoint is read-only and exposes only the provider's quote payload.
-- Price quotes are indicative external-market data, not a guaranteed shop transaction price.
+The dashboard links to SetLive and GoldAPI.net. Prices are indicative market references, not guaranteed shop transaction prices. Confirm actual prices with the relevant dealer before transacting.

@@ -29,7 +29,7 @@ type GoldApiResponse = {
 
 const CACHE_KEY = 'gold-market-quotes-v1';
 const REFRESH_INTERVAL_MS = 5 * 60_000;
-const API_URL = import.meta.env.VITE_GOLD_MARKET_API_URL || '/api/market-prices/gold';
+const API_URL = import.meta.env.VITE_GOLD_MARKET_API_URL || 'https://gold-market-api.minthitsaraung06.workers.dev/api/market-prices/gold';
 
 function readQuotes(payload: GoldApiResponse): GoldQuote[] {
   const data = Array.isArray(payload.data) ? payload.data : payload.data?.data;

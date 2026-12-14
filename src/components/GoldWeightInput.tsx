@@ -28,6 +28,14 @@ export function GoldWeightInput({ value, onChange, label }: Props) {
     if (!activeField) return;
     const current = fieldText[activeField] || '';
     const next = current + digit;
+
+    // Permit a leading decimal separator as an editing state (e.g. ".5").
+    // Number(".") is NaN, but the next digit will form a valid numeric value.
+    if (next === '.') {
+      setFieldText((prev) => ({ ...prev, [activeField]: next }));
+      return;
+    }
+
     const num = Number(next);
     if (!Number.isFinite(num) || num < 0) return;
 
@@ -39,7 +47,7 @@ export function GoldWeightInput({ value, onChange, label }: Props) {
     if (!activeField) return;
     const current = fieldText[activeField] || '';
     const next = current.slice(0, -1);
-    const num = next === '' ? 0 : Number(next);
+    const num = next === '' || next === '.' ? 0 : Number(next);
 
     setFieldText((prev) => ({ ...prev, [activeField]: next }));
     onChange({ ...value, [activeField]: Number.isFinite(num) ? num : 0 });

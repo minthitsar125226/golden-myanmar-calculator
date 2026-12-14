@@ -9,7 +9,7 @@ function json(data, status = 200, headers = {}) {
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Methods": "GET, OPTIONS",
+      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
       "Access-Control-Allow-Headers": "Accept, Content-Type",
       "Cache-Control": "no-store",
       ...headers,
@@ -114,14 +114,14 @@ export default {
         status: 204,
         headers: {
           "Access-Control-Allow-Origin": "*",
-          "Access-Control-Allow-Methods": "GET, OPTIONS",
+          "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
           "Access-Control-Allow-Headers": "Accept, Content-Type",
           "Access-Control-Max-Age": "86400",
         },
       });
     }
 
-    if (request.method !== "GET") return json({ message: "Method not allowed." }, 405);
+    if (request.method !== "GET" && request.method !== "POST") return json({ message: "Method not allowed." }, 405);
     if (url.pathname === "/health") {
       return json({
         ok: true,
@@ -133,9 +133,20 @@ export default {
     }
     if (url.pathname !== "/api/market-prices/gold") return json({ message: "Not found." }, 404);
 
-    const cached = await env.GOLD_MARKET_KV.get(CACHE_KEY);
+    let cached = await env.GOLD_MARKET_KV.get(CACHE_KEY);
+    if (request.method === "POST" && !cached) {
+      // Bootstrap only when the first scheduled snapshot has not arrived.
+      // Once initialized, manual checks read the stored snapshot and use no extra provider credits.
+      try {
+        await updateSnapshot(env);
+        cached = await env.GOLD_MARKET_KV.get(CACHE_KEY);
+      } catch (error) {
+        console.error("Initial market snapshot failed:", error);
+        return json({ result: 0, message: "ဈေးနှုန်းရင်းမြစ်မှ ဒေတာရယူမရသေးပါ။ ခဏအကြာ ပြန်စစ်ပါ။" }, 502);
+      }
+    }
     if (!cached) {
-      return json({ result: 0, message: "ဈေးနှုန်းဒေတာ မရရှိသေးပါ။ ပထမဆုံး အချိန်ဇယားအလိုက် update ပြုလုပ်ပြီးမှ ရရှိပါမည်။" }, 503);
+      return json({ result: 0, message: "ဈေးနှုန်းဒေတာ မရရှိသေးပါ။ ပြန်စစ်ရန် နှိပ်ပါ။" }, 503);
     }
 
     return new Response(cached, {

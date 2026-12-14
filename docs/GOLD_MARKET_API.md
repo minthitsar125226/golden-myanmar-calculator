@@ -17,7 +17,7 @@ The app reads the latest stored snapshot from the Worker. Opening the tab and it
 Set this build-time variable to the HTTPS URL of the deployed Worker endpoint:
 
 ```env
-VITE_GOLD_MARKET_API_URL=https://gold-market-api.<your-subdomain>.workers.dev/api/market-prices/gold
+VITE_GOLD_MARKET_API_URL=https://gold-market-api.minthitsaraung06.workers.dev/api/market-prices/gold
 ```
 
 If omitted, the app requests the same-origin path `/api/market-prices/gold`.

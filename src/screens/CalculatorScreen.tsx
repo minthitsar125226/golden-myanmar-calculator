@@ -42,7 +42,16 @@ function NumberInput({ value, onChange, label, placeholder }: NumberInputProps) 
         type="number"
         inputMode="decimal"
         value={value}
-        onChange={(event) => onChange(event.target.value)}
+        min={0}
+        step="any"
+        onChange={(event) => {
+          const nextValue = event.target.value;
+          if (nextValue !== '') {
+            const numericValue = Number(nextValue);
+            if (!Number.isFinite(numericValue) || numericValue < 0) return;
+          }
+          onChange(nextValue);
+        }}
         placeholder={placeholder}
         className="w-full bg-input gold-ring focus:ring-2 focus:ring-primary/50 rounded-lg p-3 text-foreground font-mono outline-none mt-1"
       />

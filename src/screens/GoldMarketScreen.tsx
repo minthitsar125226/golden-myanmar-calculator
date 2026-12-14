@@ -24,6 +24,7 @@ type GoldQuote = {
 type GoldApiResponse = {
   result?: number;
   message?: string;
+  warnings?: string[];
   data?: GoldQuote[] | { data?: GoldQuote[] };
 };
 
@@ -89,9 +90,10 @@ export function GoldMarketScreen() {
   const [loading, setLoading] = useState(quotes.length === 0);
   const [error, setError] = useState('');
   const [lastChecked, setLastChecked] = useState<Date | null>(null);
+  const [providerWarnings, setProviderWarnings] = useState<string[]>([]);
 
   const refresh = useCallback(async () => {
-    setLoading((current) => current && quotes.length === 0);
+    setLoading(true);
     try {
       const response = await fetch(API_URL, {
         method: 'POST',
@@ -111,6 +113,7 @@ export function GoldMarketScreen() {
       if (nextQuotes.length === 0) throw new Error('လက်ရှိဈေးနှုန်းဒေတာ မရရှိသေးပါ။');
       setQuotes(nextQuotes);
       setError('');
+      setProviderWarnings(Array.isArray(payload.warnings) ? payload.warnings : []);
       setLastChecked(new Date());
       try {
         localStorage.setItem(CACHE_KEY, JSON.stringify(nextQuotes));
@@ -122,7 +125,7 @@ export function GoldMarketScreen() {
     } finally {
       setLoading(false);
     }
-  }, [quotes.length]);
+  }, []);
 
   useEffect(() => {
     void refresh();
@@ -173,6 +176,9 @@ export function GoldMarketScreen() {
         {lastChecked && (
           <p className="text-[11px] text-muted-foreground">နောက်ဆုံး စစ်ဆေးချိန် — {lastChecked.toLocaleTimeString('my-MM')}</p>
         )}
+        {providerWarnings.map((warning) => (
+          <p key={warning} className="text-xs text-amber-500">{warning}</p>
+        ))}
         {providerStale && (
           <p className="text-xs text-amber-500">သတိပြုရန် — ရင်းမြစ်မှရရှိသော ဈေးနှုန်းသည် နောက်ဆုံးအချိန်နှင့် မကိုက်ညီနိုင်ပါ။</p>
         )}

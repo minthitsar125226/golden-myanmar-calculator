@@ -31,4 +31,15 @@ describe('GoldWeightInput focus behavior', () => {
     expect(document.activeElement).toBe(kyatInput);
     expect(kyatInput).toHaveValue(1);
   });
+
+  it('accepts a decimal fraction beginning with a decimal point', () => {
+    render(<ControlledGoldWeightInput />);
+    const pointInput = screen.getAllByPlaceholderText('0')[3];
+    pointInput.focus();
+
+    fireEvent.click(screen.getByRole('button', { name: '.' }));
+    fireEvent.click(screen.getByRole('button', { name: '5' }));
+
+    expect(pointInput).toHaveValue(0.5);
+  });
 });

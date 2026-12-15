@@ -21,7 +21,6 @@ export interface GoldAlloyCompositionResult {
   totalWeight: GoldWeight;
   copperToSilverRatio: number | null;
   colorTendency: 'ကြေးနီသက်ရောက်မှု ပိုများ' | 'ငွေသက်ရောက်မှု ပိုများ' | 'ကြေးနီနှင့် ငွေ သက်ရောက်မှု နီးစပ်';
-  hardnessTendency: 'ကြေးနီပါဝင်မှုကြောင့် မာကျောမှုတိုးနိုင်' | 'ကြေးနီပါဝင်မှုနည်း၍ မာကျောမှုကို စမ်းသပ်ရန်လို' | 'သတ္တုစပ်ဖွဲ့စည်းမှုအလိုက် စမ်းသပ်ရန်လို';
 }
 function nonNegative(name: string, value: number): void {
   if (!Number.isFinite(value) || value < 0) throw new RangeError(`${name} must be finite and non-negative`);
@@ -53,23 +52,17 @@ export function calculateGoldCopperSilverAlloy(input: GoldAlloyCompositionInput)
   const copperPercent = input.copperGrams / totalMassGrams * 100;
   const silverPercent = input.silverGrams / totalMassGrams * 100;
   const goldPercent = goldMassGrams / totalMassGrams * 100;
-  const nonGoldTotal = input.copperGrams + input.silverGrams;
-  const colorTendency = input.copperGrams > input.silverGrams * 1.05
+  const colorTendency = input.copperGrams > input.silverGrams
     ? 'ကြေးနီသက်ရောက်မှု ပိုများ'
-    : input.silverGrams > input.copperGrams * 1.05
+    : input.silverGrams > input.copperGrams
       ? 'ငွေသက်ရောက်မှု ပိုများ'
       : 'ကြေးနီနှင့် ငွေ သက်ရောက်မှု နီးစပ်';
-  const hardnessTendency = input.copperGrams > 0 && copperPercent >= 5
-    ? 'ကြေးနီပါဝင်မှုကြောင့် မာကျောမှုတိုးနိုင်'
-    : nonGoldTotal === 0 || copperPercent < 5
-      ? 'ကြေးနီပါဝင်မှုနည်း၍ မာကျောမှုကို စမ်းသပ်ရန်လို'
-      : 'သတ္တုစပ်ဖွဲ့စည်းမှုအလိုက် စမ်းသပ်ရန်လို';
   return {
     goldMassGrams, fineGoldGrams, copperGrams: input.copperGrams, silverGrams: input.silverGrams,
     totalMassGrams, finalPurityPae: fineGoldGrams / totalMassGrams * 16,
     finalKarat: fineGoldGrams / totalMassGrams * 24,
     copperPercent, silverPercent, goldPercent, totalWeight,
     copperToSilverRatio: input.silverGrams === 0 ? (input.copperGrams === 0 ? null : Infinity) : input.copperGrams / input.silverGrams,
-    colorTendency, hardnessTendency,
+    colorTendency,
   };
 }

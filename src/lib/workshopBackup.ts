@@ -63,6 +63,7 @@ function validateTransaction(value: unknown): value is InventoryTransaction {
       movement: value.movement as InventoryTransaction['movement'],
       quantityGrams: value.quantityGrams as number,
       note: value.note as string,
+      ...(value.jobOrderId === undefined ? {} : { jobOrderId: value.jobOrderId as string }),
     });
     return true;
   } catch { return false; }
@@ -92,7 +93,7 @@ export function parseWorkshopBackup(raw: string): WorkshopBackup {
   }
   if (!parsed.alloyTrials.every(validateTrial)) throw new Error('သတ္တုစပ်စမ်းသပ်မှတ်တမ်းတွင် မမှန်ကန်သောဒေတာ ပါဝင်နေသည်။');
   if (!parsed.inventoryTransactions.every(validateTransaction)) throw new Error('ကုန်ကြမ်းစာရင်းတွင် မမှန်ကန်သောဒေတာ ပါဝင်နေသည်။');
-  const jobOrders = parsed.version === 1 ? [] : parseJobOrders(JSON.stringify(parsed.jobOrders));
+  const jobOrders = parsed.version === 1 ? [] : Array.isArray(parsed.jobOrders) ? parseJobOrders(JSON.stringify(parsed.jobOrders)) : [];
   if (parsed.version === WORKSHOP_BACKUP_VERSION && (!Array.isArray(parsed.jobOrders) || jobOrders.length !== parsed.jobOrders.length)) {
     throw new Error('အလုပ်အမိန့်စာရင်းတွင် မမှန်ကန်သောဒေတာ ပါဝင်နေသည်။');
   }
@@ -103,7 +104,7 @@ export function parseWorkshopBackup(raw: string): WorkshopBackup {
   }
   return { ...parsed, version: WORKSHOP_BACKUP_VERSION, jobOrders } as unknown as WorkshopBackup;
 }
-/** Replace both workshop datasets together; restore original values if either write fails. */
+/** Replace all workshop datasets together; restore original values if any write fails. */
 export function restoreWorkshopBackup(storage: WorkshopBackupStorage, backup: WorkshopBackup): void {
   const oldTrials = storage.getItem(ALLOY_TRIALS_STORAGE_KEY);
   const oldInventory = storage.getItem(WORKSHOP_INVENTORY_STORAGE_KEY);

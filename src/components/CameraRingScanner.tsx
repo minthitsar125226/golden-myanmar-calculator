@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import { detectRingCalibration, RING_CALIBRATION_MARKER_SVG } from '@/lib/ringCalibration';
 
 interface Props {
   onMeasure: (diameterMm: number) => void;
 }
-
 type Point = { x: number; y: number };
 
 function luminance(data: Uint8ClampedArray, width: number, x: number, y: number): number {
@@ -13,12 +13,6 @@ function luminance(data: Uint8ClampedArray, width: number, x: number, y: number)
   return data[offset] * 0.299 + data[offset + 1] * 0.587 + data[offset + 2] * 0.114;
 }
 
-/**
- * Finds the strongest circular edge around a user-selected approximate centre.
- * This is deliberately an assisted CV measurement, not a claim of fully
- * automatic object recognition. A physical reference in the same plane is
- * required to convert image pixels to millimetres.
- */
 function detectInnerCircle(image: HTMLImageElement, centre: Point): { radius: number; confidence: number } | null {
   const canvas = document.createElement('canvas');
   const scale = Math.min(1, 1000 / Math.max(image.naturalWidth, image.naturalHeight));
@@ -33,27 +27,30 @@ function detectInnerCircle(image: HTMLImageElement, centre: Point): { radius: nu
   const cx = centre.x * width;
   const cy = centre.y * height;
   const maxRadius = Math.min(cx, cy, width - cx, height - cy, Math.min(width, height) * 0.25);
-  const minRadius = Math.max(8, maxRadius * 0.08);
+  const minRadius = Math.max(7, maxRadius * 0.035);
   if (maxRadius <= minRadius) return null;
 
-  const candidates: Array<{ radius: number; score: number }> = [];
+  const candidates: Array<{ radius: number; score: number; support: number }> = [];
   for (let radius = minRadius; radius <= maxRadius; radius += 1) {
     let score = 0;
-    let samples = 0;
-    for (let angle = 0; angle < Math.PI * 2; angle += Math.PI / 24) {
+    let support = 0;
+    const sampleCount = 72;
+    for (let sample = 0; sample < sampleCount; sample += 1) {
+      const angle = sample * Math.PI * 2 / sampleCount;
       const dx = Math.cos(angle);
       const dy = Math.sin(angle);
       const inside = luminance(data, width, cx + dx * (radius - 2), cy + dy * (radius - 2));
       const outside = luminance(data, width, cx + dx * (radius + 2), cy + dy * (radius + 2));
-      score += Math.abs(outside - inside);
-      samples += 1;
+      const edge = Math.abs(outside - inside);
+      score += edge;
+      if (edge >= 18) support += 1;
     }
-    candidates.push({ radius, score: score / samples });
+    candidates.push({ radius, score: score / sampleCount, support: support / sampleCount });
   }
-  candidates.sort((a, b) => b.score - a.score);
+  candidates.sort((a, b) => (b.score * b.support) - (a.score * a.support));
   const best = candidates[0];
-  if (!best || best.score < 10) return null;
-  return { radius: best.radius / scale, confidence: Math.min(1, best.score / 60) };
+  if (!best || best.score < 12 || best.support < 0.35) return null;
+  return { radius: best.radius / scale, confidence: Math.min(1, best.support * Math.min(1, best.score / 55)) };
 }
 
 export function CameraRingScanner({ onMeasure }: Props) {
@@ -63,11 +60,12 @@ export function CameraRingScanner({ onMeasure }: Props) {
   const [error, setError] = useState('');
   const [active, setActive] = useState(false);
   const [photoUrl, setPhotoUrl] = useState('');
-  const [centre, setCentre] = useState<Point | null>(null);
+  const [centre, setCentre] = useState<Point>({ x: 0.5, y: 0.5 });
   const [radiusPx, setRadiusPx] = useState<number | null>(null);
   const [confidence, setConfidence] = useState(0);
-  const [calibrationWidthPx, setCalibrationWidthPx] = useState(342);
+  const [pixelsPerMm, setPixelsPerMm] = useState<number | null>(null);
   const [manualRadius, setManualRadius] = useState(false);
+  const [markerBounds, setMarkerBounds] = useState<{ left: number; top: number; right: number; bottom: number } | null>(null);
 
   useEffect(() => () => {
     streamRef.current?.getTracks().forEach(track => track.stop());
@@ -93,8 +91,10 @@ export function CameraRingScanner({ onMeasure }: Props) {
       }
       setActive(true);
       setPhotoUrl('');
-      setCentre(null);
+      setCentre({ x: 0.5, y: 0.5 });
       setRadiusPx(null);
+      setPixelsPerMm(null);
+      setMarkerBounds(null);
     } catch {
       setError('Camera ဖွင့်မရပါ။ Camera Permission ကို ခွင့်ပြုပြီး အခြား Camera အသုံးပြုနေသော App များကို ပိတ်ပါ။');
     }
@@ -118,9 +118,52 @@ export function CameraRingScanner({ onMeasure }: Props) {
       streamRef.current?.getTracks().forEach(track => track.stop());
       streamRef.current = null;
       setActive(false);
-      setCentre(null);
       setRadiusPx(null);
-    }, 'image/jpeg', 0.95);
+      setPixelsPerMm(null);
+      setMarkerBounds(null);
+    }, 'image/jpeg', 0.96);
+  };
+
+  const analyzeImage = (image: HTMLImageElement, point: Point) => {
+    const scale = Math.min(1, 1000 / Math.max(image.naturalWidth, image.naturalHeight));
+    const width = Math.max(1, Math.round(image.naturalWidth * scale));
+    const height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    if (!context) {
+      setError('ဓာတ်ပုံကို ဖတ်မရပါ။ ပြန်ရိုက်ပါ။');
+      return;
+    }
+    context.drawImage(image, 0, 0, width, height);
+    const calibration = detectRingCalibration(context.getImageData(0, 0, width, height));
+    if (!calibration) {
+      setPixelsPerMm(null);
+      setMarkerBounds(null);
+      setRadiusPx(null);
+      setError('Calibration Marker ကို မတွေ့ပါ။ App မှ ပေးထားသော 36 mm Marker ကို 100% အရွယ်အစားဖြင့် ပရင့်ထုတ်ပြီး ကွင်းဘေးတွင် တစ်ပြင်တည်းထားပါ။');
+      return;
+    }
+    const originalPixelsPerMm = calibration.pixelsPerMm / scale;
+    setPixelsPerMm(originalPixelsPerMm);
+    setMarkerBounds({
+      left: calibration.markerBounds.left / width * 100,
+      top: calibration.markerBounds.top / height * 100,
+      right: calibration.markerBounds.right / width * 100,
+      bottom: calibration.markerBounds.bottom / height * 100,
+    });
+    const found = detectInnerCircle(image, point);
+    if (found) {
+      setRadiusPx(found.radius);
+      setConfidence(found.confidence * calibration.confidence);
+      setManualRadius(false);
+      setError('');
+    } else {
+      setRadiusPx(null);
+      setConfidence(0);
+      setError('Marker ကို ဖတ်နိုင်ပါသည်။ လက်စွပ်အတွင်းဝိုင်းကို မတွေ့သေးပါ။ လက်စွပ်အလယ်ကို အလယ်ပြကွက်တွင်ထားပြီး ပုံပေါ်ကို နှိပ်၍ ပြန်ရှာပါ။');
+    }
   };
 
   const scanAt = (event: MouseEvent<HTMLImageElement>) => {
@@ -131,37 +174,47 @@ export function CameraRingScanner({ onMeasure }: Props) {
       y: Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height)),
     };
     setCentre(point);
-    const found = detectInnerCircle(image, point);
-    if (found) {
-      setRadiusPx(found.radius);
-      setConfidence(found.confidence);
-      setManualRadius(false);
-    } else {
-      setRadiusPx(null);
-      setConfidence(0);
-      setError('အတွင်းဝိုင်းအစွန်းကို အလိုအလျောက် မတွေ့ပါ။ အလင်းရောင်ပြောင်းပြီး ပြန်ရိုက်ပါ၊ သို့မဟုတ် အောက်ပါ Manual ချိန်ညှိမှုကို အသုံးပြုပါ။');
-    }
+    analyzeImage(image, point);
   };
 
-  const scaleFromReference = calibrationWidthPx / 85.6;
-  const diameterMm = radiusPx !== null && scaleFromReference > 0 ? radiusPx * 2 / scaleFromReference : null;
+  const autoScan = () => {
+    const image = photoRef.current;
+    if (image?.complete && image.naturalWidth) analyzeImage(image, { x: 0.5, y: 0.5 });
+  };
+
+  const diameterMm = radiusPx !== null && pixelsPerMm !== null && pixelsPerMm > 0 ? radiusPx * 2 / pixelsPerMm : null;
+  const markerDownload = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(RING_CALIBRATION_MARKER_SVG)}`;
 
   return (
     <section className="rounded-xl border border-primary/30 bg-card p-4 space-y-3">
       <div>
-        <h2 className="font-semibold text-primary">Camera Scan — လက်စွပ်တိုင်းတာရန်</h2>
-        <p className="mt-1 text-xs text-muted-foreground">ကင်မရာဖြင့် ပုံဖမ်းပြီး အတွင်းဝိုင်းအစွန်းကို Computer Vision ဖြင့် ရှာဖွေပါမည်။</p>
+        <h2 className="font-semibold text-primary">Camera Scan — အလိုအလျောက် လက်စွပ်တိုင်းတာရန်</h2>
+        <p className="mt-1 text-xs text-muted-foreground">36 mm Calibration Marker ကို Camera က အလိုအလျောက်ဖတ်ပြီး လက်စွပ်အတွင်းအချင်းကို ရှာဖွေပါမည်။</p>
+      </div>
+
+      <div className="rounded-lg bg-muted/50 p-3 space-y-2">
+        <p className="text-xs font-semibold">Scan Marker ကို အရင်ပရင့်ထုတ်ပါ</p>
+        <a href={markerDownload} download="goldsmith-ring-calibration-36mm.svg" className="block w-full rounded-lg border border-primary py-2 text-center text-xs font-semibold text-primary">36 mm Calibration Marker ဒေါင်းလုဒ်</a>
+        <p className="text-[10px] text-muted-foreground">SVG ကို Print ထုတ်ရာတွင် Actual Size / 100% ကိုရွေးပါ။ Fit to page မလုပ်ပါနှင့်။ အပြင်ဘောင်အကျယ်သည် 36 mm ဖြစ်ရပါမည်။</p>
+        <div className="flex justify-center rounded bg-white p-2">
+          <svg viewBox="0 0 40 40" width="104" height="104" aria-label="36 millimetre calibration marker">
+            <rect width="40" height="40" fill="white" />
+            <rect x="2" y="2" width="36" height="36" fill="none" stroke="black" strokeWidth="3" />
+            <rect x="16" y="16" width="8" height="8" fill="black" />
+          </svg>
+        </div>
       </div>
 
       {!photoUrl && (
         <div className="space-y-2">
           <video ref={videoRef} playsInline muted className={`w-full rounded-lg bg-black ${active ? 'block' : 'hidden'}`} />
-          {!active && <div className="rounded-lg bg-muted p-5 text-center text-xs text-muted-foreground">လက်စွပ်ကို အလင်းကောင်းကောင်းရှိသော နေရာတွင် ပြားပြားတင်ပြီး အပေါ်မှ ရိုက်ပါ။</div>}
+          {!active && <div className="rounded-lg bg-muted p-5 text-center text-xs text-muted-foreground">လက်စွပ်အလယ်ဗဟိုကို Camera အလယ်တွင်ထားပါ။ Calibration Marker ကို ဘေးတွင် တစ်ပြင်တည်းထားပါ။</div>}
+          {active && <div className="rounded-lg border border-primary p-2 text-center text-[11px] text-primary">လက်စွပ်အတွင်းဝိုင်းကို အလယ်ပြကွက်ထဲထားပါ · Marker ကို ဘေးတွင်ထားပါ</div>}
           <div className="flex gap-2">
             {!active ? (
               <button type="button" onClick={startCamera} className="flex-1 rounded-lg bg-primary py-2.5 text-sm font-semibold text-primary-foreground">Camera ဖွင့်မည်</button>
             ) : (
-              <button type="button" onClick={capture} className="flex-1 rounded-lg bg-primary py-2.5 text-sm font-semibold text-primary-foreground">ဓာတ်ပုံရိုက်ပြီး Scan မည်</button>
+              <button type="button" onClick={capture} className="flex-1 rounded-lg bg-primary py-2.5 text-sm font-semibold text-primary-foreground">Scan ရိုက်မည်</button>
             )}
           </div>
         </div>
@@ -169,11 +222,12 @@ export function CameraRingScanner({ onMeasure }: Props) {
 
       {photoUrl && (
         <div className="space-y-2">
-          <p className="text-xs font-semibold">၁။ ဓာတ်ပုံပေါ်ရှိ လက်စွပ်အတွင်းဝိုင်း၏ အလယ်ဗဟိုကို တစ်ချက်နှိပ်ပါ</p>
+          <p className="text-xs font-semibold">ဓာတ်ပုံကို အလိုအလျောက် Scan လုပ်ထားပါသည်။ မမှန်ပါက အတွင်းဝိုင်းအလယ်ကို နှိပ်၍ ပြန်ရှာနိုင်သည်။</p>
           <div className="relative">
-            <img ref={photoRef} src={photoUrl} alt="Captured ring for measurement" onClick={scanAt} className="w-full rounded-lg" />
-            {centre && <div className="pointer-events-none absolute h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-red-500" style={{ left: `${centre.x * 100}%`, top: `${centre.y * 100}%` }} />}
-            {centre && radiusPx !== null && <div className="pointer-events-none absolute aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-emerald-500" style={{ width: `${(radiusPx * 2 / Math.max(1, (photoRef.current)?.naturalWidth || 1)) * 100}%`, left: `${centre.x * 100}%`, top: `${centre.y * 100}%` }} />}
+            <img ref={photoRef} src={photoUrl} alt="Captured ring and calibration marker" onLoad={autoScan} onClick={scanAt} className="w-full rounded-lg" />
+            {markerBounds && <div className="pointer-events-none absolute border-2 border-sky-500" style={{ left: `${markerBounds.left}%`, top: `${markerBounds.top}%`, width: `${markerBounds.right - markerBounds.left}%`, height: `${markerBounds.bottom - markerBounds.top}%` }} />}
+            <div className="pointer-events-none absolute left-1/2 top-1/2 h-8 w-8 -translate-x-1/2 -translate-y-1/2 rounded-full border border-dashed border-amber-500" />
+            {centre && radiusPx !== null && <div className="pointer-events-none absolute aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-emerald-500" style={{ width: `${(radiusPx * 2 / Math.max(1, photoRef.current?.naturalWidth || 1)) * 100}%`, left: `${centre.x * 100}%`, top: `${centre.y * 100}%` }} />}
           </div>
           <button type="button" onClick={startCamera} className="w-full rounded-lg border border-border py-2 text-xs">ဓာတ်ပုံပြန်ရိုက်မည်</button>
         </div>
@@ -181,37 +235,30 @@ export function CameraRingScanner({ onMeasure }: Props) {
 
       {photoUrl && (
         <div className="space-y-3 rounded-lg bg-muted/40 p-3">
-          <p className="text-xs font-semibold">၂။ အရွယ်အစား Calibration</p>
-          <p className="text-[11px] text-muted-foreground">လက်စွပ်နဲ့ တစ်ပြင်တည်းရှိသော Standard Bank Card (အကျယ် 85.6 mm) ကို ဓာတ်ပုံထဲတွင် ထည့်ရိုက်ပါ။ ပုံထဲက ကတ်အကျယ်ကို pixel ဖြင့်တိုင်းပြီး Slider တွင် ထည့်ပါ။ ကတ်နှင့်လက်စွပ်သည် တစ်ပြင်တည်းရှိရပါမည်။</p>
-          <label className="block text-xs">ကတ်အကျယ် pixel: {calibrationWidthPx}px
-            <input aria-label="Reference card width pixels" type="range" min="150" max="700" value={calibrationWidthPx} onChange={e => setCalibrationWidthPx(Number(e.target.value))} className="w-full" />
-          </label>
-          <p className="font-mono text-xs">Scale: {scaleFromReference.toFixed(3)} px/mm</p>
-          <p className="text-[10px] text-muted-foreground">မှတ်ချက် — ပုံထဲက ကတ်အကျယ်ကို pixel နဲ့ ချိန်ရခြင်းဖြစ်ပြီး လက်ရှိအဆင့်မှာ အလိုအလျောက် marker ဖတ်ခြင်း မပါသေးပါ။</p>
-          {centre && (
-            <>
-              <p className="text-xs font-semibold">၃။ အတွင်းဝိုင်း Scan ရလဒ်</p>
-              {diameterMm !== null && !manualRadius ? (
-                <div className="rounded-lg bg-background p-3">
-                  <p className="text-2xl font-bold text-primary">{diameterMm.toFixed(2)} mm</p>
-                  <p className="text-[10px] text-muted-foreground">အလိုအလျောက် edge detection · confidence {(confidence * 100).toFixed(0)}%</p>
-                </div>
-              ) : (
-                <p className="text-xs text-amber-600">အတွင်းဝိုင်းကို အလိုအလျောက် မတွေ့နိုင်ပါ။ Manual ချိန်ညှိမှု လိုအပ်နိုင်သည်။</p>
-              )}
-              <button type="button" onClick={() => setManualRadius(true)} className="w-full rounded-lg border border-border py-2 text-xs">အတွင်းအချင်းကို ကိုယ်တိုင်ချိန်ညှိမည်</button>
-              {manualRadius && (
-                <label className="block text-xs">အတွင်းအချင်း pixel: {((radiusPx ?? 34) * 2).toFixed(0)} px
-                  <input aria-label="Manual inner radius" type="range" min="10" max="300" value={radiusPx ?? 34} onChange={e => setRadiusPx(Number(e.target.value))} className="w-full" />
-                </label>
-              )}
-              <button type="button" disabled={diameterMm === null || diameterMm < 8 || diameterMm > 35 || confidence < 0.15 && !manualRadius} onClick={() => diameterMm !== null && onMeasure(diameterMm)} className="w-full rounded-lg bg-primary py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-40">ဤ Size ကို တွက်ချက်ရန်</button>
-            </>
+          {pixelsPerMm !== null ? (
+            <p className="text-xs text-emerald-700">Calibration Marker အလိုအလျောက်ဖတ်ပြီးပါပြီ · {pixelsPerMm.toFixed(2)} px/mm</p>
+          ) : (
+            <p className="text-xs text-amber-700">Calibration Marker မဖတ်ရသေးပါ။ Marker ကို ပိုမိုရှင်းလင်းစွာ ရိုက်ပါ။</p>
           )}
+          {diameterMm !== null ? (
+            <div className="rounded-lg bg-background p-3">
+              <p className="text-2xl font-bold text-primary">{diameterMm.toFixed(2)} mm</p>
+              <p className="text-[10px] text-muted-foreground">Inner diameter · edge confidence {(confidence * 100).toFixed(0)}%</p>
+            </div>
+          ) : (
+            <p className="text-xs text-amber-600">အတည်ပြုနိုင်သော တိုင်းတာမှု မရသေးပါ။ Marker နှင့် လက်စွပ်ကို တစ်ပြင်တည်းထားပြီး ပြန် Scan လုပ်ပါ။</p>
+          )}
+          <button type="button" onClick={() => setManualRadius(true)} disabled={pixelsPerMm === null} className="w-full rounded-lg border border-border py-2 text-xs disabled:opacity-40">အတွင်းအချင်းကို ကိုယ်တိုင်ချိန်ညှိမည်</button>
+          {manualRadius && pixelsPerMm !== null && (
+            <label className="block text-xs">အတွင်းအချင်း pixel: {((radiusPx ?? 34) * 2).toFixed(0)} px
+              <input aria-label="Manual inner radius" type="range" min="10" max="300" value={radiusPx ?? 34} onChange={e => setRadiusPx(Number(e.target.value))} className="w-full" />
+            </label>
+          )}
+          <button type="button" disabled={diameterMm === null || diameterMm < 8 || diameterMm > 35 || confidence < 0.25 && !manualRadius} onClick={() => diameterMm !== null && onMeasure(diameterMm)} className="w-full rounded-lg bg-primary py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-40">ဤ Size ကို တွက်ချက်ရန်</button>
         </div>
       )}
       {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
-      <p className="text-[10px] text-muted-foreground">တိကျမှုကောင်းရန် ကွင်းကို ကင်မရာနဲ့ တစ်ပြင်တည်းထားပါ။ ကတ်ကိုလည်း ကွင်းနဲ့ တစ်ပြင်တည်းထားရပါမည်။ အလင်းပြန်မှု၊ အရိပ်၊ စောင်းနေမှုတို့ကြောင့် Scan မှားနိုင်သည်။ ဤစနစ်သည် အကူအညီပေးသော တိုင်းတာမှုဖြစ်ပြီး လက်တွေ့ Ring Mandrel ဖြင့် အတည်ပြုရန် လိုအပ်သည်။</p>
+      <p className="text-[10px] text-muted-foreground">လက်စွပ်နှင့် Marker ကို တစ်ပြင်တည်းထားပါ။ Camera ကို အပေါ်မှ တည့်တည့်ထားပြီး အလင်းပြန်မှု၊ အရိပ်၊ လှုပ်ရှားမှုကို ရှောင်ပါ။ Scan သည် အကူအညီပေးသောတိုင်းတာမှုဖြစ်ပြီး လက်တွေ့ Ring Mandrel ဖြင့် အတည်ပြုပါ။</p>
     </section>
   );
 }

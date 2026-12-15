@@ -85,8 +85,25 @@ async function fetchInternationalQuote(env) {
     headers: { Accept: "application/json" },
     signal: AbortSignal.timeout(15_000),
   });
-  if (!response.ok) throw new Error(`GoldAPI.net request failed with HTTP ${response.status}.`);
-  return getInternationalQuote(await response.json());
+  const responseText = await response.text();
+  if (!response.ok) {
+    let providerMessage = "";
+    try {
+      const errorPayload = JSON.parse(responseText);
+      providerMessage = errorPayload.message || errorPayload.error || errorPayload.detail || errorPayload.description || "";
+    } catch {
+      providerMessage = responseText.slice(0, 240);
+    }
+    if (providerMessage.includes(env.GOLDAPI_API_KEY)) providerMessage = "[redacted]";
+    throw new Error(`GoldAPI.net HTTP ${response.status}${providerMessage ? `: ${providerMessage}` : ""}`);
+  }
+  let payload;
+  try {
+    payload = JSON.parse(responseText);
+  } catch {
+    throw new Error("GoldAPI.net returned a non-JSON response.");
+  }
+  return getInternationalQuote(payload);
 }
 
 async function updateSnapshot(env) {
@@ -157,6 +174,26 @@ export default {
         timezone: "Asia/Yangon",
       });
     }
+    if (url.pathname === "/api/market-prices/goldapi-check") {
+      if (request.method !== "GET") return json({ message: "Method not allowed." }, 405);
+      // A separate short-lived lock protects the provider quota. This diagnostic never reads or writes the gold quote snapshot.
+      const lockKey = "goldapi-diagnostic-lock-v1";
+      const lastRun = Number(await env.GOLD_MARKET_KV.get(lockKey) || 0);
+      const remainingMs = 60_000 - (Date.now() - lastRun);
+      if (lastRun > 0 && remainingMs > 0) {
+        return json({ result: 0, provider: "GoldAPI.net", message: "စစ်ဆေးမှုကို မကြာသေးမီက လုပ်ထားပြီးပါပြီ။ ခဏစောင့်ပြီး ပြန်စစ်ပါ။", retry_after_seconds: Math.ceil(remainingMs / 1000) }, 429);
+      }
+      await env.GOLD_MARKET_KV.put(lockKey, String(Date.now()), { expirationTtl: 120 });
+      try {
+        const quote = await fetchInternationalQuote(env);
+        return json({ result: 1, provider: "GoldAPI.net", data: quote, checked_at: new Date().toISOString() });
+      } catch (error) {
+        const diagnostic = error instanceof Error ? error.message : String(error);
+        console.error("GoldAPI diagnostic failed:", diagnostic);
+        return json({ result: 0, provider: "GoldAPI.net", diagnostic, checked_at: new Date().toISOString() }, 502);
+      }
+    }
+
     if (url.pathname === "/api/financial-market/currencies") {
       try {
         if (!env.SETLIVE_API_KEY) throw new Error("SETLIVE_API_KEY secret is not configured.");

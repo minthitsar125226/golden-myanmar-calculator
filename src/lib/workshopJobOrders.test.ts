@@ -33,6 +33,8 @@ describe('workshop job orders', () => {
       material: 'gold', consumedGrams: 4, returnedGrams: 0.5, netUsedGrams: 3.5,
     });
     expect(summarizeJobOrderMass(order, returned).netMaterialUsedGrams).toBe(3.5);
+    expect(() => validateJobOrderScrapReturn(order.id, 'gold', 0.6, returned)).toThrow(/ထုတ်သုံးထားသော/);
+    expect(() => validateJobOrderScrapReturn(order.id, 'gold', 0.5, returned)).not.toThrow();
   });
   it('records finished mass and reports arithmetic difference without labeling it as process loss', () => {
     const active = updateJobOrder(order, { status: 'in-progress' });
@@ -45,6 +47,7 @@ describe('workshop job orders', () => {
     expect(finished.status).toBe('completed');
   });
   it('rejects zero or non-finite finished product weight', () => {
+    expect(() => updateJobOrder(order, { status: 'completed' })).toThrow(/အလေးချိန်/);
     expect(() => updateJobOrder(order, { finishedWeightGrams: 0 })).toThrow();
     expect(() => updateJobOrder(order, { finishedWeightGrams: Number.POSITIVE_INFINITY })).toThrow();
   });

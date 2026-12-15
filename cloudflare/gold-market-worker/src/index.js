@@ -1,6 +1,5 @@
 const CACHE_KEY = "latest-gold-market-quotes-v1";
 const SETLIVE_URL = "https://setlive.myanmarnode.com/api/v1/market-prices/gold";
-const GOLDAPI_URL = "https://app.goldapi.net/price/XAU/USD";
 const SETLIVE_CURRENCIES_URL = "https://setlive.myanmarnode.com/api/v1/market-prices";
 const ALLOWED_CRONS = new Set(["30 2 * * *", "30 6 * * *", "30 10 * * *"]);
 
@@ -78,10 +77,9 @@ async function fetchDomesticQuote(env) {
 
 async function requestGoldApiPath(path, apiKey) {
   const url = new URL("https://app.goldapi.net" + path);
-  url.searchParams.set("x-api-key", apiKey);
   const response = await fetch(url, {
     method: "GET",
-    headers: { Accept: "application/json" },
+    headers: { Accept: "application/json", "x-api-key": apiKey },
     signal: AbortSignal.timeout(15_000),
   });
   const responseText = await response.text();
@@ -101,13 +99,10 @@ async function requestGoldApiPath(path, apiKey) {
 async function fetchInternationalQuote(env) {
   if (!env.GOLDAPI_API_KEY) throw new Error("GOLDAPI_API_KEY secret is not configured.");
   try {
-    return getInternationalQuote(await requestGoldApiPath("/price/XAU/USD", env.GOLDAPI_API_KEY));
+    return getInternationalQuote(await requestGoldApiPath("/api/price/xau/usd", env.GOLDAPI_API_KEY));
   } catch (primaryError) {
     const message = primaryError instanceof Error ? primaryError.message : String(primaryError);
-    // The provider documentation also shows this metal-only route in its authentication example.
-    // Retry only when the currency-specific route is missing server-side.
-    if (!message.includes("No static resource price/XAU/USD")) throw primaryError;
-    return getInternationalQuote(await requestGoldApiPath("/price/XAU", env.GOLDAPI_API_KEY));
+    throw primaryError;
   }
 }
 

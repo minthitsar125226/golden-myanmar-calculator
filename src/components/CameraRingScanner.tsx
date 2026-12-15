@@ -143,7 +143,7 @@ export function CameraRingScanner({ onMeasure }: Props) {
     }
   };
 
-  const pixelsPerMm = scaleFromReference;\n  const scaleFromReference = calibrationWidthPx / 85.6;
+  const scaleFromReference = calibrationWidthPx / 85.6;
   const diameterMm = radiusPx !== null && scaleFromReference > 0 ? radiusPx * 2 / scaleFromReference : null;
 
   return (

@@ -37,21 +37,25 @@ function getDomesticQuotes(payload) {
 function getInternationalQuote(payload) {
   // GoldAPI.net's /api/price endpoint may use symbol/datetime aliases.
   // Never substitute the midpoint/spot price for a missing bid or ask.
-  const metal = payload?.metal || payload?.symbol;
-  const currency = payload?.currency;
+  const metalCandidates = [payload?.metal, payload?.symbol]
+    .map((value) => String(value ?? "").trim().toUpperCase());
+  const currency = String(payload?.currency ?? "").trim().toUpperCase();
   const bid = Number(payload?.bid);
   const ask = Number(payload?.ask);
   const rawTimestamp = payload?.timestamp ?? payload?.datetime ?? payload?.updatedAt;
-  const timestamp = typeof rawTimestamp === "number"
+  const providerTimestamp = typeof rawTimestamp === "number"
     ? rawTimestamp
     : Date.parse(String(rawTimestamp || "")) / 1000;
+  // If the provider omits its quote timestamp, record our retrieval time
+  // and explicitly label it as retrieval time rather than provider quote time.
+  const hasProviderTimestamp = Number.isFinite(providerTimestamp) && providerTimestamp > 0;
+  const timestamp = hasProviderTimestamp ? providerTimestamp : Date.now() / 1000;
 
   const missing = [];
-  if (metal !== "XAU") missing.push("metal/symbol=XAU");
+  if (!metalCandidates.includes("XAU")) missing.push("metal/symbol=XAU");
   if (currency !== "USD") missing.push("currency=USD");
   if (!Number.isFinite(bid) || bid <= 0) missing.push("bid");
   if (!Number.isFinite(ask) || ask <= 0 || ask < bid) missing.push("ask");
-  if (!Number.isFinite(timestamp) || timestamp <= 0) missing.push("timestamp/datetime");
 
   if (missing.length) {
     const keys = payload && typeof payload === "object" ? Object.keys(payload).filter((key) => !/key|token|secret|auth/i.test(key)) : [];
@@ -67,11 +71,12 @@ function getInternationalQuote(payload) {
     },
     quote: {
       recorded_at: new Date(timestamp * 1000).toISOString(),
+      timestamp_basis: hasProviderTimestamp ? "provider" : "retrieved_at",
       buy: String(bid),
       buy_change: null,
       sell: String(ask),
       sell_change: null,
-      source: payload.exchange ? `GoldAPI.net · ${payload.exchange}` : "GoldAPI.net",
+      source: [ "GoldAPI.net", payload.exchange, hasProviderTimestamp ? null : "ရယူစစ်ဆေးချိန် (provider timestamp မပါ)" ].filter(Boolean).join(" · "),
     },
     stale: false,
   };

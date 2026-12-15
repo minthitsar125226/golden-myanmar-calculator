@@ -32,7 +32,7 @@ function detectInnerCircle(image: HTMLImageElement, centre: Point): { radius: nu
   const data = context.getImageData(0, 0, width, height).data;
   const cx = centre.x * width;
   const cy = centre.y * height;
-  const maxRadius = Math.min(cx, cy, width - cx, height - cy) * 0.92;
+  const maxRadius = Math.min(cx, cy, width - cx, height - cy, Math.min(width, height) * 0.25);
   const minRadius = Math.max(8, maxRadius * 0.08);
   if (maxRadius <= minRadius) return null;
 
@@ -59,6 +59,7 @@ function detectInnerCircle(image: HTMLImageElement, centre: Point): { radius: nu
 export function CameraRingScanner({ onMeasure }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const photoRef = useRef<HTMLImageElement>(null);
   const [error, setError] = useState('');
   const [active, setActive] = useState(false);
   const [photoUrl, setPhotoUrl] = useState('');
@@ -170,9 +171,9 @@ export function CameraRingScanner({ onMeasure }: Props) {
         <div className="space-y-2">
           <p className="text-xs font-semibold">၁။ ဓာတ်ပုံပေါ်ရှိ လက်စွပ်အတွင်းဝိုင်း၏ အလယ်ဗဟိုကို တစ်ချက်နှိပ်ပါ</p>
           <div className="relative">
-            <img src={photoUrl} alt="Captured ring for measurement" onClick={scanAt} className="w-full rounded-lg" />
+            <img ref={photoRef} src={photoUrl} alt="Captured ring for measurement" onClick={scanAt} className="w-full rounded-lg" />
             {centre && <div className="pointer-events-none absolute h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-red-500" style={{ left: `${centre.x * 100}%`, top: `${centre.y * 100}%` }} />}
-            {centre && radiusPx !== null && <div className="pointer-events-none absolute aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-emerald-500" style={{ width: `${(radiusPx * 2 / Math.max(1, (document.querySelector('img[alt=\"Captured ring for measurement\"]') as HTMLImageElement | null)?.naturalWidth || 1)) * 100}%`, left: `${centre.x * 100}%`, top: `${centre.y * 100}%` }} />}
+            {centre && radiusPx !== null && <div className="pointer-events-none absolute aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-emerald-500" style={{ width: `${(radiusPx * 2 / Math.max(1, (photoRef.current)?.naturalWidth || 1)) * 100}%`, left: `${centre.x * 100}%`, top: `${centre.y * 100}%` }} />}
           </div>
           <button type="button" onClick={startCamera} className="w-full rounded-lg border border-border py-2 text-xs">ဓာတ်ပုံပြန်ရိုက်မည်</button>
         </div>
@@ -181,7 +182,7 @@ export function CameraRingScanner({ onMeasure }: Props) {
       {photoUrl && (
         <div className="space-y-3 rounded-lg bg-muted/40 p-3">
           <p className="text-xs font-semibold">၂။ အရွယ်အစား Calibration</p>
-          <p className="text-[11px] text-muted-foreground">လက်စွပ်နဲ့ တစ်ပြင်တည်းရှိသော Standard Bank Card (အကျယ် 85.6 mm) ကို ဓာတ်ပုံထဲတွင် ထည့်ရိုက်ပါ။ အောက်ပါ Slider ကို ကတ်အကျယ်ပုံရိပ် pixel နဲ့ ကိုက်ညီအောင် ချိန်ပါ။</p>
+          <p className="text-[11px] text-muted-foreground">လက်စွပ်နဲ့ တစ်ပြင်တည်းရှိသော Standard Bank Card (အကျယ် 85.6 mm) ကို ဓာတ်ပုံထဲတွင် ထည့်ရိုက်ပါ။ ပုံထဲက ကတ်အကျယ်ကို pixel ဖြင့်တိုင်းပြီး Slider တွင် ထည့်ပါ။ ကတ်နှင့်လက်စွပ်သည် တစ်ပြင်တည်းရှိရပါမည်။</p>
           <label className="block text-xs">ကတ်အကျယ် pixel: {calibrationWidthPx}px
             <input aria-label="Reference card width pixels" type="range" min="150" max="700" value={calibrationWidthPx} onChange={e => setCalibrationWidthPx(Number(e.target.value))} className="w-full" />
           </label>

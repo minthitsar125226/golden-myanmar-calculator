@@ -24,7 +24,7 @@ describe('SizingScreen measurement integration', () => {
     render(<SizingScreen />);
     fireEvent.click(screen.getByRole('button', { name: 'လက်ကောက်' }));
     fireEvent.click(screen.getByRole('button', { name: 'ပတ်လည်အရှည် (Circumference)' }));
-    fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '188.49556' } });
+    fireEvent.change(screen.getByLabelText(/ပတ်လည်အရှည်.*mm/), { target: { value: '188.49556' } });
     expect(screen.getAllByText('60.000 mm').length).toBeGreaterThan(0);
   });
 

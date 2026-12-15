@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { appendInventoryTransaction, inventoryBalance } from './workshopInventory';
 import {
   createJobOrder, parseJobOrders, summarizeJobOrderMass, summarizeJobOrderMaterials,
-  updateJobOrder,
+  updateJobOrder, validateJobOrderScrapReturn,
 } from './workshopJobOrders';
 describe('workshop job orders', () => {
   const order = createJobOrder({

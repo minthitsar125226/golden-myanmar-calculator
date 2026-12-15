@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Download, PackagePlus, ArrowDownToLine, ArrowUpFromLine } from 'lucide-react';
 import { GoldMassInput } from '@/components/GoldMassInput';
+import { formatMassWithMyanmar } from '@/lib/goldUtils';
 import {
   appendInventoryTransaction, exportInventoryCsv, inventoryBalance,
   parseInventoryTransactions, WORKSHOP_INVENTORY_STORAGE_KEY,
@@ -73,7 +74,7 @@ export function WorkshopInventoryPanel() {
     <div className="grid grid-cols-3 gap-2">
       {(['gold', 'copper', 'silver'] as const).map(key => <div key={key} className="rounded-lg bg-muted/70 p-2.5">
         <p className="text-xs text-muted-foreground">{labels[key]}</p>
-        <p className="mt-1 font-mono text-sm font-bold">{balances[key].toFixed(3)} g</p>
+        <p className="mt-1 font-mono text-sm font-bold">{formatMassWithMyanmar(balances[key])}</p>
       </div>)}
     </div>
     <div className="grid grid-cols-2 gap-2">
@@ -110,7 +111,7 @@ export function WorkshopInventoryPanel() {
               <p className="text-[10px] text-muted-foreground">{new Date(item.createdAt).toLocaleString('my-MM')}{item.note ? ' · ' + item.note : ''}</p>
             </div>
           </div>
-          <p className="shrink-0 font-mono text-xs font-semibold">{inbound ? '+' : '−'}{item.quantityGrams.toFixed(3)} g</p>
+          <p className="shrink-0 font-mono text-xs font-semibold">{inbound ? '+' : '−'}{formatMassWithMyanmar(item.quantityGrams)}</p>
         </article>;
       })}
     </div>

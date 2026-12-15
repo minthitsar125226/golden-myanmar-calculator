@@ -32,6 +32,7 @@ export function validateJobOrder(input: Omit<WorkshopJobOrder, 'id' | 'createdAt
   if (!input.title.trim()) throw new RangeError('အလုပ်အမည် ထည့်ပါ။');
   if (!input.productType.trim()) throw new RangeError('ပစ္စည်းအမျိုးအစား ထည့်ပါ။');
   if (!STATUSES.includes(input.status)) throw new RangeError('အလုပ်အခြေအနေ မမှန်ပါ။');
+  if (input.status === 'completed' && input.finishedWeightGrams === null) throw new RangeError('ပြီးစီးပစ္စည်းအလေးချိန် ထည့်ပါ။');
   if (input.finishedWeightGrams !== null &&
       (!Number.isFinite(input.finishedWeightGrams) || input.finishedWeightGrams <= 0)) {
     throw new RangeError('ပြီးစီးပစ္စည်းအလေးချိန်သည် သုညထက်ကြီးရမည်။');
@@ -108,4 +109,19 @@ export function summarizeJobOrderMass(
     finishedWeightGrams: order.finishedWeightGrams,
     unaccountedDifferenceGrams: order.finishedWeightGrams === null ? null : netMaterialUsedGrams - order.finishedWeightGrams,
   };
+}
+
+export function validateJobOrderScrapReturn(
+  orderId: string,
+  material: InventoryMaterial,
+  returnGrams: number,
+  transactions: Array<{ jobOrderId?: string; material: InventoryMaterial; movement: string; quantityGrams: number }>,
+): void {
+  if (!Number.isFinite(returnGrams) || returnGrams <= 0) throw new RangeError('အကျန်အလေးချိန်သည် သုညထက်ကြီးရမည်။');
+  const rows = transactions.filter(row => row.jobOrderId === orderId && row.material === material);
+  const consumed = rows.filter(row => row.movement === 'consumption').reduce((sum, row) => sum + row.quantityGrams, 0);
+  const returned = rows.filter(row => row.movement === 'scrap-return').reduce((sum, row) => sum + row.quantityGrams, 0);
+  if (returnGrams > consumed - returned + 1e-9) {
+    throw new RangeError('ဤအလုပ်အတွက် ထုတ်သုံးထားသော ပမာဏထက် အကျန်ပြန်ဝင်မှု မကျော်ရပါ။');
+  }
 }

@@ -248,7 +248,8 @@ export function SizingScreen() {
             {mode === 'ring' ? (
               <div className="rounded-lg bg-primary/10 p-3">
                 <p className="text-xs text-muted-foreground">US Size / မြန်မာဈေးကွက်သုံး Asian Size</p>
-                <p className="text-2xl font-bold text-primary">US {result.ringSize.size}</p>\n                <p className="text-lg font-bold text-foreground">Asian / မြန်မာသုံး {result.myanmarSize.size}</p>
+                <p className="text-2xl font-bold text-primary">US {result.ringSize.size}</p>
+                <p className="text-lg font-bold text-foreground">Asian / မြန်မာသုံး {result.myanmarSize.size}</p>
                 <p className="mt-1 text-sm font-semibold text-foreground">ISO 8653: {result.isoSize} mm</p>
                 <p className="text-[10px] text-muted-foreground">ISO အရွယ်အစားသည် အတွင်းပတ်လည်အရှည် (mm) ကို အခြေခံသည်။ US ဇယားပါ အချင်း {result.ringSize.mm.toFixed(1)} mm နှင့် Asian ဇယားပါ ပတ်လည် {result.myanmarSize.circumferenceMm.toFixed(1)} mm တို့သည် အနီးစပ်ဆုံး size များသာဖြစ်သည်။</p>
               </div>

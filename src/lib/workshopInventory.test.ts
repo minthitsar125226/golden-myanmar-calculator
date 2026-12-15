@@ -1,0 +1,33 @@
+import { describe, expect, it } from 'vitest';
+import {
+  appendInventoryTransaction, createInventoryTransaction, exportInventoryCsv,
+  inventoryBalance, parseInventoryTransactions, validateInventoryTransaction,
+} from './workshopInventory';
+const purchase = { material: 'gold' as const, movement: 'purchase' as const, quantityGrams: 10, note: 'opening stock' };
+describe('workshop inventory ledger', () => {
+  it('records purchases and calculates material-specific balances', () => {
+    const rows = [createInventoryTransaction(purchase)];
+    expect(inventoryBalance(rows, 'gold')).toBe(10);
+    expect(inventoryBalance(rows, 'copper')).toBe(0);
+  });
+  it('subtracts consumption and adds returned scrap as separate entries', () => {
+    const bought = [createInventoryTransaction(purchase)];
+    const used = appendInventoryTransaction(bought, { ...purchase, movement: 'consumption', quantityGrams: 3 });
+    const returned = appendInventoryTransaction(used, { ...purchase, movement: 'scrap-return', quantityGrams: 0.4 });
+    expect(inventoryBalance(returned, 'gold')).toBeCloseTo(7.4);
+  });
+  it('rejects negative, zero and non-finite quantities', () => {
+    expect(() => validateInventoryTransaction({ ...purchase, quantityGrams: 0 })).toThrow();
+    expect(() => validateInventoryTransaction({ ...purchase, quantityGrams: -1 })).toThrow();
+    expect(() => validateInventoryTransaction({ ...purchase, quantityGrams: Number.NaN })).toThrow();
+  });
+  it('prevents an outgoing transaction from exceeding available stock', () => {
+    expect(() => appendInventoryTransaction([], { ...purchase, movement: 'consumption' })).toThrow(/insufficient/i);
+  });
+  it('parses damaged storage safely and exports Myanmar CSV with BOM', () => {
+    expect(parseInventoryTransactions('{')).toEqual([]);
+    const csv = exportInventoryCsv([createInventoryTransaction(purchase)]);
+    expect(csv.charCodeAt(0)).toBe(0xFEFF);
+    expect(csv).toContain('ဝယ်ယူအဝင်');
+  });
+});

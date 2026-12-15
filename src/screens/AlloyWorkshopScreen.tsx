@@ -15,10 +15,10 @@ const menu: Array<{ id: WorkshopSection; label: string; icon: typeof FlaskConica
   { id: 'backup', label: 'Backup', icon: Database, description: 'အလုပ်ရုံဒေတာ သိမ်းဆည်း/ပြန်ယူခြင်း' },
 ];
 export function AlloyWorkshopScreen() {
-  const [section, setSection] = useState<WorkshopSection>('alloy');
+  const [section, setSection] = useState<WorkshopSection>('purity');
   const active = menu.find(item => item.id === section)!;
   return <main className="min-h-screen px-4 pb-28 pt-5 space-y-4">
-    <header className="flex items-center gap-3"><div className="rounded-xl bg-primary/10 p-3 text-primary"><Hammer size={22}/></div><div><h1 className="text-lg font-bold">အလုပ်ရုံ စီမံခန့်ခွဲမှု</h1><p className="text-xs text-muted-foreground">သတ္တုစပ်၊ ကုန်ကြမ်း၊ ထုတ်လုပ်မှုနှင့် ဒေတာသိမ်းဆည်းမှု</p></div></header>
+    <header className="flex items-center gap-3"><div className="rounded-xl bg-primary/10 p-3 text-primary"><Hammer size={22}/></div><div><h1 className="text-lg font-bold">အလုပ်ရုံ စီမံခန့်ခွဲမှု</h1><p className="text-xs text-muted-foreground">ရွှေရည်၊ သတ္တုစပ်၊ ကုန်ကြမ်း၊ ထုတ်လုပ်မှုနှင့် ဒေတာသိမ်းဆည်းမှု</p></div></header>
     <nav aria-label="အလုပ်ရုံလုပ်ဆောင်ချက်များ" className="grid grid-cols-2 gap-2">
       {menu.map(item => {
         const Icon = item.icon, selected = section === item.id;

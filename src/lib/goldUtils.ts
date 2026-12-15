@@ -224,3 +224,10 @@ export function formatMMK(amount: number): string {
   return new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(Math.round(amount));
 }
 export const emptyWeight = (): GoldWeight => ({ kyat: 0, pae: 0, yway: 0, point: 0 });
+
+/** Display one physical mass in grams and the selected Myanmar kyat/pae/yway/point convention. */
+export function formatMassWithMyanmar(grams: number, standard: GramStandard = 'old'): string {
+  assertNonNegative('grams', grams);
+  const weight = fromGrams(grams, standard);
+  return `${grams.toFixed(3)} g · ${weight.kyat} ကျပ် ${weight.pae} ပဲ ${weight.yway} ရွေး ${weight.point.toFixed(1)} ပွိုင့်`;
+}

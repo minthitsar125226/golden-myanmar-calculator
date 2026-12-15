@@ -121,7 +121,7 @@ export function WorkshopJobOrderPanel() {
         <p>အကျန်ပြန်ဝင် — <strong>{formatMassWithMyanmar(summary.returnedScrapGrams, gramStandard)}</strong></p>
         <p>အသားတင်သုံးစွဲ — <strong>{formatMassWithMyanmar(summary.netMaterialUsedGrams, gramStandard)}</strong></p>
         <p>ပြီးစီးပစ္စည်း — <strong>{summary.finishedWeightGrams === null ? 'မထည့်ရသေး' : formatMassWithMyanmar(summary.finishedWeightGrams, gramStandard)}</strong></p>
-        {summary.unaccountedDifferenceGrams !== null && <p>စာရင်းမညီမျှမှု — <strong>{formatMassWithMyanmar(Math.abs(summary.unaccountedDifferenceGrams), gramStandard)}</strong></p>}
+        {summary.unaccountedDifferenceGrams !== null && <p>စာရင်းမညီမျှမှု — <strong>{summary.unaccountedDifferenceGrams > 0 ? '+' : '−'}{formatMassWithMyanmar(Math.abs(summary.unaccountedDifferenceGrams), gramStandard)}</strong></p>}
       </div>
       {selected.status === 'planned' && <button type="button" onClick={()=>updateStatus('in-progress')} className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary p-2.5 text-xs font-semibold text-primary-foreground"><Play size={14}/> အလုပ်စတင်မည်</button>}
       {selected.status === 'in-progress' && <>

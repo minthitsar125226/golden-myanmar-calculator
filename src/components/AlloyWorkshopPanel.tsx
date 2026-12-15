@@ -7,8 +7,8 @@ import { compareAssay, createAlloyTrial, parseAlloyTrials, ALLOY_TRIALS_STORAGE_
 const readTrials = () => {
   try { return parseAlloyTrials(localStorage.getItem(ALLOY_TRIALS_STORAGE_KEY)); } catch { return []; }
 };
-function TrialField({ label, value, onChange, step = '0.01' }: { label: string; value: string; onChange: (value: string) => void; step?: string }) {
-  return <label className="block min-w-0 space-y-1"><span className="text-xs text-muted-foreground">{label}</span><input type="number" min="0" step={step} value={value} onChange={e => onChange(e.target.value)} className="w-full rounded-lg bg-muted p-2.5 text-sm font-mono" /></label>;
+function TrialField({ label, value, onChange, step = '0.01', type = 'number' }: { label: string; value: string; onChange: (value: string) => void; step?: string; type?: 'number' | 'text' }) {
+  return <label className="block min-w-0 space-y-1"><span className="text-xs text-muted-foreground">{label}</span><input type={type} min={type === 'number' ? 0 : undefined} step={type === 'number' ? step : undefined} value={value} onChange={e => onChange(e.target.value)} className="w-full rounded-lg bg-muted p-2.5 text-sm font-mono" /></label>;
 }
 export function AlloyWorkshopPanel() {
   const [trials, setTrials] = useState<AlloyTrial[]>(readTrials);
@@ -46,7 +46,7 @@ export function AlloyWorkshopPanel() {
   return <section className="space-y-3 border-t border-border pt-4">
     <div><h3 className="text-sm font-bold text-primary">၆။ အလုပ်ရုံ သတ္တုစပ်စမ်းသပ်မှတ်တမ်း</h3><p className="mt-1 text-xs text-muted-foreground">တွက်ချက်ထားသော စပ်စပ်ပမာဏ၊ assay ရလဒ်နှင့် လက်တွေ့အလုပ်လုပ်ပုံကို မှတ်တမ်းတင်ပြီး နောက်တစ်ကြိမ် ပြန်အသုံးပြုနိုင်သည်။</p></div>
     <div className="grid grid-cols-2 gap-2">
-      <TrialField label="စမ်းသပ်မှုအမည်" value={name} onChange={setName} />
+      <TrialField label="စမ်းသပ်မှုအမည်" value={name} onChange={setName} type="text" />
       <label className="space-y-1 text-xs"><span className="text-muted-foreground">မှတ်တမ်းအဆင့်</span><select value={status} onChange={e=>setStatus(e.target.value as AlloyTrialStatus)} className="w-full rounded-lg bg-muted p-2.5"><option value="draft">မစမ်းသပ်ရသေး</option><option value="tested">စမ်းသပ်ပြီး</option><option value="verified">Assay အတည်ပြုပြီး</option></select></label>
       <TrialField label="ရွှေ (ကျပ်သား)" value={kyat} onChange={setKyat}/><TrialField label="အပိုပဲ (0–15.99)" value={weightPae} onChange={setWeightPae}/>
       <TrialField label="ရွှေပဲရည် (0–16)" value={goldPae} onChange={setGoldPae}/><TrialField label="ကြေးနီ (g)" value={copper} onChange={setCopper} step="0.001"/>
@@ -55,10 +55,10 @@ export function AlloyWorkshopPanel() {
     <label className="block space-y-1 text-xs"><span className="text-muted-foreground">ကျပ်သားဂရမ်စံနှုန်း</span><select value={standard} onChange={e=>setStandard(e.target.value as GramStandard)} className="w-full rounded-lg bg-muted p-2.5"><option value="old">16.606 g</option><option value="new">16.329 g</option></select></label>
     {calculation && <div className="rounded-lg bg-muted/50 p-3 text-xs space-y-1"><p>သီအိုရီပဲရည် — <strong className="font-mono text-primary">{calculation.finalPurityPae.toFixed(4)} ပဲ</strong></p><p>စုစုပေါင်း — {calculation.totalMassGrams.toFixed(4)} g</p><p>ကြေးနီ {calculation.copperPercent.toFixed(2)}% · ငွေ {calculation.silverPercent.toFixed(2)}% · ရွှေ {calculation.goldPercent.toFixed(2)}%</p></div>}
     <div className="grid grid-cols-2 gap-2">
-      <TrialField label="လက်တွေ့မြင်ရသောအရောင်" value={color} onChange={setColor}/>
+      <TrialField label="လက်တွေ့မြင်ရသောအရောင်" value={color} onChange={setColor} type="text"/>
       <label className="space-y-1 text-xs"><span className="text-muted-foreground">သတ္တုအခြေအနေ</span><select value={condition} onChange={e=>setCondition(e.target.value as AlloyWorkCondition)} className="w-full rounded-lg bg-muted p-2.5"><option value="as-cast">ပုံသွင်းပြီး</option><option value="annealed">အပူပေးပျော့ထား</option><option value="cold-worked">ထုရိုက်/ဆွဲဆန့်ပြီး</option></select></label>
-      <TrialField label="အလုပ်လုပ်ရလွယ်ကူမှု / ပျော့မာမှု" value={workability} onChange={setWorkability}/>
-      <TrialField label="အပူပေးမှု / အအေးခံမှု မှတ်ချက်" value={processNotes} onChange={setProcessNotes}/>
+      <TrialField label="အလုပ်လုပ်ရလွယ်ကူမှု / ပျော့မာမှု" value={workability} onChange={setWorkability} type="text"/>
+      <TrialField label="အပူပေးမှု / အအေးခံမှု မှတ်ချက်" value={processNotes} onChange={setProcessNotes} type="text"/>
     </div>
     <label className="block space-y-1 text-xs"><span className="text-muted-foreground">အခြားမှတ်ချက်</span><textarea value={notes} onChange={e=>setNotes(e.target.value)} rows={2} className="w-full rounded-lg bg-muted p-2.5"/></label>
     <button type="button" onClick={save} className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary p-3 text-sm font-semibold text-primary-foreground"><Save size={16}/> စမ်းသပ်မှတ်တမ်း သိမ်းမည်</button>

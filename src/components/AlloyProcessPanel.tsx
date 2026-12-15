@@ -48,6 +48,7 @@ export function AlloyProcessPanel() {
   const [copperGrams, setCopperGrams] = useState('0.5');
   const [silverGrams, setSilverGrams] = useState('0.5');
   const [gramStandard, setGramStandard] = useState<GramStandard>('old');
+  const [workCondition, setWorkCondition] = useState<'annealed' | 'as-cast' | 'cold-worked'>('annealed');
 
   const [inputMass, setInputMass] = useState('10');
   const [lossPercent, setLossPercent] = useState('3');
@@ -65,7 +66,7 @@ export function AlloyProcessPanel() {
     const kyat = nonNegative(baseKyat), weightPae = nonNegative(baseWeightPae), pae = nonNegative(basePae);
     const copper = nonNegative(copperGrams), silver = nonNegative(silverGrams);
     const purityValue = Number(basePae);
-    if (kyat === null || weightPae === null || weightPae >= 16 || pae === null || copper === null || silver === null || !basePae.trim() || !Number.isFinite(purityValue) || purityValue <= 0 || purityValue > 16 || (kyat === 0 && pae === 0)) return null;
+    if (kyat === null || weightPae === null || weightPae >= 16 || pae === null || copper === null || silver === null || !basePae.trim() || !Number.isFinite(purityValue) || purityValue <= 0 || purityValue > 16 || (kyat === 0 && weightPae === 0)) return null;
     try {
       const goldWeight = fromTotalPoints((kyat * 1280) + (weightPae * 80));
       return calculateGoldCopperSilverAlloy({ goldWeight, goldPurityPae: purityValue, copperGrams: copper, silverGrams: silver, gramStandard });
@@ -162,8 +163,20 @@ export function AlloyProcessPanel() {
           </div>
           <div className="rounded-lg border border-border p-3 space-y-1">
             <p className="text-xs font-semibold">အရောင်သက်ရောက်မှု — {composition.colorTendency}</p>
-            <p className="text-xs font-semibold">မာကျောမှုသဘောထား — {composition.hardnessTendency}</p>
-            <p className="text-[10px] leading-relaxed text-muted-foreground">ဤအချက်များသည် ကြေးနီနှင့် ငွေ၏ နှိုင်းယှဉ်ပါဝင်မှုအပေါ် အခြေခံသော အရည်အသွေးဆိုင်ရာ ညွှန်ပြချက်သာဖြစ်သည်။ အရောင်အတိအကျ၊ မာကျောမှုတန်ဖိုး၊ ပျော့ပြောင်းမှုနှင့် အရည်ကျိုအပူချိန်ကို ဤတွက်ချက်မှုမှ မခန့်မှန်းနိုင်ပါ။</p>
+            <p className="text-[10px] leading-relaxed text-muted-foreground">ကြေးနီနှင့် ငွေ၏ အလေးချိန်ကို နှိုင်းယှဉ်ပြထားသော သဘောထားသာဖြစ်သည်။ အရောင်အတိအကျမဟုတ်ပါ။ ရွှေရည်၊ အလွိုင်းအပြည့်အစုံ၊ အပူပေးမှု၊ မျက်နှာပြင်အချောသတ်မှုနှင့် အလင်းရောင်တို့က အရောင်ကို ပြောင်းလဲစေနိုင်သည်။</p>
+          </div>
+          <div className="space-y-2 rounded-lg border border-border p-3">
+            <p className="text-xs font-semibold">အလုပ်လုပ်သည့်အခြေအနေနှင့် ပျော့မာမှု</p>
+            <label className="block space-y-1">
+              <span className="text-[11px] text-muted-foreground">လက်ရှိ သတ္တုအခြေအနေ</span>
+              <select value={workCondition} onChange={e => setWorkCondition(e.target.value as typeof workCondition)} className="w-full rounded-lg bg-muted p-2 text-xs">
+                <option value="as-cast">အရည်ကျိုပြီး / ပုံသွင်းပြီး (As-cast)</option>
+                <option value="annealed">အပူပေးပျော့ထားပြီး (Annealed)</option>
+                <option value="cold-worked">ထုရိုက် / ဆွဲဆန့်ပြီး (Cold-worked)</option>
+              </select>
+            </label>
+            <p className="text-xs font-semibold">{workCondition === 'annealed' ? 'ပျော့ပြောင်းမှု ပြန်တိုးလာနိုင်သည်။' : workCondition === 'cold-worked' ? 'ထုရိုက်၊ ဆွဲဆန့်မှုကြောင့် မာကျောမှုတိုးပြီး ပုံသွင်းရခက်လာနိုင်သည်။' : 'ပုံသွင်းပြီးအခြေအနေ၏ မာကျောမှုသည် အအေးခံနှုန်းနှင့် သတ္တုဖွဲ့စည်းမှုအပေါ် မူတည်သည်။'}</p>
+            <p className="text-[10px] leading-relaxed text-muted-foreground">အပူပေးပျော့ခြင်း (annealing) သည် ယခင်ထုရိုက်မှုကြောင့် ဖြစ်လာသော မာကျောမှုကို လျော့စေနိုင်သည်။ ထပ်ခါထပ်ခါ ထုရိုက်/ဆွဲဆန့်ခြင်းသည် work-hardening ဖြစ်စေနိုင်သည်။ သို့သော် အမှန်တကယ် မာကျောမှုနှင့် ပျော့ပြောင်းမှုကို သတ္တုဖွဲ့စည်းမှု၊ အပူချိန်၊ အအေးခံနည်းနှင့် စမ်းသပ်ချက်ဖြင့်သာ အတည်ပြုနိုင်သည်။</p>
           </div>
           <details className="rounded-lg border border-border p-3">
             <summary className="cursor-pointer text-xs font-semibold text-primary">တွက်ချက်ပုံ အဆင့်လိုက်ကြည့်ရန်</summary>
@@ -176,7 +189,17 @@ export function AlloyProcessPanel() {
           </details>
         </>}
       </div>
-      <p className="text-[10px] leading-relaxed text-muted-foreground">ကြေးနီများလာခြင်းသည် ယေဘုယျအားဖြင့် အရောင်ကို ပိုနွေး/နီဘက်သို့ သက်ရောက်စေနိုင်ပြီး ငွေများလာခြင်းသည် ပိုဖျော့/အဝါဖျော့ဘက်သို့ သက်ရောက်စေနိုင်သည်။ သို့သော် အရောင်သည် ရွှေရည်၊ သတ္တုအချိုး၊ အပူပေးမှုနှင့် မျက်နှာပြင်အချောသတ်မှုတို့အပေါ် မူတည်သည်။ တကယ့်စပ်နည်းအဖြစ် မသုံးမီ စမ်းသပ်နမူနာပြုလုပ်ပါ။</p>
+      <div className="space-y-2 rounded-lg border border-border p-3">
+        <p className="text-xs font-semibold">ကြေးနီ : ငွေ အချိုးနမူနာများ</p>
+        <p className="text-[10px] text-muted-foreground">အောက်ပါအချိုးများသည် စမ်းသပ်ရန်အတွက်သာဖြစ်ပြီး ရိုးရာစံစပ်နည်း သို့မဟုတ် အာမခံထားသောအရောင် မဟုတ်ပါ။ ရွှေ၏ ပဲရည်နှင့် စုစုပေါင်းထည့်ပစ္စည်းပမာဏ မတူလျှင် ရလဒ်လည်း ကွာခြားမည်။</p>
+        <div className="grid grid-cols-3 gap-2 text-center">
+          <button type="button" onClick={() => { const total = (Number(copperGrams) || 0) + (Number(silverGrams) || 0); setCopperGrams((total * 0.25).toFixed(3)); setSilverGrams((total * 0.75).toFixed(3)); }} className="rounded-lg bg-muted p-2 text-xs">၁ : ၃<br/><span className="text-[10px] text-muted-foreground">ငွေ ပိုများ</span></button>
+          <button type="button" onClick={() => { const total = (Number(copperGrams) || 0) + (Number(silverGrams) || 0); setCopperGrams((total * 0.5).toFixed(3)); setSilverGrams((total * 0.5).toFixed(3)); }} className="rounded-lg bg-muted p-2 text-xs">၁ : ၁<br/><span className="text-[10px] text-muted-foreground">တူညီ</span></button>
+          <button type="button" onClick={() => { const total = (Number(copperGrams) || 0) + (Number(silverGrams) || 0); setCopperGrams((total * 0.75).toFixed(3)); setSilverGrams((total * 0.25).toFixed(3)); }} className="rounded-lg bg-muted p-2 text-xs">၃ : ၁<br/><span className="text-[10px] text-muted-foreground">ကြေးနီ ပိုများ</span></button>
+        </div>
+        <p className="text-[10px] text-muted-foreground">ခလုတ်နှိပ်လျှင် လက်ရှိ ကြေးနီ + ငွေ စုစုပေါင်းအလေးချိန်ကို မပြောင်းဘဲ အချိုးကိုသာ ပြောင်းပေးမည်။</p>
+      </div>
+      <p className="text-[10px] leading-relaxed text-muted-foreground">ထုတ်လုပ်မှုမပြုမီ နမူနာအနည်းငယ်စမ်းသပ်ပြီး ပဲရည်ကို assay ဖြင့်၊ အရောင်နှင့် ပျော့မာမှုကို အလုပ်ရုံစမ်းသပ်မှုဖြင့် အတည်ပြုပါ။</p>
     </div>
 
     <div className="border-t border-border pt-4 space-y-3">

@@ -65,7 +65,6 @@ export function CameraRingScanner({ onMeasure }: Props) {
   const [centre, setCentre] = useState<Point | null>(null);
   const [radiusPx, setRadiusPx] = useState<number | null>(null);
   const [confidence, setConfidence] = useState(0);
-  const [pixelsPerMm, setPixelsPerMm] = useState(4);
   const [calibrationWidthPx, setCalibrationWidthPx] = useState(342);
   const [manualRadius, setManualRadius] = useState(false);
 
@@ -143,8 +142,8 @@ export function CameraRingScanner({ onMeasure }: Props) {
     }
   };
 
-  const pixelsPerMm = scaleFromReference;\n  const diameterMm = radiusPx !== null && pixelsPerMm > 0 ? radiusPx * 2 / pixelsPerMm : null;
-  const scaleFromReference = calibrationWidthPx / 85.6;
+  const pixelsPerMm = scaleFromReference;\n  const scaleFromReference = calibrationWidthPx / 85.6;
+  const diameterMm = radiusPx !== null && scaleFromReference > 0 ? radiusPx * 2 / scaleFromReference : null;
 
   return (
     <section className="rounded-xl border border-primary/30 bg-card p-4 space-y-3">

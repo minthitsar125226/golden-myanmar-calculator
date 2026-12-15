@@ -97,6 +97,10 @@ export function parseWorkshopBackup(raw: string): WorkshopBackup {
   if (parsed.version === WORKSHOP_BACKUP_VERSION && (!Array.isArray(parsed.jobOrders) || jobOrders.length !== parsed.jobOrders.length)) {
     throw new Error('အလုပ်အမိန့်စာရင်းတွင် မမှန်ကန်သောဒေတာ ပါဝင်နေသည်။');
   }
+  const jobOrderIds = new Set(jobOrders.map(order => order.id));
+  if (parsed.inventoryTransactions.some((row: InventoryTransaction) => row.jobOrderId !== undefined && !jobOrderIds.has(row.jobOrderId))) {
+    throw new Error('ကုန်ကြမ်းစာရင်းတွင် မရှိတော့သော Job Order ကို ရည်ညွှန်းထားသည်။');
+  }
   const ids = new Set<string>();
   for (const row of [...parsed.alloyTrials, ...parsed.inventoryTransactions, ...jobOrders] as Array<{id:string}>) {
     if (ids.has(row.id)) throw new Error('Backup တွင် ထပ်နေသော ID ပါဝင်နေသည်။');

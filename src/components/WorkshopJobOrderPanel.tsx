@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ClipboardList, Play, CheckCircle2, Plus, PackageCheck } from 'lucide-react';
 import { GoldMassInput } from '@/components/GoldMassInput';
+import { formatMassWithMyanmar } from '@/lib/goldUtils';
 import {
   appendInventoryTransaction, inventoryBalance, parseInventoryTransactions,
   WORKSHOP_INVENTORY_STORAGE_KEY, type InventoryMaterial, type InventoryTransaction,
@@ -112,14 +113,14 @@ export function WorkshopJobOrderPanel() {
         <span className="rounded-full bg-muted px-2 py-1 text-[10px]">{statusLabels[selected.status]}</span>
       </div>
       <div className="grid grid-cols-3 gap-2">
-        {materialSummary.map(row=><div key={row.material} className="rounded-lg bg-muted/60 p-2"><p className="text-[10px] text-muted-foreground">{materialLabels[row.material]}</p><p className="font-mono text-xs font-semibold">{row.netUsedGrams.toFixed(3)} g</p><p className="text-[9px] text-muted-foreground">သုံး {row.consumedGrams.toFixed(3)} · ပြန် {row.returnedGrams.toFixed(3)}</p></div>)}
+        {materialSummary.map(row=><div key={row.material} className="rounded-lg bg-muted/60 p-2"><p className="text-[10px] text-muted-foreground">{materialLabels[row.material]}</p><p className="font-mono text-xs font-semibold">{formatMassWithMyanmar(row.netUsedGrams)}</p><p className="text-[9px] text-muted-foreground">သုံး {row.consumedGrams.toFixed(3)}g · ပြန် {row.returnedGrams.toFixed(3)}g</p></div>)}
       </div>
       <div className="space-y-1 rounded-lg bg-muted/40 p-2.5 text-xs">
-        <p>စုစုပေါင်းထုတ်သုံး — <strong>{summary.consumedGrams.toFixed(3)} g</strong></p>
-        <p>အကျန်ပြန်ဝင် — <strong>{summary.returnedScrapGrams.toFixed(3)} g</strong></p>
-        <p>အသားတင်သုံးစွဲ — <strong>{summary.netMaterialUsedGrams.toFixed(3)} g</strong></p>
-        <p>ပြီးစီးပစ္စည်း — <strong>{summary.finishedWeightGrams === null ? 'မထည့်ရသေး' : summary.finishedWeightGrams.toFixed(3)+' g'}</strong></p>
-        {summary.unaccountedDifferenceGrams !== null && <p>စာရင်းမညီမျှမှု — <strong>{summary.unaccountedDifferenceGrams.toFixed(3)} g</strong></p>}
+        <p>စုစုပေါင်းထုတ်သုံး — <strong>{formatMassWithMyanmar(summary.consumedGrams)}</strong></p>
+        <p>အကျန်ပြန်ဝင် — <strong>{formatMassWithMyanmar(summary.returnedScrapGrams)}</strong></p>
+        <p>အသားတင်သုံးစွဲ — <strong>{formatMassWithMyanmar(summary.netMaterialUsedGrams)}</strong></p>
+        <p>ပြီးစီးပစ္စည်း — <strong>{summary.finishedWeightGrams === null ? 'မထည့်ရသေး' : formatMassWithMyanmar(summary.finishedWeightGrams)}</strong></p>
+        {summary.unaccountedDifferenceGrams !== null && <p>စာရင်းမညီမျှမှု — <strong>{formatMassWithMyanmar(Math.abs(summary.unaccountedDifferenceGrams))}</strong></p>}
       </div>
       {selected.status === 'planned' && <button type="button" onClick={()=>updateStatus('in-progress')} className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary p-2.5 text-xs font-semibold text-primary-foreground"><Play size={14}/> အလုပ်စတင်မည်</button>}
       {selected.status === 'in-progress' && <>

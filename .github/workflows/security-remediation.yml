@@ -31,8 +31,12 @@ jobs:
           npm install --save-dev @capacitor/cli@^8.2.0
       - name: Upgrade React Router to patched major
         run: npm install react-router-dom@^7.18.7
+      - name: Upgrade vulnerable development toolchain
+        run: npm install --save-dev vite@latest vitest@latest @vitejs/plugin-react-swc@latest @tailwindcss/typography@latest
       - name: Apply remaining compatible transitive security updates
-        run: npm audit fix || echo 'Some development-only advisories may remain; production audit below is enforced.'
+        run: npm audit fix
+      - name: Enforce full dependency security audit
+        run: npm audit --audit-level=moderate
       - name: Verify production dependency audit
         run: |
           npm audit --omit=dev --json > production-audit.json || true

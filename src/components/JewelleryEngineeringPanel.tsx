@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { AlloyProcessPanel } from '@/components/AlloyProcessPanel';
+import { formatMassWithMyanmar, type GramStandard } from '@/lib/goldUtils';
 import {
   calculateHollowTubeMass,
   calculateRingStripLength,
@@ -54,6 +55,7 @@ export function JewelleryEngineeringPanel() {
 
   const [shape, setShape] = useState<MaterialShape>('sheet');
   const [density, setDensity] = useState('');
+  const [gramStandard, setGramStandard] = useState<GramStandard>('old');
   const [sheetLength, setSheetLength] = useState('100');
   const [sheetWidth, setSheetWidth] = useState('3');
   const [sheetThickness, setSheetThickness] = useState('1');
@@ -201,12 +203,13 @@ export function JewelleryEngineeringPanel() {
         )}
 
         <NumericField label="သတ္တု Density (g/cm³) — အလုပ်ရုံတန်ဖိုးထည့်ပါ" value={density} onChange={setDensity} step="0.001" />
+        <label className="block space-y-1 text-xs"><span className="text-muted-foreground">ရလဒ်ပြသရန် ကျပ်သားဂရမ်စံ</span><select value={gramStandard} onChange={e=>setGramStandard(e.target.value as GramStandard)} className="w-full rounded-lg bg-muted p-3"><option value="old">16.606 g / ကျပ်</option><option value="new">16.329 g / ကျပ်</option></select></label>
 
         <div className="rounded-lg bg-muted/50 p-3">
           <p className="text-xs text-muted-foreground">သီအိုရီအရ သတ္တုထုထည်</p>
           <p className="font-mono text-lg font-semibold">{material ? `${material.volumeCm3.toFixed(5)} cm³` : 'တန်ဖိုးများနှင့် Density ထည့်ပါ'}</p>
           <p className="mt-2 text-xs text-muted-foreground">သီအိုရီအရ သတ္တုအလေးချိန်</p>
-          <p className="font-mono text-2xl font-bold text-primary">{material ? `${material.massGrams.toFixed(4)} g` : '—'}</p>
+          <p className="font-mono text-2xl font-bold text-primary">{material ? formatMassWithMyanmar(material.massGrams, gramStandard) : '—'}</p>
         </div>
         {material && (
           <FormulaNote title="အလေးချိန် အဆင့်လိုက်တွက်ချက်ပုံ"

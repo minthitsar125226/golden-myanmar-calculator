@@ -1,7 +1,7 @@
 const CACHE_KEY = "latest-gold-market-quotes-v1";
 const SETLIVE_URL = "https://setlive.myanmarnode.com/api/v1/market-prices/gold";
 const GOLDAPI_URL = "https://app.goldapi.net/price/XAU/USD";
-const SETLIVE_CURRENCIES_URL = "https://setlive.myanmarnode.com/api/v1/market-prices/currencies";
+const SETLIVE_CURRENCIES_URL = "https://setlive.myanmarnode.com/api/v1/market-prices";
 const ALLOWED_CRONS = new Set(["30 2 * * *", "30 6 * * *", "30 10 * * *"]);
 
 function json(data, status = 200, headers = {}) {
@@ -166,7 +166,7 @@ export default {
         });
         if (!response.ok) throw new Error("SetLive currency request failed with HTTP " + response.status + ".");
         const payload = await response.json();
-        const rows = Array.isArray(payload.data) ? payload.data : payload.data?.data;
+        const rows = Array.isArray(payload.data?.currencies) ? payload.data.currencies : [];
         if (payload.result === 0 || !Array.isArray(rows) || !rows.length) {
           throw new Error(payload.message || "SetLive returned no currency market quotes.");
         }

@@ -6,7 +6,7 @@ import {
 } from '@/lib/workshopInventory';
 import {
   createJobOrder, parseJobOrders, summarizeJobOrderMass, summarizeJobOrderMaterials,
-  updateJobOrder, WORKSHOP_JOB_ORDERS_STORAGE_KEY, type JobOrderStatus, type WorkshopJobOrder,
+  updateJobOrder, validateJobOrderScrapReturn, WORKSHOP_JOB_ORDERS_STORAGE_KEY, type JobOrderStatus, type WorkshopJobOrder,
 } from '@/lib/workshopJobOrders';
 
 const materialLabels: Record<InventoryMaterial, string> = { gold: 'ရွှေ', copper: 'ကြေးနီ', silver: 'ငွေ' };
@@ -71,6 +71,7 @@ export function WorkshopJobOrderPanel() {
   const addMaterial = () => {
     if (!selected || selected.status !== 'in-progress') return;
     try {
+      if (movement === 'scrap-return') validateJobOrderScrapReturn(selected.id, material, Number(quantity), transactions);
       const next = appendInventoryTransaction(transactions, {
         material, movement, quantityGrams: Number(quantity),
         note: `Job: ${selected.title}`, jobOrderId: selected.id,

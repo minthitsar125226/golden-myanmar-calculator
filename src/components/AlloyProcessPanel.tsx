@@ -6,7 +6,6 @@ import {
 import { type GramStandard } from '@/lib/goldUtils';
 import { GoldMassInput } from '@/components/GoldMassInput';
 import { formatMassWithMyanmar } from '@/lib/goldUtils';
-import { GoldMassInput } from '@/components/GoldMassInput';
 
 type Scale = 'pae' | 'karat';
 function Field({ label, value, onChange, step = '0.01' }: { label: string; value: string; onChange: (v: string) => void; step?: string }) {
@@ -30,11 +29,6 @@ function fineness(value: string, scale: Scale): number | null {
 }
 function purityLabel(value: number, scale: Scale): string {
   return scale === 'pae' ? `${finenessToMyanmarPae(value).toFixed(3)} ပဲရည်` : `${finenessToKarat(value).toFixed(3)} K`;
-}
-function nonNegative(value: string): number | null {
-  if (!value.trim()) return null;
-  const n = Number(value);
-  return Number.isFinite(n) && n >= 0 ? n : null;
 }
 
 export function AlloyProcessPanel() {

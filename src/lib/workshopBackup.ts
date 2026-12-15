@@ -113,15 +113,12 @@ export function restoreWorkshopBackup(storage: WorkshopBackupStorage, backup: Wo
     throw error;
   }
 }
-export function downloadWorkshopBackup(
-  backup: WorkshopBackup,
-  browser: Pick<Window, 'URL' | 'Blob' | 'document'> = window,
-): void {
-  const blob = new browser.Blob([serializeWorkshopBackup(backup)], { type: 'application/json;charset=utf-8' });
-  const url = browser.URL.createObjectURL(blob);
-  const anchor = browser.document.createElement('a');
+export function downloadWorkshopBackup(backup: WorkshopBackup): void {
+  const blob = new Blob([serializeWorkshopBackup(backup)], { type: 'application/json;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
   anchor.href = url;
   anchor.download = `goldsmith-workshop-backup-${backup.exportedAt.slice(0, 10)}.json`;
   anchor.click();
-  browser.URL.revokeObjectURL(url);
+  URL.revokeObjectURL(url);
 }

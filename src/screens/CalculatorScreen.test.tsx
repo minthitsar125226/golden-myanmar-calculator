@@ -76,3 +76,10 @@ describe('CalculatorScreen numeric input focus', () => {
     expect(buySideButton).toHaveAttribute('aria-pressed', 'true');
   });
 });
+
+describe('CalculatorScreen menu scope', () => {
+  it('does not include ring or bangle sizing tools', () => {
+    render(<CalculatorScreen />);
+    expect(screen.queryByRole('button', { name: /လက်စွပ်\/ကောက်|လက်စွပ်|လက်ကောက်/ })).not.toBeInTheDocument();
+  });
+});

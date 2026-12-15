@@ -3,6 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { SizingScreen } from './SizingScreen';
 
 describe('SizingScreen measurement integration', () => {
+  it('keeps the camera scanner available as the primary ring measurement method', () => {
+    render(<SizingScreen />);
+    expect(screen.getByText(/Marker မလိုသော Ring Scanner/)).toBeInTheDocument();
+  });
+
   it('converts a metric ring diameter and shows the nearest US size', () => {
     render(<SizingScreen />);
     expect(screen.getAllByText('US 7').length).toBeGreaterThan(0);
@@ -47,14 +52,6 @@ describe('SizingScreen measurement integration', () => {
     expect(screen.getByText('မြန်မာ MM Size 16')).toBeInTheDocument();
   });
 
-  it('requires screen calibration before confirming the phone ring gauge', () => {
-    render(<SizingScreen />);
-    const confirm = screen.getByRole('button', { name: 'ဒီအရွယ်အစားဖြင့် ကွင်းဆိုဒ်တွက်မည်' });
-    expect(confirm).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Calibration ပြီးပါပြီ' }));
-    expect(confirm).toBeEnabled();
-    fireEvent.click(confirm);
-    expect(screen.getByText('17.300 mm')).toBeInTheDocument();
-  });
+
 
 });

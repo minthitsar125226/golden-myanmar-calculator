@@ -7,6 +7,7 @@ export interface InventoryTransaction {
   movement: InventoryMovement;
   quantityGrams: number;
   note: string;
+  jobOrderId?: string;
 }
 export const WORKSHOP_INVENTORY_STORAGE_KEY = 'goldsmith-workshop-inventory-v1';
 const MATERIALS: InventoryMaterial[] = ['gold', 'copper', 'silver'];
@@ -16,6 +17,7 @@ export function validateInventoryTransaction(input: Omit<InventoryTransaction, '
   if (!MOVEMENTS.includes(input.movement)) throw new RangeError('Unknown inventory movement');
   if (!Number.isFinite(input.quantityGrams) || input.quantityGrams <= 0) throw new RangeError('Quantity must be greater than zero');
   if (typeof input.note !== 'string') throw new TypeError('Note must be text');
+  if ('jobOrderId' in input && input.jobOrderId !== undefined && (typeof input.jobOrderId !== 'string' || !input.jobOrderId)) throw new TypeError('Job order reference is invalid');
 }
 export function createInventoryTransaction(
   input: Omit<InventoryTransaction, 'id' | 'createdAt'>,
@@ -35,7 +37,8 @@ function isTransaction(value: unknown): value is InventoryTransaction {
     MATERIALS.includes(item.material as InventoryMaterial) &&
     MOVEMENTS.includes(item.movement as InventoryMovement) &&
     typeof item.quantityGrams === 'number' && Number.isFinite(item.quantityGrams) &&
-    item.quantityGrams > 0 && typeof item.note === 'string';
+    item.quantityGrams > 0 && typeof item.note === 'string' &&
+    (item.jobOrderId === undefined || (typeof item.jobOrderId === 'string' && !!item.jobOrderId));
 }
 export function parseInventoryTransactions(raw: string | null): InventoryTransaction[] {
   if (!raw) return [];
@@ -80,8 +83,8 @@ export function exportInventoryCsv(transactions: InventoryTransaction[]): string
   };
   const rows = transactions.map(item => [
     item.createdAt, materialLabel[item.material], movementLabel[item.movement],
-    item.quantityGrams, item.note,
+    item.quantityGrams, item.jobOrderId ?? '', item.note,
   ]);
-  return '\uFEFF' + [['ရက်စွဲ', 'ကုန်ကြမ်း', 'အမျိုးအစား', 'ပမာဏ (g)', 'မှတ်ချက်'], ...rows]
+  return '\uFEFF' + [['ရက်စွဲ', 'ကုန်ကြမ်း', 'အမျိုးအစား', 'ပမာဏ (g)', 'Job Order ID', 'မှတ်ချက်'], ...rows]
     .map(row => row.map(csvCell).join(',')).join('\r\n');
 }

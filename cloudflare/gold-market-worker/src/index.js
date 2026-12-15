@@ -38,7 +38,9 @@ function getInternationalQuote(payload) {
   // GoldAPI.net's /api/price endpoint may use symbol/datetime aliases.
   // Never substitute the midpoint/spot price for a missing bid or ask.
   const metalCandidates = [payload?.metal, payload?.symbol]
-    .map((value) => String(value ?? "").trim().toUpperCase());
+    .map((value) => String(value ?? "").trim().toUpperCase().replace(/[^A-Z0-9]/g, ""));
+  // Providers may return XAU/USD, XAUUSD, or the metal name "Gold".
+  const isXau = metalCandidates.some((value) => value === "GOLD" || value === "XAU" || value.startsWith("XAU"));
   const currency = String(payload?.currency ?? "").trim().toUpperCase();
   const bid = Number(payload?.bid);
   const ask = Number(payload?.ask);
@@ -52,7 +54,7 @@ function getInternationalQuote(payload) {
   const timestamp = hasProviderTimestamp ? providerTimestamp : Date.now() / 1000;
 
   const missing = [];
-  if (!metalCandidates.includes("XAU")) missing.push("metal/symbol=XAU");
+  if (!isXau) missing.push("metal/symbol=XAU");
   if (currency !== "USD") missing.push("currency=USD");
   if (!Number.isFinite(bid) || bid <= 0) missing.push("bid");
   if (!Number.isFinite(ask) || ask <= 0 || ask < bid) missing.push("ask");

@@ -176,12 +176,19 @@ export function waxToGold(waxWeight: number, paeYe: number): number {
 }
 
 export function weightPerInch(
-  inches: number, ywayPerInch: number, pointPerInch: number
+  inches: number,
+  kyatPerInch: number,
+  paePerInch: number,
+  ywayPerInch: number,
+  pointPerInch: number,
 ): GoldWeight & { totalPts: number } {
   assertNonNegative('inches', inches);
+  assertNonNegative('kyatPerInch', kyatPerInch);
+  assertNonNegative('paePerInch', paePerInch);
   assertNonNegative('ywayPerInch', ywayPerInch);
   assertNonNegative('pointPerInch', pointPerInch);
-  const totalPts = round1(inches * (ywayPerInch * 10 + pointPerInch));
+  const pointsPerInch = kyatPerInch * 1280 + paePerInch * 80 + ywayPerInch * 10 + pointPerInch;
+  const totalPts = round1(inches * pointsPerInch);
   return { ...fromTotalPoints(totalPts), totalPts };
 }
 

@@ -1,11 +1,11 @@
 # Camera-assisted ring sizing — marker-optional workflow
 
 ## User workflow
-1. Open the rear camera and place the ring and a standard bank card flat on the same surface.
-2. Capture the photo. The live view includes a resizable circular guide to help position the ring; the guide is visual assistance and is not itself a physical scale. A printed calibration target remains optional.
-3. If the printed target is detected, the app calibrates from its known 36 mm frame automatically.
-4. Otherwise, tap the two opposite ends of the bank card's 85.6 mm long edge (use the same straight edge consistently; keep the card and ring coplanar). The distance between taps establishes pixels per millimetre.
-5. The app first attempts to find the inner boundary around the image centre. Tap the centre of the ring opening to reposition the search. The radial edge detector now uses 96 angular samples, robust median/mean contrast, angular support, and radius-neighbour smoothing to reduce false edges from isolated gold reflections. The user can retap and manually adjust the detected radius.
+1. Open the rear camera. The live view shows a resizable circular guide; align the ring opening with it and capture.
+2. The app attempts to find the inner boundary near the image centre. Tap the centre of the ring opening to reposition the search. The radial edge detector uses 96 angular samples, robust median/mean contrast, angular support, and radius-neighbour smoothing to reduce false edges from isolated gold reflections.
+3. If a printed marker is visible, the app can calibrate automatically from its known 36 mm frame. Printing is not required.
+4. For markerless millimetre measurement, choose bank-card calibration and tap the two opposite ends of the card's 85.6 mm long edge. Keep the card and ring coplanar. The ring edge remains selected after scale calibration.
+5. Retap the ring centre to refine the detected boundary. Manual radius adjustment is available after scale calibration.
 6. The measured diameter is passed to the ring-size calculator.
 
 ## Markerless scanning and scale

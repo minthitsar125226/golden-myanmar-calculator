@@ -4,6 +4,26 @@ import { CalculatorScreen } from './CalculatorScreen';
 
 afterEach(() => {
   vi.unstubAllGlobals();
+
+  it('uses a direct 15-pae quote and labels unsupported purities as proportional estimates', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        result: 1,
+        data: [
+          { series: { code: '16peye', quote_currency: 'MMK' }, quote: { recorded_at: new Date().toISOString(), buy: '10800000', sell: '10900000', source: 'SetLive' }, stale: false },
+          { series: { code: '15peye', quote_currency: 'MMK' }, quote: { recorded_at: new Date().toISOString(), buy: '10100000', sell: '10200000', source: 'SetLive' }, stale: false },
+        ],
+      }),
+    }));
+    render(<CalculatorScreen />);
+    const puritySelect = screen.getAllByRole('combobox')[0];
+    fireEvent.change(puritySelect, { target: { value: '15' } });
+    expect(await screen.findByText('10,200,000 ကျပ်')).toBeInTheDocument();
+    fireEvent.change(puritySelect, { target: { value: '14.2' } });
+    expect(await screen.findByText(/အချိုးကျတွက်ထားသော ခန့်မှန်းဈေး/)).toBeInTheDocument();
+  });
+
 });
 
 describe('CalculatorScreen numeric input focus', () => {
@@ -12,11 +32,10 @@ describe('CalculatorScreen numeric input focus', () => {
       ok: true,
       json: async () => ({
         result: 1,
-        data: [{
-          series: { code: '16peye', quote_currency: 'MMK' },
-          quote: { recorded_at: new Date().toISOString(), buy: '10800000', sell: '10900000', source: 'SetLive' },
-          stale: false,
-        }],
+        data: [
+          { series: { code: '16peye', quote_currency: 'MMK' }, quote: { recorded_at: new Date().toISOString(), buy: '10800000', sell: '10900000', source: 'SetLive' }, stale: false },
+          { series: { code: '15peye', quote_currency: 'MMK' }, quote: { recorded_at: new Date().toISOString(), buy: '10100000', sell: '10200000', source: 'SetLive' }, stale: false },
+        ],
       }),
     }));
     render(<CalculatorScreen />);

@@ -65,7 +65,8 @@ export function CameraRingScanner({ onMeasure }: Props) {
   const [confidence, setConfidence] = useState(0);
   const [pixelsPerMm, setPixelsPerMm] = useState<number | null>(null);
   const [manualRadius, setManualRadius] = useState(false);
-  const [markerBounds, setMarkerBounds] = useState<{ left: number; top: number; right: number; bottom: number } | null>(null);\n  const [referenceStart, setReferenceStart] = useState<Point | null>(null);
+  const [markerBounds, setMarkerBounds] = useState<{ left: number; top: number; right: number; bottom: number } | null>(null);
+  const [referenceStart, setReferenceStart] = useState<Point | null>(null);
 
   useEffect(() => () => {
     streamRef.current?.getTracks().forEach(track => track.stop());

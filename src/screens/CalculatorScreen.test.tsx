@@ -1,11 +1,27 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CalculatorScreen } from './CalculatorScreen';
 
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
 describe('CalculatorScreen numeric input focus', () => {
-  it('keeps the active number field focused after each keystroke', () => {
+  it('keeps the active manual price field focused after each keystroke', () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        result: 1,
+        data: [{
+          series: { code: '16peye', quote_currency: 'MMK' },
+          quote: { recorded_at: new Date().toISOString(), buy: '10800000', sell: '10900000', source: 'SetLive' },
+          stale: false,
+        }],
+      }),
+    }));
     render(<CalculatorScreen />);
 
+    fireEvent.click(screen.getByRole('button', { name: 'ကိုယ်တိုင်ဈေးထည့်မည်' }));
     const priceInput = screen.getByPlaceholderText('10900000');
     expect(priceInput).toHaveAttribute('min', '0');
     priceInput.focus();
@@ -17,5 +33,25 @@ describe('CalculatorScreen numeric input focus', () => {
     fireEvent.change(priceInput, { target: { value: '123' } });
     expect(document.activeElement).toBe(priceInput);
     expect(priceInput).toHaveValue(123);
+  });
+
+  it('shows separate domestic buy and sell quotes and allows selecting either side', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        result: 1,
+        data: [{
+          series: { code: '16peye', quote_currency: 'MMK' },
+          quote: { recorded_at: new Date().toISOString(), buy: '10800000', sell: '10900000', source: 'SetLive' },
+          stale: false,
+        }],
+      }),
+    }));
+    render(<CalculatorScreen />);
+
+    expect(await screen.findByText('10,800,000 ကျပ်')).toBeInTheDocument();
+    expect(screen.getByText('10,900,000 ကျပ်')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'တွက်ရန် အဝယ်ဈေး' }));
+    expect(screen.getByText('အသုံးပြုမည့်ဈေး —')).toBeInTheDocument();
   });
 });

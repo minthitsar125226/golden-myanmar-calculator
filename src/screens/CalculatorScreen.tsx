@@ -249,8 +249,8 @@ export function CalculatorScreen() {
     setQuoteError('');
     try {
       const response = await fetch(GOLD_MARKET_API_URL, {
-        method: 'POST',
-        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        method: 'GET',
+        headers: { Accept: 'application/json' },
         cache: 'no-store',
       });
       const payload = await response.json() as GoldMarketPayload;

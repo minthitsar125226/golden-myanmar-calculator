@@ -6,6 +6,7 @@ import {
 import { calculateGoldCopperSilverAlloy } from '@/lib/goldAlloyComposition';
 import { fromTotalPoints, formatWeight, type GramStandard } from '@/lib/goldUtils';
 import { GoldMassInput } from '@/components/GoldMassInput';
+import { formatMassWithMyanmar } from '@/lib/goldUtils';
 
 type Scale = 'pae' | 'karat';
 function Field({ label, value, onChange, step = '0.01' }: { label: string; value: string; onChange: (v: string) => void; step?: string }) {
@@ -104,10 +105,10 @@ export function AlloyProcessPanel() {
     </div>
     <div className="rounded-lg bg-muted/50 p-3">
       <p className="text-xs text-muted-foreground">ရောစပ်ရန်လိုအပ်သော ထည့်မည့်သတ္တုအလေးချိန်</p>
-      <p className="font-mono text-2xl font-bold text-primary">{blend ? `${blend.result.additionMassGrams.toFixed(4)} g` : 'တန်ဖိုးမမှန်ပါ / မရောက်နိုင်သော ပဲရည်'}</p>
+      <p className="font-mono text-2xl font-bold text-primary">{blend ? `${formatMassWithMyanmar(blend.result.additionMassGrams, gramStandard)}` : 'တန်ဖိုးမမှန်ပါ / မရောက်နိုင်သော ပဲရည်'}</p>
       {blend && <>
         <p className="mt-2 text-xs text-muted-foreground">ရောစပ်ပြီး စုစုပေါင်းအလေးချိန်</p>
-        <p className="font-mono text-lg font-semibold">{blend.result.finalMassGrams.toFixed(4)} g</p>
+        <p className="font-mono text-lg font-semibold">{formatMassWithMyanmar(blend.result.finalMassGrams, gramStandard)}</p>
         <p className="mt-2 text-[11px] text-muted-foreground">လက်ရှိ {purityLabel(blend.p1, scale)} + ထည့်မည့် {purityLabel(blend.p2, scale)} → {purityLabel(blend.pt, scale)}</p>
         <details className="mt-3 rounded-lg border border-border p-3">
           <summary className="cursor-pointer text-xs font-semibold text-primary">ရောစပ်တွက်ချက်နည်းကြည့်ရန်</summary>
@@ -146,9 +147,9 @@ export function AlloyProcessPanel() {
         {composition && <>
           <p className="text-sm font-semibold">{composition.finalKarat.toFixed(3)} K</p>
           <div className="grid grid-cols-2 gap-2 text-xs">
-            <div><p className="text-muted-foreground">စုစုပေါင်းအလေးချိန်</p><p className="font-mono font-semibold">{composition.totalMassGrams.toFixed(4)} g</p></div>
+            <div><p className="text-muted-foreground">စုစုပေါင်းအလေးချိန်</p><p className="font-mono font-semibold">{formatMassWithMyanmar(composition.totalMassGrams, gramStandard)}</p></div>
             <div><p className="text-muted-foreground">ကျပ်သားအလေးချိန် ({gramStandard === 'old' ? '16.606 g/ကျပ်' : '16.329 g/ကျပ်'})</p><p className="font-mono font-semibold">{formatWeight(composition.totalWeight)}</p></div>
-            <div><p className="text-muted-foreground">သန့်ရွှေပါဝင်မှု</p><p className="font-mono">{composition.fineGoldGrams.toFixed(4)} g</p></div>
+            <div><p className="text-muted-foreground">သန့်ရွှေပါဝင်မှု</p><p className="font-mono">{formatMassWithMyanmar(composition.fineGoldGrams, gramStandard)}</p></div>
             <div><p className="text-muted-foreground">ကြေးနီ / ငွေ အချိုး</p><p className="font-mono">{composition.copperToSilverRatio === null ? '—' : composition.copperToSilverRatio === Infinity ? 'ငွေမပါ' : composition.copperToSilverRatio.toFixed(3) + ' : 1'}</p></div>
           </div>
           <div className="space-y-1 pt-2">

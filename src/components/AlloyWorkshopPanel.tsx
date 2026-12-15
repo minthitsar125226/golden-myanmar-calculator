@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
-import { Save, Trash2 } from 'lucide-react';
+import { Save, Trash2, Download, Search, GitCompareArrows } from 'lucide-react';
 import { calculateGoldCopperSilverAlloy } from '@/lib/goldAlloyComposition';
 import { fromTotalPoints, type GramStandard } from '@/lib/goldUtils';
 import { compareAssay, createAlloyTrial, parseAlloyTrials, ALLOY_TRIALS_STORAGE_KEY, type AlloyTrial, type AlloyTrialStatus, type AlloyWorkCondition } from '@/lib/alloyTrialDatabase';
+import { exportAlloyTrialsCsv, filterAlloyTrials, type AlloyTrialFilter } from '@/lib/alloyTrialTools';
 
 const readTrials = () => {
   try { return parseAlloyTrials(localStorage.getItem(ALLOY_TRIALS_STORAGE_KEY)); } catch { return []; }
@@ -26,6 +27,20 @@ export function AlloyWorkshopPanel() {
   const [workability, setWorkability] = useState('');
   const [processNotes, setProcessNotes] = useState('');
   const [notes, setNotes] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filterStatus, setFilterStatus] = useState<AlloyTrialFilter>('all');
+  const [compareIds, setCompareIds] = useState<string[]>([]);
+  const visibleTrials = useMemo(() => filterAlloyTrials(trials, searchQuery, filterStatus), [trials, searchQuery, filterStatus]);
+  const comparedTrials = trials.filter(t => compareIds.includes(t.id)).slice(0, 2);
+  const downloadCsv = () => {
+    if (trials.length === 0) return;
+    const blob = new Blob([exportAlloyTrialsCsv(trials)], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url; anchor.download = 'alloy-workshop-trials.csv'; anchor.click();
+    URL.revokeObjectURL(url);
+  };
+  const toggleCompare = (id: string) => setCompareIds(current => current.includes(id) ? current.filter(x => x !== id) : current.length < 2 ? [...current, id] : [current[1], id]);
   const calculation = useMemo(() => {
     const k=Number(kyat), p=Number(weightPae), purity=Number(goldPae), cu=Number(copper), ag=Number(silver);
     if (![k,p,purity,cu,ag].every(Number.isFinite) || k<0 || p<0 || p>=16 || purity<=0 || purity>16 || cu<0 || ag<0 || (k===0&&p===0)) return null;
@@ -65,7 +80,7 @@ export function AlloyWorkshopPanel() {
     <div className="space-y-2"><h4 className="text-xs font-semibold">သိမ်းဆည်းထားသော စမ်းသပ်မှုများ ({trials.length})</h4>
       {trials.length===0 && <p className="text-xs text-muted-foreground">မှတ်တမ်းမရှိသေးပါ။</p>}
       {trials.map(t=><article key={t.id} className="space-y-2 rounded-lg border border-border p-3">
-        <div className="flex items-start justify-between gap-2"><div><p className="text-sm font-semibold">{t.name}</p><p className="text-[10px] text-muted-foreground">{new Date(t.createdAt).toLocaleString('my-MM')} · {t.status==='verified'?'Assay အတည်ပြုပြီး':t.status==='tested'?'စမ်းသပ်ပြီး':'မစမ်းသပ်ရသေး'}</p></div><button type="button" aria-label="မှတ်တမ်းဖျက်ရန်" onClick={()=>{if(window.confirm('ဤစမ်းသပ်မှတ်တမ်းကို ဖျက်မလား?')) persist(trials.filter(x=>x.id!==t.id));}} className="rounded p-1 text-destructive"><Trash2 size={16}/></button></div>
+        <div className="flex items-start justify-between gap-2"><div className="flex items-start gap-2"><input aria-label={t.name+" နှိုင်းယှဉ်ရန်ရွေးချယ်"} type="checkbox" checked={compareIds.includes(t.id)} onChange={()=>toggleCompare(t.id)} className="mt-1 accent-primary"/><div><p className="text-sm font-semibold">{t.name}</p><p className="text-[10px] text-muted-foreground">{new Date(t.createdAt).toLocaleString('my-MM')} · {t.status==='verified'?'Assay အတည်ပြုပြီး':t.status==='tested'?'စမ်းသပ်ပြီး':'မစမ်းသပ်ရသေး'}</p></div></div><button type="button" aria-label="မှတ်တမ်းဖျက်ရန်" onClick={()=>{if(window.confirm('ဤစမ်းသပ်မှတ်တမ်းကို ဖျက်မလား?')) persist(trials.filter(x=>x.id!==t.id));}} className="rounded p-1 text-destructive"><Trash2 size={16}/></button></div>
         <p className="font-mono text-xs">သီအိုရီ {t.theoreticalPurityPae.toFixed(4)} ပဲ · {t.copperGrams}g ကြေးနီ · {t.silverGrams}g ငွေ</p>
         <p className="text-xs">Assay — {t.measuredPurityPae===null?'မတိုင်းရသေး':t.measuredPurityPae.toFixed(4)+' ပဲ'}{compareAssay(t)!==null && <span className="ml-2 text-muted-foreground">ကွာခြားချက် {compareAssay(t)!.toFixed(4)} ပဲ</span>}</p>
         {(t.observedColor||t.workability||t.processNotes||t.generalNotes)&&<p className="text-[11px] text-muted-foreground">{[t.observedColor,t.workability,t.processNotes,t.generalNotes].filter(Boolean).join(' · ')}</p>}

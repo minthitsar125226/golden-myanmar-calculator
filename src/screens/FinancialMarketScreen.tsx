@@ -107,8 +107,8 @@ export function FinancialMarketScreen() {
 
   return <main className="px-4 pb-28 pt-3 space-y-4">
     <header className="flex items-center justify-between gap-3">
-      <div><p className="text-xs text-muted-foreground">လက်တွေ့ဈေးကွက်ဒေတာသာ</p><h1 className="text-xl font-bold text-primary">Financial Market</h1><p className="text-xs text-muted-foreground">Global Spot · Myanmar FX Market</p></div>
-      <button onClick={() => void refresh()} disabled={loading} className="inline-flex items-center gap-2 rounded-lg border border-primary/30 px-3 py-2 text-sm text-primary disabled:opacity-50"><RefreshCw size={16} className={loading ? 'animate-spin' : ''}/>ပြန်စစ်မည်</button>
+      <div><p className="text-xs text-muted-foreground">Market data · Source အလိုက် ခွဲပြထားသည်</p><h1 className="text-xl font-bold text-primary">Financial Market</h1><p className="text-xs text-muted-foreground">Global Spot · Broker CFD · Myanmar FX Reference</p></div>
+      <button onClick={() => { void refresh(); void refreshGlobal(); }} disabled={loading} className="inline-flex items-center gap-2 rounded-lg border border-primary/30 px-3 py-2 text-sm text-primary disabled:opacity-50"><RefreshCw size={16} className={loading ? 'animate-spin' : ''}/>ပြန်စစ်မည်</button>
     </header>
 
     <section className="rounded-xl border border-primary/20 bg-card p-3 space-y-2">
@@ -119,17 +119,17 @@ export function FinancialMarketScreen() {
     </section>
 
     <section className="space-y-3">
-      <div className="flex items-center gap-2"><Wallet size={18} className="text-primary"/><h2 className="font-semibold">မြန်မာ့ ပြင်ပငွေလဲဈေးကွက်</h2></div>
+      <div className="flex items-center gap-2"><Wallet size={18} className="text-primary"/><h2 className="font-semibold">မြန်မာ့ FX Reference Data</h2></div>
       <article className="rounded-xl border border-primary/25 bg-card p-4 space-y-2">
         <p className="text-xs text-muted-foreground">USD / MMK · SetLive Reference Buy / Sell</p>
         <p className="text-[10px] text-amber-500">Reference / indicative feed သာဖြစ်ပြီး အတည်ပြုထားသော Dealer သို့မဟုတ် ပြင်ပဈေးကွက်ပေါက်ဈေး မဟုတ်ပါ။</p>
-        {(() => { const usd = currencies.find(x => x.code === 'USD'); return usd ? <div className="grid grid-cols-2 gap-3"><div><p className="text-xs text-muted-foreground">အဝယ်ဈေး · Buy</p><p className="text-2xl font-bold font-mono text-emerald-500">{fmt(usd.buy, 2)}</p></div><div><p className="text-xs text-muted-foreground">အရောင်းဈေး · Sell</p><p className="text-2xl font-bold font-mono text-primary">{fmt(usd.sell, 2)}</p></div><p className="col-span-2 text-[10px] text-muted-foreground">Source: {usd.source} · {new Date(usd.recorded_at).toLocaleString('my-MM')} {usd.stale ? '· STALE' : '· Feed quote'}</p></div> : <p className="text-sm text-amber-500">{error || 'USD/MMK လက်တွေ့ဈေး မရရှိသေးပါ။'}</p>; })()}
+        {(() => { const usd = currencies.find(x => x.code === 'USD'); return usd ? <div className="grid grid-cols-2 gap-3"><div><p className="text-xs text-muted-foreground">အဝယ်ဈေး · Buy</p><p className="text-2xl font-bold font-mono text-emerald-500">{fmt(usd.buy, 2)}</p></div><div><p className="text-xs text-muted-foreground">အရောင်းဈေး · Sell</p><p className="text-2xl font-bold font-mono text-primary">{fmt(usd.sell, 2)}</p></div><p className="col-span-2 text-[10px] text-muted-foreground">Source: {usd.source} · {new Date(usd.recorded_at).toLocaleString('my-MM')} {usd.stale ? '· STALE' : '· Feed quote'}</p></div> : <p className="text-sm text-amber-500">{error || 'USD/MMK Reference quote မရရှိသေးပါ။'}</p>; })()}
         <p className="text-[10px] text-amber-500">SetLive Reference Feed ဖြစ်သည်။ လက်တွေ့ Dealer အဝယ်/အရောင်းဈေးအဖြစ် မယူဆပါနှင့်။</p>
       </article>
     </section>
 
     <section className="rounded-xl border border-primary/20 bg-card p-4 space-y-3">
-      <div className="flex items-center gap-2"><Coins size={18} className="text-primary"/><h2 className="font-semibold">ပြင်ပဈေးကွက် ငွေကြေး Converter</h2></div>
+      <div className="flex items-center gap-2"><Coins size={18} className="text-primary"/><h2 className="font-semibold">FX Reference Converter</h2></div>
       <div className="grid grid-cols-2 gap-2">
         <label className="text-xs text-muted-foreground space-y-1">ငွေကြေး<select value={currency} onChange={e => setCurrency(e.target.value)} className="w-full rounded-lg border border-border bg-background p-2 text-foreground">{currencies.map(x => <option key={x.code} value={x.code}>{x.code} · {x.name}</option>)}</select></label>
         <label className="text-xs text-muted-foreground space-y-1">ပမာဏ<input inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value.replace(/[^0-9.]/g, ''))} className="w-full rounded-lg border border-border bg-background p-2 text-foreground font-mono" placeholder="1"/></label>
@@ -140,9 +140,9 @@ export function FinancialMarketScreen() {
     <section className="space-y-2">
       <div className="flex items-center justify-between"><h2 className="font-semibold">ပြင်ပဈေးကွက် ငွေကြေးများ</h2><span className="text-[10px] text-muted-foreground">{currencies.length} pairs</span></div>
       <div className="overflow-hidden rounded-xl border border-border bg-card">
-        <div className="grid grid-cols-[1fr_auto_auto] gap-3 border-b border-border px-3 py-2 text-[10px] text-muted-foreground"><span>Currency</span><span>Buy · MMK</span><span>Sell · MMK</span></div>
+        <div className="grid grid-cols-[1fr_auto_auto] gap-3 border-b border-border px-3 py-2 text-[10px] text-muted-foreground"><span>Currency</span><span>Ref. Buy · MMK</span><span>Ref. Sell · MMK</span></div>
         {currencies.map(x => <button key={x.code} onClick={() => { setCurrency(x.code); setAmount('1'); }} className="grid w-full grid-cols-[1fr_auto_auto] items-center gap-3 border-b border-border/60 px-3 py-2.5 text-left last:border-0 hover:bg-primary/5"><span><strong className="text-sm">{x.code}</strong><span className="block text-[10px] text-muted-foreground">{x.name}</span><span className="block text-[9px] text-muted-foreground">{new Date(x.recorded_at).toLocaleTimeString('my-MM')}</span></span><span className="font-mono text-xs text-emerald-500 tabular-nums">{fmt(x.buy, 2)}</span><span className="font-mono text-xs text-primary tabular-nums">{fmt(x.sell, 2)}</span></button>)}
-        {!currencies.length && <p className="p-4 text-center text-sm text-muted-foreground">လက်တွေ့ဈေးကွက် FX Feed ကို ရယူနေပါသည်။</p>}
+        {!currencies.length && <p className="p-4 text-center text-sm text-muted-foreground">FX Reference Feed ကို ရယူနေပါသည်.</p>}
       </div>
       <p className="text-[10px] text-muted-foreground">Source: SetLive · Reference data only; not verified dealer quotes.</p>
     </section>

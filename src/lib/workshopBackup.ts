@@ -7,14 +7,16 @@ import {
   WORKSHOP_INVENTORY_STORAGE_KEY, type InventoryTransaction,
 } from './workshopInventory';
 import { toTotalPoints } from './goldUtils';
+import { parseJobOrders, WORKSHOP_JOB_ORDERS_STORAGE_KEY, type WorkshopJobOrder } from './workshopJobOrders';
 
-export const WORKSHOP_BACKUP_VERSION = 1 as const;
+export const WORKSHOP_BACKUP_VERSION = 2 as const;
 export interface WorkshopBackup {
   app: 'goldsmith-workshop';
   version: typeof WORKSHOP_BACKUP_VERSION;
   exportedAt: string;
   alloyTrials: AlloyTrial[];
   inventoryTransactions: InventoryTransaction[];
+  jobOrders: WorkshopJobOrder[];
 }
 export interface WorkshopBackupStorage {
   getItem(key: string): string | null;
@@ -69,10 +71,11 @@ export function createWorkshopBackup(
   alloyTrials: AlloyTrial[],
   inventoryTransactions: InventoryTransaction[],
   now = new Date(),
+  jobOrders: WorkshopJobOrder[] = [],
 ): WorkshopBackup {
   return {
     app: 'goldsmith-workshop', version: WORKSHOP_BACKUP_VERSION,
-    exportedAt: now.toISOString(), alloyTrials, inventoryTransactions,
+    exportedAt: now.toISOString(), alloyTrials, inventoryTransactions, jobOrders,
   };
 }
 export function serializeWorkshopBackup(backup: WorkshopBackup): string {
@@ -82,33 +85,41 @@ export function parseWorkshopBackup(raw: string): WorkshopBackup {
   let parsed: unknown;
   try { parsed = JSON.parse(raw); } catch { throw new Error('Backup JSON ဖိုင်ကို ဖတ်မရပါ။'); }
   if (!isRecord(parsed) || parsed.app !== 'goldsmith-workshop' ||
-      parsed.version !== WORKSHOP_BACKUP_VERSION ||
+      ![1, WORKSHOP_BACKUP_VERSION].includes(parsed.version as number) ||
       typeof parsed.exportedAt !== 'string' || !validDate(parsed.exportedAt) ||
       !Array.isArray(parsed.alloyTrials) || !Array.isArray(parsed.inventoryTransactions)) {
     throw new Error('Backup ဖိုင်အမျိုးအစား သို့မဟုတ် version မကိုက်ညီပါ။');
   }
   if (!parsed.alloyTrials.every(validateTrial)) throw new Error('သတ္တုစပ်စမ်းသပ်မှတ်တမ်းတွင် မမှန်ကန်သောဒေတာ ပါဝင်နေသည်။');
   if (!parsed.inventoryTransactions.every(validateTransaction)) throw new Error('ကုန်ကြမ်းစာရင်းတွင် မမှန်ကန်သောဒေတာ ပါဝင်နေသည်။');
+  const jobOrders = parsed.version === 1 ? [] : parseJobOrders(JSON.stringify(parsed.jobOrders));
+  if (parsed.version === WORKSHOP_BACKUP_VERSION && (!Array.isArray(parsed.jobOrders) || jobOrders.length !== parsed.jobOrders.length)) {
+    throw new Error('အလုပ်အမိန့်စာရင်းတွင် မမှန်ကန်သောဒေတာ ပါဝင်နေသည်။');
+  }
   const ids = new Set<string>();
-  for (const row of [...parsed.alloyTrials, ...parsed.inventoryTransactions] as Array<{id:string}>) {
+  for (const row of [...parsed.alloyTrials, ...parsed.inventoryTransactions, ...jobOrders] as Array<{id:string}>) {
     if (ids.has(row.id)) throw new Error('Backup တွင် ထပ်နေသော ID ပါဝင်နေသည်။');
     ids.add(row.id);
   }
-  return parsed as unknown as WorkshopBackup;
+  return { ...parsed, version: WORKSHOP_BACKUP_VERSION, jobOrders } as unknown as WorkshopBackup;
 }
 /** Replace both workshop datasets together; restore original values if either write fails. */
 export function restoreWorkshopBackup(storage: WorkshopBackupStorage, backup: WorkshopBackup): void {
   const oldTrials = storage.getItem(ALLOY_TRIALS_STORAGE_KEY);
   const oldInventory = storage.getItem(WORKSHOP_INVENTORY_STORAGE_KEY);
+  const oldJobOrders = storage.getItem(WORKSHOP_JOB_ORDERS_STORAGE_KEY);
   try {
     storage.setItem(ALLOY_TRIALS_STORAGE_KEY, JSON.stringify(backup.alloyTrials));
     storage.setItem(WORKSHOP_INVENTORY_STORAGE_KEY, JSON.stringify(backup.inventoryTransactions));
+    storage.setItem(WORKSHOP_JOB_ORDERS_STORAGE_KEY, JSON.stringify(backup.jobOrders));
   } catch (error) {
     try {
       if (oldTrials === null) storage.removeItem(ALLOY_TRIALS_STORAGE_KEY);
       else storage.setItem(ALLOY_TRIALS_STORAGE_KEY, oldTrials);
       if (oldInventory === null) storage.removeItem(WORKSHOP_INVENTORY_STORAGE_KEY);
       else storage.setItem(WORKSHOP_INVENTORY_STORAGE_KEY, oldInventory);
+      if (oldJobOrders === null) storage.removeItem(WORKSHOP_JOB_ORDERS_STORAGE_KEY);
+      else storage.setItem(WORKSHOP_JOB_ORDERS_STORAGE_KEY, oldJobOrders);
     } catch { /* best-effort rollback; original write error is preserved */ }
     throw error;
   }

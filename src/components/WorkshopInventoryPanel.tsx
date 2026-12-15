@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Download, PackagePlus, ArrowDownToLine, ArrowUpFromLine } from 'lucide-react';
+import { GoldMassInput } from '@/components/GoldMassInput';
 import {
   appendInventoryTransaction, exportInventoryCsv, inventoryBalance,
   parseInventoryTransactions, WORKSHOP_INVENTORY_STORAGE_KEY,
@@ -27,7 +28,7 @@ export function WorkshopInventoryPanel() {
   }, []);
   const [material, setMaterial] = useState<InventoryMaterial>('gold');
   const [movement, setMovement] = useState<InventoryMovement>('purchase');
-  const [quantity, setQuantity] = useState('1');
+  const [quantity, setQuantity] = useState(1);
   const [note, setNote] = useState('');
   const balances = useMemo(() => ({
     gold: inventoryBalance(transactions, 'gold'),
@@ -42,13 +43,13 @@ export function WorkshopInventoryPanel() {
     } catch { window.alert('ကုန်ကြမ်းစာရင်း သိမ်းဆည်းမရပါ။ ဖုန်းသိုလှောင်မှုကို စစ်ဆေးပါ။'); }
   };
   const save = () => {
-    const amount = Number(quantity);
+    const amount = quantity;
     try {
       const next = appendInventoryTransaction(transactions, {
         material, movement, quantityGrams: amount, note: note.trim(),
       });
       persist(next);
-      setQuantity('1');
+      setQuantity(1);
       setNote('');
     } catch (error) {
       window.alert(error instanceof Error ? error.message : 'စာရင်းသိမ်းဆည်းမရပါ။');
@@ -67,7 +68,7 @@ export function WorkshopInventoryPanel() {
   return <section className="space-y-3 border-t border-border pt-4">
     <div>
       <h2 className="flex items-center gap-2 text-sm font-bold text-primary"><PackagePlus size={16}/> ၇။ ကုန်ကြမ်းလက်ကျန်စာရင်း</h2>
-      <p className="mt-1 text-xs text-muted-foreground">ရွှေ၊ ကြေးနီ၊ ငွေ အဝင်/အထွက်ကို ဂရမ်ဖြင့် မှတ်တမ်းတင်ပါ။ အကျန်ပြန်ဝင်မှုကို သီးခြားစာရင်းသွင်းပါ။</p>
+      <p className="mt-1 text-xs text-muted-foreground">ရွှေ၊ ကြေးနီ၊ ငွေ အဝင်/အထွက်ကို ဂရမ် သို့မဟုတ် မြန်မာ့ရိုးရာအလေးချိန်ယူနစ်ဖြင့် မှတ်တမ်းတင်ပါ။</p>
     </div>
     <div className="grid grid-cols-3 gap-2">
       {(['gold', 'copper', 'silver'] as const).map(key => <div key={key} className="rounded-lg bg-muted/70 p-2.5">
@@ -86,9 +87,7 @@ export function WorkshopInventoryPanel() {
           {Object.entries(movementLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </select>
       </label>
-      <label className="space-y-1 text-xs"><span className="text-muted-foreground">ပမာဏ (ဂရမ်)</span>
-        <input type="number" min="0" step="0.001" value={quantity} onChange={e => setQuantity(e.target.value)} className="w-full rounded-lg bg-muted p-2.5 font-mono"/>
-      </label>
+      <GoldMassInput label="ကုန်ကြမ်းပမာဏ" valueGrams={quantity} onChange={setQuantity}/>
       <label className="space-y-1 text-xs"><span className="text-muted-foreground">မှတ်ချက် (ရွေးချယ်နိုင်)</span>
         <input value={note} onChange={e => setNote(e.target.value)} placeholder="ဘောင်ချာ၊ အလုပ်အမည်..." className="w-full rounded-lg bg-muted p-2.5"/>
       </label>

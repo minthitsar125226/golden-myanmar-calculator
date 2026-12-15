@@ -5,6 +5,7 @@ import {
 } from '@/lib/alloyCalculations';
 import { calculateGoldCopperSilverAlloy } from '@/lib/goldAlloyComposition';
 import { fromTotalPoints, formatWeight, type GramStandard } from '@/lib/goldUtils';
+import { GoldMassInput } from '@/components/GoldMassInput';
 
 type Scale = 'pae' | 'karat';
 function Field({ label, value, onChange, step = '0.01' }: { label: string; value: string; onChange: (v: string) => void; step?: string }) {
@@ -128,8 +129,8 @@ export function AlloyProcessPanel() {
         <Field label="ရွှေ (ကျပ်သား)" value={baseKyat} onChange={setBaseKyat} step="0.001" />
         <Field label="ရွှေအလေးချိန် အပိုပဲ (0–15.99)" value={baseWeightPae} onChange={setBaseWeightPae} step="0.01" />
         <Field label="ရွှေ၏ ပဲရည် (၁၆ ပဲအပြည့်)" value={basePae} onChange={setBasePae} step="0.01" />
-        <Field label="ထည့်မည့် ကြေးနီ (g)" value={copperGrams} onChange={setCopperGrams} step="0.001" />
-        <Field label="ထည့်မည့် ငွေ (g)" value={silverGrams} onChange={setSilverGrams} step="0.001" />
+        <GoldMassInput label="ထည့်မည့် ကြေးနီအလေးချိန်" valueGrams={Number(copperGrams) || 0} onChange={v => setCopperGrams(String(v))} gramStandard={gramStandard} showStandardSelect={false}/>
+        <GoldMassInput label="ထည့်မည့် ငွေအလေးချိန်" valueGrams={Number(silverGrams) || 0} onChange={v => setSilverGrams(String(v))} gramStandard={gramStandard} showStandardSelect={false}/>
       </div>
       <label className="block space-y-1">
         <span className="text-xs text-muted-foreground">၁ ကျပ်သား၏ ဂရမ်စံနှုန်း</span>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 
 interface Props {
   onMeasure: (diameterMm: number) => void;
@@ -123,7 +123,7 @@ export function CameraRingScanner({ onMeasure }: Props) {
     }, 'image/jpeg', 0.95);
   };
 
-  const scanAt = (event: React.MouseEvent<HTMLImageElement>) => {
+  const scanAt = (event: MouseEvent<HTMLImageElement>) => {
     const image = event.currentTarget;
     const rect = image.getBoundingClientRect();
     const point = {
@@ -143,7 +143,7 @@ export function CameraRingScanner({ onMeasure }: Props) {
     }
   };
 
-  const diameterMm = radiusPx !== null && pixelsPerMm > 0 ? radiusPx * 2 / pixelsPerMm : null;
+  const pixelsPerMm = scaleFromReference;\n  const diameterMm = radiusPx !== null && pixelsPerMm > 0 ? radiusPx * 2 / pixelsPerMm : null;
   const scaleFromReference = calibrationWidthPx / 85.6;
 
   return (
@@ -173,7 +173,7 @@ export function CameraRingScanner({ onMeasure }: Props) {
           <div className="relative">
             <img src={photoUrl} alt="Captured ring for measurement" onClick={scanAt} className="w-full rounded-lg" />
             {centre && <div className="pointer-events-none absolute h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-red-500" style={{ left: `${centre.x * 100}%`, top: `${centre.y * 100}%` }} />}
-            {centre && radiusPx !== null && <div className="pointer-events-none absolute aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-emerald-500" style={{ width: `${(radiusPx * 2 / (Math.min(1, 1000 / Math.max(1, 1000))) / 1000) * 100}%`, left: `${centre.x * 100}%`, top: `${centre.y * 100}%` }} />}
+            {centre && radiusPx !== null && <div className="pointer-events-none absolute aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-emerald-500" style={{ width: `${(radiusPx * 2 / Math.max(1, (document.querySelector('img[alt=\"Captured ring for measurement\"]') as HTMLImageElement | null)?.naturalWidth || 1)) * 100}%`, left: `${centre.x * 100}%`, top: `${centre.y * 100}%` }} />}
           </div>
           <button type="button" onClick={startCamera} className="w-full rounded-lg border border-border py-2 text-xs">ဓာတ်ပုံပြန်ရိုက်မည်</button>
         </div>

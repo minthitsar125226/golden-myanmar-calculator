@@ -75,9 +75,9 @@ function closestRingSize(diameterMm: number) {
   );
 }
 
-function closestMyanmarSize(circumferenceMm: number) {
+function closestMyanmarSize(diameterMm: number) {
   return MYANMAR_RING_SIZES.reduce((best, current) =>
-    Math.abs(current.circumferenceMm - circumferenceMm) < Math.abs(best.circumferenceMm - circumferenceMm) ? current : best
+    Math.abs(current.diameterMm - diameterMm) < Math.abs(best.diameterMm - diameterMm) ? current : best
   );
 }
 
@@ -116,7 +116,7 @@ export function SizingScreen() {
       diameterMm,
       circumferenceMm,
       ringSize: closestRingSize(diameterMm),
-      myanmarSize: closestMyanmarSize(circumferenceMm),
+      myanmarSize: closestMyanmarSize(diameterMm),
       rulerDiameter: nanometresToMyanmarRuler(diameterNm).ruler,
       rulerCircumference: nanometresToMyanmarRuler(circumferenceNm).ruler,
       isoSize: Math.round(circumferenceMm),
@@ -266,7 +266,7 @@ export function SizingScreen() {
             </div>
             {mode === 'ring' ? (
               <div className="rounded-lg bg-primary/10 p-3">
-                <p className="text-xs text-muted-foreground">US Size / မြန်မာဈေးကွက်သုံး Asian Size</p>
+                <p className="text-xs text-muted-foreground">US Size / မြန်မာ MM Size</p>
                 <p className="text-2xl font-bold text-primary">US {result.ringSize.size}</p>
                 <p className="text-lg font-bold text-foreground">မြန်မာ MM Size {result.myanmarSize.size}</p>
                 <p className="mt-1 text-sm font-semibold text-foreground">ISO 8653: {result.isoSize} mm</p>

@@ -312,6 +312,8 @@ export function CalculatorScreen() {
 
   // Per Inch
   const [inches, setInches] = useState('');
+  const [kyatPerInch, setKyatPerInch] = useState('');
+  const [paePerInch, setPaePerInch] = useState('');
   const [ywayPerInch, setYwayPerInch] = useState('');
   const [pointPerInch, setPointPerInch] = useState('');
 
@@ -497,7 +499,13 @@ export function CalculatorScreen() {
       {/* ===== လက်မအလိုက် ရွှေအလေးချိန် (Weight per Inch) ===== */}
       {subMenu === 'perInch' && (() => {
         const result = inches
-          ? weightPerInch(parseFloat(inches), parseFloat(ywayPerInch) || 0, parseFloat(pointPerInch) || 0)
+          ? weightPerInch(
+              parseFloat(inches),
+              parseFloat(kyatPerInch) || 0,
+              parseFloat(paePerInch) || 0,
+              parseFloat(ywayPerInch) || 0,
+              parseFloat(pointPerInch) || 0,
+            )
           : null;
         // Length multiplier
         const tIn = parseFloat(targetInch) || 0;
@@ -511,8 +519,10 @@ export function CalculatorScreen() {
             <div className="bg-card rounded-xl p-4 gold-ring space-y-3">
               <NumberInput value={inches} onChange={setInches} label="အရှည် (လက်မ)" placeholder="20" />
               <div className="grid grid-cols-2 gap-2">
+                <NumberInput value={kyatPerInch} onChange={setKyatPerInch} label="၁လက်မစာ (ကျပ်)" placeholder="0" />
+                <NumberInput value={paePerInch} onChange={setPaePerInch} label="၁လက်မစာ (ပဲ)" placeholder="0" />
                 <NumberInput value={ywayPerInch} onChange={setYwayPerInch} label="၁လက်မစာ (ရွေး)" placeholder="0" />
-                <NumberInput value={pointPerInch} onChange={setPointPerInch} label="၁လက်မစာ (Point)" placeholder="0" />
+                <NumberInput value={pointPerInch} onChange={setPointPerInch} label="၁လက်မစာ (ပွိုင့်)" placeholder="0" />
               </div>
             </div>
             {result && (

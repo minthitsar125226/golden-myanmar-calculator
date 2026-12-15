@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feature/production-calculation-engine
+      - feature/financial-market-dashboard
   workflow_dispatch:
 
 jobs:

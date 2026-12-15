@@ -96,6 +96,7 @@ export function CameraRingScanner({ onMeasure }: Props) {
       setRadiusPx(null);
       setPixelsPerMm(null);
       setMarkerBounds(null);
+      setReferenceStart(null);
     } catch {
       setError('Camera ဖွင့်မရပါ။ Camera Permission ကို ခွင့်ပြုပြီး အခြား Camera အသုံးပြုနေသော App များကို ပိတ်ပါ။');
     }
@@ -122,6 +123,7 @@ export function CameraRingScanner({ onMeasure }: Props) {
       setRadiusPx(null);
       setPixelsPerMm(null);
       setMarkerBounds(null);
+      setReferenceStart(null);
     }, 'image/jpeg', 0.96);
   };
 
@@ -139,21 +141,21 @@ export function CameraRingScanner({ onMeasure }: Props) {
     }
     context.drawImage(image, 0, 0, width, height);
     const calibration = detectRingCalibration(context.getImageData(0, 0, width, height));
-    if (!calibration) {
-      setPixelsPerMm(null);
+    if (calibration) {
+      const originalPixelsPerMm = calibration.pixelsPerMm / scale;
+      setPixelsPerMm(originalPixelsPerMm);
+      setMarkerBounds({
+        left: calibration.markerBounds.left / width * 100,
+        top: calibration.markerBounds.top / height * 100,
+        right: calibration.markerBounds.right / width * 100,
+        bottom: calibration.markerBounds.bottom / height * 100,
+      });
+    } else if (pixelsPerMm === null) {
       setMarkerBounds(null);
       setRadiusPx(null);
-      setError('Calibration Marker ကို မတွေ့ပါ။ App မှ ပေးထားသော 36 mm Marker ကို 100% အရွယ်အစားဖြင့် ပရင့်ထုတ်ပြီး ကွင်းဘေးတွင် တစ်ပြင်တည်းထားပါ။');
+      setError('Marker မရှိပါက ဘဏ်ကတ်၏ အကျယ် 85.6 mm ကို အသုံးပြု၍ Scale ချိန်နိုင်ပါသည်။ ဓာတ်ပုံပေါ်တွင် ကတ်အကျယ်၏ ဘယ်/ညာအစွန်းကို နှိပ်ပါ။');
       return;
     }
-    const originalPixelsPerMm = calibration.pixelsPerMm / scale;
-    setPixelsPerMm(originalPixelsPerMm);
-    setMarkerBounds({
-      left: calibration.markerBounds.left / width * 100,
-      top: calibration.markerBounds.top / height * 100,
-      right: calibration.markerBounds.right / width * 100,
-      bottom: calibration.markerBounds.bottom / height * 100,
-    });
     const found = detectInnerCircle(image, point);
     if (found) {
       setRadiusPx(found.radius);
@@ -174,6 +176,25 @@ export function CameraRingScanner({ onMeasure }: Props) {
       x: Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)),
       y: Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height)),
     };
+    if (pixelsPerMm === null && markerBounds === null) {
+      if (!referenceStart) {
+        setReferenceStart(point);
+        setError('ဘဏ်ကတ်၏ ဆန့်ကျင်ဘက်အစွန်းကို ဒုတိယအကြိမ် နှိပ်ပါ (ကတ်အကျယ် 85.6 mm)။');
+        return;
+      }
+      const dx = (point.x - referenceStart.x) * image.naturalWidth;
+      const dy = (point.y - referenceStart.y) * image.naturalHeight;
+      const distance = Math.hypot(dx, dy);
+      if (distance < 30) {
+        setReferenceStart(point);
+        setError('အမှတ်နှစ်ခု အလွန်နီးနေပါသည်။ ဘဏ်ကတ်အကျယ်တစ်လျှောက် အစွန်းနှစ်ဖက်ကို ရွေးပါ။');
+        return;
+      }
+      setPixelsPerMm(distance / 85.6);
+      setReferenceStart(null);
+      setError('Scale ချိန်ပြီးပါပြီ။ ယခု လက်စွပ်အတွင်းဝိုင်း၏ အလယ်ဗဟိုကို နှိပ်ပါ။');
+      return;
+    }
     setCentre(point);
     analyzeImage(image, point);
   };
@@ -189,8 +210,8 @@ export function CameraRingScanner({ onMeasure }: Props) {
   return (
     <section className="rounded-xl border border-primary/30 bg-card p-4 space-y-3">
       <div>
-        <h2 className="font-semibold text-primary">Camera Scan — အလိုအလျောက် လက်စွပ်တိုင်းတာရန်</h2>
-        <p className="mt-1 text-xs text-muted-foreground">36 mm Calibration Marker ကို Camera က အလိုအလျောက်ဖတ်ပြီး လက်စွပ်အတွင်းအချင်းကို ရှာဖွေပါမည်။</p>
+        <h2 className="font-semibold text-primary">Camera Scan — Marker မလိုသော Ring Scanner</h2>
+        <p className="mt-1 text-xs text-muted-foreground">ကင်မရာက လက်စွပ်အတွင်းဝိုင်းကို ရှာဖွေပါမည်။ mm အတိုင်းအတာတွက်ရန် ပရင့် Marker သို့မဟုတ် ဘဏ်ကတ်ကို Reference အဖြစ် သုံးနိုင်ပါသည်။</p>
       </div>
 
       <div className="rounded-lg bg-muted/50 p-3 space-y-2">
@@ -223,7 +244,7 @@ export function CameraRingScanner({ onMeasure }: Props) {
 
       {photoUrl && (
         <div className="space-y-2">
-          <p className="text-xs font-semibold">ဓာတ်ပုံကို အလိုအလျောက် Scan လုပ်ထားပါသည်။ မမှန်ပါက အတွင်းဝိုင်းအလယ်ကို နှိပ်၍ ပြန်ရှာနိုင်သည်။</p>
+          <p className="text-xs font-semibold">ဓာတ်ပုံကို Scan လုပ်ပါ။ Marker မတွေ့ပါက ဘဏ်ကတ်အကျယ် 85.6 mm ၏ အစွန်းနှစ်ဖက်ကို အရင်နှိပ်ပြီး၊ ထို့နောက် လက်စွပ်အတွင်းဝိုင်းအလယ်ကို နှိပ်ပါ။</p>
           <div className="relative">
             <img ref={photoRef} src={photoUrl} alt="Captured ring and calibration marker" onLoad={autoScan} onClick={scanAt} className="w-full rounded-lg" />
             {markerBounds && <div className="pointer-events-none absolute border-2 border-sky-500" style={{ left: `${markerBounds.left}%`, top: `${markerBounds.top}%`, width: `${markerBounds.right - markerBounds.left}%`, height: `${markerBounds.bottom - markerBounds.top}%` }} />}

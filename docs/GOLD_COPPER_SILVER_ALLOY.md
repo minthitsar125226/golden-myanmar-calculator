@@ -1,60 +1,50 @@
 # Gold-Copper-Silver Alloy Composition
 
-## Terminology
+## Myanmar terminology
 
-The Myanmar-localized interface uses only **ကြေးနီ** (copper) and **ငွေ** (silver).
+The localized interface uses only **ကြေးနီ** (copper) and **ငွေ** (silver).
 
 ## Inputs and mass basis
 
-The operator enters:
-- Existing gold weight in kyat and optional weight pae.
-- Existing gold purity in Myanmar pae (0–16).
-- Added copper mass in grams.
-- Added silver mass in grams.
-- One kyat gram convention: legacy 16.606 g or 16.329 g.
+The operator enters existing gold weight in kyat and weight pae, existing gold purity in Myanmar pae (0–16), added copper and silver in grams, and an explicit kyat-to-gram convention.
 
-The gram convention is explicit because both conventions exist in the legacy application and neither is silently selected as a universal standard. The selected standard affects the conversion between Myanmar weight units and grams.
+- Legacy convention: 1 kyat = 16.606 g
+- Alternate convention: 1 kyat = 16.329 g
 
-## Mass balance and resulting purity
+The operator must select the workshop convention; the app does not claim one is universal.
 
-Let:
-- G = initial gold-alloy mass in grams
-- P = initial gold purity in Myanmar pae
-- C = added copper mass in grams
-- S = added silver mass in grams
+## Mass balance
 
-Fine gold mass = G × P / 16
+Let G be the initial gold-alloy feed mass, P its purity in Myanmar pae, C the copper addition and S the silver addition, all masses in grams.
 
-Final mass = G + C + S
+- Fine gold = G × P / 16
+- Final mass = G + C + S
+- Final purity (pae) = fine gold / final mass × 16
+- Final karat = fine gold / final mass × 24
 
-Final purity in pae = (fine gold mass / final mass) × 16
-
-Final karat = (fine gold mass / final mass) × 24
-
-Copper and silver are treated as containing no gold for this calculation. If the additions are not pure copper or pure silver, their actual assay/purity must be accounted for before use.
+Copper and silver are assumed to contain no gold. If the feedstocks are not pure, use assay results and account for their actual composition before relying on the calculation.
 
 ## Composition percentages
 
-Copper percentage = C / final mass × 100
+Copper % = C / final mass × 100. Silver % = S / final mass × 100. Gold-alloy feed % = G / final mass × 100. Gold-alloy feed percentage includes any non-gold constituents already present in the starting gold.
 
-Silver percentage = S / final mass × 100
+## Copper:silver ratio presets
 
-Gold-alloy feed percentage = G / final mass × 100
+The UI offers illustrative 1:3, 1:1 and 3:1 copper-to-silver presets. A preset preserves the current combined copper-plus-silver mass and changes only the split. These are comparison controls, not traditional recipes or validated color standards. If the total addition is zero, selecting a preset leaves both additions at zero.
 
-These are mass percentages of the charged materials. Gold-alloy feed includes its non-gold constituents; it is not the same as fine-gold percentage.
+Relative copper/silver amount is used only to describe which addition has greater influence. The app does not output a calibrated color swatch or exact color prediction. Gold fineness, full alloy chemistry, casting and heat-treatment history, surface finish and lighting all affect observed color.
 
-## Color and mechanical-property limitations
+## Workability and hardness
 
-The UI reports only a relative tendency:
-- More copper than silver can increase the warm/red influence.
-- More silver than copper can increase the pale/yellow influence.
+The UI lets the operator select the material's current process condition:
+- As-cast: hardness depends on alloy composition and solidification/cooling history.
+- Annealed: annealing can reduce work-hardening and improve ductility in suitable alloys.
+- Cold-worked: deformation such as hammering or drawing can increase hardness and reduce ductility.
 
-These are qualitative trends, not calibrated color predictions. Exact color depends on gold fineness, full alloy composition, casting/annealing history, surface finish, and lighting.
+These are general metallurgical tendencies, not a hardness calculation. No numeric hardness, softness, melting point or guaranteed forming behavior is predicted. Actual behavior depends on composition, temperature, time, cooling, prior deformation and microstructure. Verify with a workshop test and, where needed, hardness/assay measurements.
 
-Copper can increase hardness in many gold-copper alloys, but the actual hardness and ductility depend on composition, heat treatment, cooling, cold work, and microstructure. The app therefore does not claim a numeric hardness, softness, melting point, or casting result from the three mass inputs alone.
+## Scope and safety of use
 
-Before using any calculated blend as a production recipe, make a small test batch and verify its fineness by assay and its color/mechanical behavior in the workshop. Do not infer a traditional workshop recipe from these mass-balance calculations.
+This module is a ternary mass-balance calculator for gold-alloy feed + copper + silver. It does not model phase diagrams, oxidation, zinc or other additions, solder, melt loss, segregation, porosity or refining. Process loss is calculated separately using the operator's measured workshop loss rate.
 
-## Scope
-
-This engine is a ternary mass-balance helper for gold feed + copper + silver. It does not model phase diagrams, oxidation, zinc or other additions, solder, melt loss, segregation, or refining. Process loss is calculated separately using a measured workshop loss rate.
+Make a small trial batch before production. Confirm final fineness by assay and assess color and workability on the actual material. Do not treat the ratio presets as production recipes.

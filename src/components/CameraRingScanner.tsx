@@ -107,6 +107,7 @@ export function CameraRingScanner({ onMeasure }: Props) {
       setManualRadius(false);
       setMarkerBounds(null);
       setReferenceStart(null);
+      setSelectionMode('ring');
     } catch {
       setError('Camera ဖွင့်မရပါ။ Camera Permission ကို ခွင့်ပြုပြီး အခြား Camera အသုံးပြုနေသော App များကို ပိတ်ပါ။');
     }
@@ -173,7 +174,7 @@ export function CameraRingScanner({ onMeasure }: Props) {
     } else {
       setRadiusPx(null);
       setConfidence(0);
-      setError('Scale ကို ချိန်ပြီးပါပြီ။ လက်စွပ်အတွင်းဝိုင်းကို မတွေ့သေးပါ။ လက်စွပ်အလယ်ကို အလယ်ပြကွက်တွင်ထားပြီး ပုံပေါ်ကို နှိပ်၍ ပြန်ရှာပါ။');
+      setError('လက်စွပ်အတွင်းဝိုင်းကို မတွေ့သေးပါ။ အလင်းရောင်ကောင်းသောနေရာတွင် ရိုက်ပြီး အတွင်းအဝိုင်းအလယ်ကို ထပ်နှိပ်ပါ။');
     }
   };
 

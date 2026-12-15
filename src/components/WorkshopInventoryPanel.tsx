@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Download, PackagePlus, ArrowDownToLine, ArrowUpFromLine } from 'lucide-react';
 import { GoldMassInput } from '@/components/GoldMassInput';
-import { formatMassWithMyanmar } from '@/lib/goldUtils';
+import { formatMassWithMyanmar, type GramStandard } from '@/lib/goldUtils';
 import {
   appendInventoryTransaction, exportInventoryCsv, inventoryBalance,
   parseInventoryTransactions, WORKSHOP_INVENTORY_STORAGE_KEY,
@@ -30,6 +30,7 @@ export function WorkshopInventoryPanel() {
   const [material, setMaterial] = useState<InventoryMaterial>('gold');
   const [movement, setMovement] = useState<InventoryMovement>('purchase');
   const [quantity, setQuantity] = useState(1);
+  const [gramStandard, setGramStandard] = useState<GramStandard>('old');
   const [note, setNote] = useState('');
   const balances = useMemo(() => ({
     gold: inventoryBalance(transactions, 'gold'),
@@ -74,7 +75,7 @@ export function WorkshopInventoryPanel() {
     <div className="grid grid-cols-3 gap-2">
       {(['gold', 'copper', 'silver'] as const).map(key => <div key={key} className="rounded-lg bg-muted/70 p-2.5">
         <p className="text-xs text-muted-foreground">{labels[key]}</p>
-        <p className="mt-1 font-mono text-sm font-bold">{formatMassWithMyanmar(balances[key])}</p>
+        <p className="mt-1 font-mono text-sm font-bold">{formatMassWithMyanmar(balances[key], gramStandard)}</p>
       </div>)}
     </div>
     <div className="grid grid-cols-2 gap-2">
@@ -88,7 +89,7 @@ export function WorkshopInventoryPanel() {
           {Object.entries(movementLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </select>
       </label>
-      <GoldMassInput label="ကုန်ကြမ်းပမာဏ" valueGrams={quantity} onChange={setQuantity}/>
+      <div className="col-span-2 space-y-2"><label className="flex items-center justify-between gap-2 text-[10px] text-muted-foreground"><span>၁ ကျပ်သား ဂရမ်စံနှုန်း</span><select value={gramStandard} onChange={e=>setGramStandard(e.target.value as GramStandard)} className="rounded-md bg-muted px-2 py-1"><option value="old">16.606 g</option><option value="new">16.329 g</option></select></label><GoldMassInput label="ကုန်ကြမ်းပမာဏ" valueGrams={quantity} onChange={setQuantity} gramStandard={gramStandard} showStandardSelect={false}/></div>
       <label className="space-y-1 text-xs"><span className="text-muted-foreground">မှတ်ချက် (ရွေးချယ်နိုင်)</span>
         <input value={note} onChange={e => setNote(e.target.value)} placeholder="ဘောင်ချာ၊ အလုပ်အမည်..." className="w-full rounded-lg bg-muted p-2.5"/>
       </label>
@@ -111,7 +112,7 @@ export function WorkshopInventoryPanel() {
               <p className="text-[10px] text-muted-foreground">{new Date(item.createdAt).toLocaleString('my-MM')}{item.note ? ' · ' + item.note : ''}</p>
             </div>
           </div>
-          <p className="shrink-0 font-mono text-xs font-semibold">{inbound ? '+' : '−'}{formatMassWithMyanmar(item.quantityGrams)}</p>
+          <p className="shrink-0 font-mono text-xs font-semibold">{inbound ? '+' : '−'}{formatMassWithMyanmar(item.quantityGrams, gramStandard)}</p>
         </article>;
       })}
     </div>

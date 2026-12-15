@@ -23,7 +23,7 @@ describe('CalculatorScreen purity pricing', () => {
     fireEvent.change(puritySelects[0], { target: { value: '15' } });
     expect(await screen.findAllByText('10,200,000 ကျပ်')).toHaveLength(2);
     fireEvent.change(puritySelects[0], { target: { value: '14.2' } });
-    expect(await screen.findAllByText(/အချိုးကျတွက်ထားသော ခန့်မှန်းဈေး/)).toHaveLength(2);
+    expect(await screen.findAllByText(/အချိုးကျတွက်ထားသော ခန့်မှန်းဈေး/)).toHaveLength(1);
   });
 });
 

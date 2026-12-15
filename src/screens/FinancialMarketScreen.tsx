@@ -106,7 +106,7 @@ export function FinancialMarketScreen() {
         <div className="flex items-center justify-between"><div><p className="font-semibold">XAU/USD · ကမ္ဘာ့ရွှေ Spot</p><p className="text-[10px] text-muted-foreground">USD / Troy Ounce · GoldAPI.net</p></div><Activity size={18} className="text-primary"/></div>
         {gold ? <div className="grid grid-cols-2 gap-3"><div><p className="text-xs text-muted-foreground">Bid · အဝယ်</p><p className="font-mono text-lg font-bold text-emerald-500">$ {fmt(Number(gold.quote.buy))}</p></div><div><p className="text-xs text-muted-foreground">Ask · အရောင်း</p><p className="font-mono text-lg font-bold text-primary">$ {fmt(Number(gold.quote.sell))}</p></div></div> : <p className="text-sm text-amber-500 flex items-center gap-2"><WifiOff size={15}/>{goldError || 'ကမ္ဘာ့ရွှေဈေး မရရှိသေးပါ။'}</p>}
         {goldStale && <p className="text-xs text-amber-500">ဈေးနှုန်းဟောင်းနေနိုင်သည် သို့မဟုတ် ယခင် quote ကို ဆက်လက်ပြသထားသည်။</p>}
-        {gold && <p className="text-[10px] text-muted-foreground">Source: {gold.quote.source || 'GoldAPI.net'} · ရယူချိန်: {new Date(gold.quote.recorded_at).toLocaleString('my-MM')}</p>
+        {gold && <p className="text-[10px] text-muted-foreground">Source: {gold.quote.source || 'GoldAPI.net'} · ရယူချိန်: {new Date(gold.quote.recorded_at).toLocaleString('my-MM')}</p>}
         {gold && <p className="text-[10px] text-muted-foreground">{gold.quote.timestamp_basis === 'provider' ? 'Provider quote timestamp' : 'Provider timestamp မပါ — API ရယူစစ်ဆေးချိန်ကိုသာ ပြထားသည်။'}</p>}
       </article>
       <div className="rounded-xl border border-dashed border-border bg-card/50 p-3 space-y-1">

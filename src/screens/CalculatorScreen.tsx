@@ -201,9 +201,69 @@ function mmToInchPae(mm: number): { inches: number; pae: number } {
 export function CalculatorScreen() {
   const [subMenu, setSubMenu] = useState<SubMenu>('goldToMoney');
 
-  // Shared
-  const [marketPrice, setMarketPrice] = useState('');
+  // Shared market quote and manual override
+  const [marketQuote, setMarketQuote] = useState<GoldMarketQuote | null>(readCached16PaeQuote);
+  const [quoteLoading, setQuoteLoading] = useState(false);
+  const [quoteError, setQuoteError] = useState('');
+  const [priceMode, setPriceMode] = useState<'market' | 'manual'>('market');
+  const [priceSide, setPriceSide] = useState<'buy' | 'sell'>('sell');
+  const [manualBuyPrice, setManualBuyPrice] = useState('');
+  const [manualSellPrice, setManualSellPrice] = useState('');
+  const marketPrice = priceMode === 'market'
+    ? (isFreshGoldQuote(marketQuote) ? (priceSide === 'buy' ? marketQuote.quote.buy : marketQuote.quote.sell) : '')
+    : (priceSide === 'buy' ? manualBuyPrice : manualSellPrice);
   const [purity, setPurity] = useState('16');
+
+  const refreshMarketQuote = useCallback(async () => {
+    setQuoteLoading(true);
+    setQuoteError('');
+    try {
+      const response = await fetch(GOLD_MARKET_API_URL, {
+        method: 'POST',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        cache: 'no-store',
+      });
+      const payload = await response.json() as GoldMarketPayload;
+      if (!response.ok || payload.result === 0) throw new Error(payload.message || `ဈေးနှုန်း API HTTP ${response.status}`);
+      const rows = Array.isArray(payload.data) ? payload.data : payload.data?.data;
+      const quote = rows?.find(item => item.series?.code?.toLowerCase() === '16peye') || null;
+      if (!quote || !Number.isFinite(Number(quote.quote?.buy)) || !Number.isFinite(Number(quote.quote?.sell))) {
+        throw new Error('၁၆ ပဲရည် အဝယ်/အရောင်းဈေး မရရှိသေးပါ။');
+      }
+      setMarketQuote(quote);
+      try { localStorage.setItem(GOLD_MARKET_CACHE_KEY, JSON.stringify(rows)); } catch { /* optional local cache */ }
+      if (!isFreshGoldQuote(quote)) setQuoteError('ရည်ညွှန်းဈေးသည် ဟောင်းနေနိုင်သည်။ ကိုယ်တိုင်ဈေးထည့်ပါ။');
+    } catch (cause) {
+      setQuoteError(cause instanceof Error ? cause.message : 'ရွှေဈေးရယူမရပါ။');
+    } finally {
+      setQuoteLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshMarketQuote();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void refreshMarketQuote();
+    }, 5 * 60_000);
+    return () => window.clearInterval(timer);
+  }, [refreshMarketQuote]);
+
+  const pricePanel = (
+    <GoldPricePanel
+      quote={marketQuote}
+      loading={quoteLoading}
+      error={quoteError}
+      mode={priceMode}
+      side={priceSide}
+      manualBuy={manualBuyPrice}
+      manualSell={manualSellPrice}
+      onModeChange={setPriceMode}
+      onSideChange={setPriceSide}
+      onManualBuyChange={setManualBuyPrice}
+      onManualSellChange={setManualSellPrice}
+      onRefresh={() => void refreshMarketQuote()}
+    />
+  );
 
   // Gold to Money
   const [gtmWeight, setGtmWeight] = useState<GoldWeight>(emptyWeight());

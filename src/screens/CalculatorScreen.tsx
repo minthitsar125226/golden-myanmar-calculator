@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { GoldWeightInput } from '@/components/GoldWeightInput';
 import { AppFooter } from '@/components/AppFooter';
 import {
@@ -20,7 +20,108 @@ import {
   fromTotalPoints,
   type GoldWeight,
 } from '@/lib/goldUtils';
-import { Plus, Trash2 } from 'lucide-react';
+
+import { Plus, RefreshCw, Trash2 } from 'lucide-react';
+
+type GoldMarketQuote = {
+  series: { code: string; name?: { my?: string; en?: string }; unit?: string; quote_currency?: string };
+  quote: { recorded_at: string; buy: string; sell: string; source?: string };
+  stale?: boolean;
+};
+type GoldMarketPayload = { result?: number; message?: string; data?: GoldMarketQuote[] | { data?: GoldMarketQuote[] } };
+
+const GOLD_MARKET_API_URL = import.meta.env.VITE_GOLD_MARKET_API_URL || 'https://gold-market-api.minthitsaraung06.workers.dev/api/market-prices/gold';
+const GOLD_MARKET_CACHE_KEY = 'gold-market-quotes-v1';
+const MAX_GOLD_QUOTE_AGE_MS = 6 * 60 * 60 * 1000;
+
+function readCached16PaeQuote(): GoldMarketQuote | null {
+  try {
+    const raw = localStorage.getItem(GOLD_MARKET_CACHE_KEY);
+    if (!raw) return null;
+    const rows = JSON.parse(raw) as unknown;
+    if (!Array.isArray(rows)) return null;
+    return rows.find((item): item is GoldMarketQuote => item?.series?.code === '16peye') || null;
+  } catch {
+    return null;
+  }
+}
+
+function isFreshGoldQuote(quote: GoldMarketQuote | null): quote is GoldMarketQuote {
+  if (!quote || quote.stale || quote.series.code !== '16peye' || quote.series.quote_currency !== 'MMK') return false;
+  const buy = Number(quote.quote.buy), sell = Number(quote.quote.sell);
+  const timestamp = Date.parse(quote.quote.recorded_at || '');
+  const age = Date.now() - timestamp;
+  return Number.isFinite(buy) && buy > 0 && Number.isFinite(sell) && sell >= buy &&
+    Number.isFinite(timestamp) && age >= -5 * 60_000 && age <= MAX_GOLD_QUOTE_AGE_MS;
+}
+
+interface GoldPricePanelProps {
+  quote: GoldMarketQuote | null;
+  loading: boolean;
+  error: string;
+  mode: 'market' | 'manual';
+  side: 'buy' | 'sell';
+  manualBuy: string;
+  manualSell: string;
+  onModeChange: (mode: 'market' | 'manual') => void;
+  onSideChange: (side: 'buy' | 'sell') => void;
+  onManualBuyChange: (value: string) => void;
+  onManualSellChange: (value: string) => void;
+  onRefresh: () => void;
+}
+
+function GoldPricePanel(props: GoldPricePanelProps) {
+  const { quote, loading, error, mode, side, manualBuy, manualSell, onModeChange, onSideChange, onManualBuyChange, onManualSellChange, onRefresh } = props;
+  const fresh = isFreshGoldQuote(quote);
+  const buy = mode === 'market' ? (fresh ? quote.quote.buy : '') : manualBuy;
+  const sell = mode === 'market' ? (fresh ? quote.quote.sell : '') : manualSell;
+  const active = side === 'buy' ? buy : sell;
+  return (
+    <section className="rounded-xl border border-primary/25 bg-card p-4 space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <p className="text-sm font-semibold">၁၆ ပဲရည် ရွှေဈေး · တစ်ကျပ်သား</p>
+          <p className="text-[10px] text-muted-foreground">SetLive · ပြည်တွင်း ရည်ညွှန်းဈေး</p>
+        </div>
+        <button type="button" onClick={onRefresh} disabled={loading} aria-label="ရွှေဈေး ပြန်စစ်ရန်" className="rounded-lg border border-primary/30 p-2 text-primary disabled:opacity-50">
+          <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
+        </button>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="rounded-lg bg-muted/30 p-2">
+          <p className="text-[10px] text-muted-foreground">အဝယ်ဈေး · Buy</p>
+          <p className="font-mono font-semibold text-emerald-500">{buy ? formatMMK(Number(buy)) : '—'} ကျပ်</p>
+        </div>
+        <div className="rounded-lg bg-muted/30 p-2">
+          <p className="text-[10px] text-muted-foreground">အရောင်းဈေး · Sell</p>
+          <p className="font-mono font-semibold text-primary">{sell ? formatMMK(Number(sell)) : '—'} ကျပ်</p>
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" onClick={() => onSideChange('buy')} aria-pressed={side === 'buy'} className={`rounded-lg border p-2 text-xs ${side === 'buy' ? 'border-emerald-500 bg-emerald-500/10 text-emerald-500' : 'border-border text-muted-foreground'}`}>တွက်ရန် အဝယ်ဈေး</button>
+        <button type="button" onClick={() => onSideChange('sell')} aria-pressed={side === 'sell'} className={`rounded-lg border p-2 text-xs ${side === 'sell' ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground'}`}>တွက်ရန် အရောင်းဈေး</button>
+      </div>
+      <div className="flex gap-2">
+        <button type="button" onClick={() => onModeChange('market')} aria-pressed={mode === 'market'} className={`flex-1 rounded-lg p-2 text-xs ${mode === 'market' ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>ဈေးကွက် ရည်ညွှန်းဈေး</button>
+        <button type="button" onClick={() => onModeChange('manual')} aria-pressed={mode === 'manual'} className={`flex-1 rounded-lg p-2 text-xs ${mode === 'manual' ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>ကိုယ်တိုင်ဈေးထည့်မည်</button>
+      </div>
+      {mode === 'manual' && (
+        <div className="grid grid-cols-2 gap-2">
+          <NumberInput value={manualBuy} onChange={onManualBuyChange} label="ကိုယ်တိုင် အဝယ်ဈေး" placeholder="10800000" />
+          <NumberInput value={manualSell} onChange={onManualSellChange} label="ကိုယ်တိုင် အရောင်းဈေး" placeholder="10900000" />
+        </div>
+      )}
+      <div className="text-xs text-muted-foreground space-y-1">
+        <p>အသုံးပြုမည့်ဈေး — <strong className="text-foreground">{active ? formatMMK(Number(active)) + ' ကျပ်' : 'မရရှိသေးပါ'}</strong></p>
+        {mode === 'market' && quote && <p>ရင်းမြစ်အချိန် — {new Date(quote.quote.recorded_at).toLocaleString('my-MM')} · {quote.quote.source || 'SetLive'} · {fresh ? 'လတ်ဆတ်' : 'ဟောင်း/အသုံးမပြုနိုင်'}</p>}
+        {mode === 'market' && !quote && <p>ဈေးကွက်ဈေး မရရှိသေးပါ။ ကိုယ်တိုင်ဈေးထည့်နိုင်ပါသည်။</p>}
+        {error && <p className="text-amber-500">{error}</p>}
+        <p className="text-amber-500">သတိပြုရန် — SetLive သည် အများပြည်သူရင်းမြစ်များမှ စုစည်းထားသော ရည်ညွှန်းဈေးသာဖြစ်ပြီး အတည်ပြု Dealer ပေါက်ဈေး မဟုတ်ပါ။ အမှန်တကယ် အရောင်းအဝယ်ဈေးအတွက် ကိုယ်တိုင်ဈေးထည့်ပါ။</p>
+      </div>
+    </section>
+  );
+}
+
 
 interface NumberInputProps {
   value: string;
@@ -198,10 +299,9 @@ export function CalculatorScreen() {
             <ResultBox title={`စုစုပေါင်း ကျသင့်ငွေ (${pur} ပဲရည်)`}>
               <p className="text-2xl font-bold text-primary font-mono">{formatMMK(cost)} ကျပ်</p>
             </ResultBox>
+            {pricePanel}
             <div className="bg-card rounded-xl p-4 gold-ring space-y-3">
-              <div className="grid grid-cols-2 gap-2">
-                <NumberInput value={marketPrice} onChange={setMarketPrice} label="ဈေးနှုန်း (၁ ကျပ်သား)" placeholder="10900000" />
-                <div>
+              <div>
                   <label className="text-[10px] uppercase tracking-widest text-primary/60 font-medium">ပဲရည်</label>
                   <select value={purity} onChange={(e) => setPurity(e.target.value)}
                     className="w-full bg-input gold-ring rounded-lg p-3 text-foreground font-mono outline-none mt-1">
@@ -241,9 +341,8 @@ export function CalculatorScreen() {
             )}
             <div className="bg-card rounded-xl p-4 gold-ring space-y-3">
               <NumberInput value={cashAmount} onChange={setCashAmount} label="လက်ရှိငွေသား (ကျပ်)" placeholder="1000000" />
-              <div className="grid grid-cols-2 gap-2">
-                <NumberInput value={marketPrice} onChange={setMarketPrice} label="၁၆ ပဲရည်ဈေး" placeholder="10900000" />
-                <div>
+              {pricePanel}
+              <div>
                   <label className="text-[10px] uppercase tracking-widest text-primary/60 font-medium">ပဲရည်</label>
                   <select value={paeyayValue} onChange={(e) => setPaeyayValue(e.target.value)}
                     className="w-full bg-input gold-ring rounded-lg p-3 text-foreground font-mono outline-none mt-1">

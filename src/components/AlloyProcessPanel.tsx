@@ -97,7 +97,7 @@ export function AlloyProcessPanel() {
         className={`rounded-lg py-2 text-xs ${scale === 'karat' ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>နိုင်ငံတကာ ၂၄ ကာရက်</button>
     </div>
     <div className="grid grid-cols-2 gap-3">
-      <Field label="ရှိပြီးသားရွှေအလေးချိန် (g)" value={existingMass} onChange={setExistingMass} />
+      <GoldMassInput label="ရှိပြီးသားရွှေအလေးချိန်" valueGrams={Number(existingMass) || 0} onChange={v => setExistingMass(String(v))} gramStandard={gramStandard} showStandardSelect={false}/>
       <Field label={scale === 'pae' ? 'ရှိပြီးသား ပဲရည် (0–16)' : 'ရှိပြီးသား ကာရက် (0–24)'} value={existingPurity} onChange={setExistingPurity} />
       <Field label={scale === 'pae' ? 'ထည့်မည့်သတ္တု ပဲရည်' : 'ထည့်မည့်သတ္တု ကာရက်'} value={additionPurity} onChange={setAdditionPurity} />
       <Field label={scale === 'pae' ? 'ရည်မှန်း ပဲရည်' : 'ရည်မှန်း ကာရက်'} value={targetPurity} onChange={setTargetPurity} />

@@ -1,10 +1,7 @@
 const CACHE_KEY = "latest-gold-market-quotes-v1";
 const SETLIVE_URL = "https://setlive.myanmarnode.com/api/v1/market-prices/gold";
 const GOLDAPI_URL = "https://app.goldapi.net/price/XAU/USD";
-const CBM_FX_URL = "https://forex.cbm.gov.mm/api/latest";
-const CBM_CURRENCIES_URL = "https://forex.cbm.gov.mm/api/currencies";
-const METALS_URL = "https://api.goldprice.dev/v1/prices";
-const COMMODITIES_CACHE_KEY = "financial-market-commodities-v1";
+const SETLIVE_CURRENCIES_URL = "https://setlive.myanmarnode.com/api/v1/market-prices/currencies";
 const ALLOWED_CRONS = new Set(["30 2 * * *", "30 6 * * *", "30 10 * * *"]);
 
 function json(data, status = 200, headers = {}) {
@@ -162,71 +159,51 @@ export default {
     }
     if (url.pathname === "/api/financial-market/currencies") {
       try {
-        const [ratesResponse, namesResponse] = await Promise.all([
-          fetch(CBM_FX_URL, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(12_000) }),
-          fetch(CBM_CURRENCIES_URL, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(12_000) }),
-        ]);
-        if (!ratesResponse.ok || !namesResponse.ok) {
-          throw new Error("CBM FX API request failed (rates: HTTP " + ratesResponse.status + ", currencies: HTTP " + namesResponse.status + ").");
+        if (!env.SETLIVE_API_KEY) throw new Error("SETLIVE_API_KEY secret is not configured.");
+        const response = await fetch(SETLIVE_CURRENCIES_URL, {
+          headers: { Accept: "application/json", "X-API-Key": env.SETLIVE_API_KEY },
+          signal: AbortSignal.timeout(15_000),
+        });
+        if (!response.ok) throw new Error("SetLive currency request failed with HTTP " + response.status + ".");
+        const payload = await response.json();
+        const rows = Array.isArray(payload.data) ? payload.data : payload.data?.data;
+        if (payload.result === 0 || !Array.isArray(rows) || !rows.length) {
+          throw new Error(payload.message || "SetLive returned no currency market quotes.");
         }
-        const [ratesPayload, namesPayload] = await Promise.all([ratesResponse.json(), namesResponse.json()]);
-        if (!ratesPayload?.rates || typeof ratesPayload.rates !== "object") throw new Error("CBM FX API returned an invalid rates payload.");
-        const currencies = Object.entries(ratesPayload.rates)
-          .filter(([code, value]) => /^[A-Z]{3}$/.test(code) && Number.isFinite(Number(value)) && Number(value) > 0)
-          .map(([code, value]) => ({ code, name: namesPayload?.currencies?.[code] || code, rate: Number(value) }))
-          .sort((a, b) => a.code.localeCompare(b.code));
+        const currencies = rows.filter((item) =>
+          item?.series?.kind === "currency" &&
+          item?.series?.code &&
+          item?.quote?.recorded_at &&
+          Number.isFinite(Number(item.quote.buy)) &&
+          Number.isFinite(Number(item.quote.sell)) &&
+          Number(item.quote.buy) > 0 &&
+          Number(item.quote.sell) > 0
+        ).map((item) => ({
+          code: String(item.series.code).toUpperCase(),
+          name: item.series.name?.my || item.series.name?.en || String(item.series.code).toUpperCase(),
+          buy: Number(item.quote.buy),
+          sell: Number(item.quote.sell),
+          buy_change: Number.isFinite(Number(item.quote.buy_change)) ? Number(item.quote.buy_change) : null,
+          sell_change: Number.isFinite(Number(item.quote.sell_change)) ? Number(item.quote.sell_change) : null,
+          recorded_at: item.quote.recorded_at,
+          source: item.quote.source || "SetLive market feed",
+          stale: Boolean(item.stale),
+          quote_currency: item.series.quote_currency || "MMK",
+          quote_type: item.series.quote_type || "two_way",
+        }));
+        if (!currencies.length) throw new Error("SetLive currency response contained no valid live buy/sell quotes.");
         return json({
-          source: "Central Bank of Myanmar",
-          source_url: "https://forex.cbm.gov.mm/",
-          description: ratesPayload.description || "Official daily reference rates",
-          updated_at: ratesPayload.timestamp ? new Date(Number(ratesPayload.timestamp) * 1000).toISOString() : new Date().toISOString(),
+          source: "SetLive Myanmar currency market feed",
+          source_url: "https://setlive.myanmarnode.com/",
+          updated_at: currencies.reduce((latest, item) => item.recorded_at > latest ? item.recorded_at : latest, currencies[0].recorded_at),
           base: "MMK",
-          usd_reference_mmk: Number(ratesPayload.rates.USD) || null,
           currencies,
           indicative_only: true,
-        }, 200, { "Cache-Control": "public, max-age=3600, s-maxage=3600" });
+        }, 200, { "Cache-Control": "public, max-age=30, s-maxage=30" });
       } catch (error) {
         const diagnostic = error instanceof Error ? error.message : String(error);
-        console.error("CBM currency feed failed:", diagnostic);
-        return json({ result: 0, message: "CBM ငွေလဲနှုန်း ဒေတာရယူမရပါ။", diagnostic }, 502);
-      }
-    }
-
-    if (url.pathname === "/api/financial-market/commodities") {
-      try {
-        let snapshot = await env.GOLD_MARKET_KV.get(COMMODITIES_CACHE_KEY);
-        if (snapshot) {
-          try {
-            const parsed = JSON.parse(snapshot);
-            if (!parsed.updated_at || Date.now() - Date.parse(parsed.updated_at) > 10 * 60_000) snapshot = null;
-          } catch { snapshot = null; }
-        }
-        if (!snapshot) {
-          const response = await fetch(METALS_URL, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(15_000) });
-          if (!response.ok) throw new Error("GoldPrice.dev request failed with HTTP " + response.status + ".");
-          const payload = await response.json();
-          if (!Array.isArray(payload.symbols)) throw new Error("GoldPrice.dev returned an invalid symbols list.");
-          const allowed = new Set(["XAU-USD-SPOT", "XAG-USD-SPOT", "XPT-USD-SPOT", "XPD-USD-SPOT", "HG-USD-SPOT"]);
-          const data = payload.symbols.filter((item) => allowed.has(item.symbol) && Number.isFinite(Number(item.price)) && Number(item.price) > 0).map((item) => ({
-            symbol: item.symbol,
-            name: ({ "XAU-USD-SPOT": "Gold", "XAG-USD-SPOT": "Silver", "XPT-USD-SPOT": "Platinum", "XPD-USD-SPOT": "Palladium", "HG-USD-SPOT": "Copper" })[item.symbol],
-            price: Number(item.price),
-            currency: item.quote_currency || "USD",
-            unit: item.unit || (item.symbol === "HG-USD-SPOT" ? "pound" : "troy_ounce"),
-            updated_at: item.computed_at || new Date().toISOString(),
-            stale: Boolean(item.is_stale),
-            delayed_minutes: Number(payload.delayed_minutes) || 0,
-          }));
-          if (!data.length) throw new Error("GoldPrice.dev returned no supported commodity prices.");
-          const next = JSON.stringify({ source: "GoldPrice.dev", source_url: "https://goldprice.dev/docs/api-reference", updated_at: new Date().toISOString(), data });
-          await env.GOLD_MARKET_KV.put(COMMODITIES_CACHE_KEY, next, { expirationTtl: 60 * 60 });
-          snapshot = next;
-        }
-        return new Response(snapshot, { status: 200, headers: { "Content-Type": "application/json; charset=utf-8", "Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=600, s-maxage=600" } });
-      } catch (error) {
-        const diagnostic = error instanceof Error ? error.message : String(error);
-        console.error("Financial commodity feed failed:", diagnostic);
-        return json({ result: 0, message: "နိုင်ငံတကာ ကုန်စည်ဈေးနှုန်း ရယူမရပါ။", diagnostic }, 502);
+        console.error("SetLive currency feed failed:", diagnostic);
+        return json({ result: 0, message: "ပြင်ပဈေးကွက် ငွေလဲနှုန်း ဒေတာရယူမရပါ။", diagnostic }, 502);
       }
     }
 

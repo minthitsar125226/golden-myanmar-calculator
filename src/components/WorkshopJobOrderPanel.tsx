@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ClipboardList, Play, CheckCircle2, Plus, PackageCheck } from 'lucide-react';
 import { GoldMassInput } from '@/components/GoldMassInput';
-import { formatMassWithMyanmar } from '@/lib/goldUtils';
+import { formatMassWithMyanmar, type GramStandard } from '@/lib/goldUtils';
 import {
   appendInventoryTransaction, inventoryBalance, parseInventoryTransactions,
   WORKSHOP_INVENTORY_STORAGE_KEY, type InventoryMaterial, type InventoryTransaction,
@@ -39,6 +39,7 @@ export function WorkshopJobOrderPanel() {
   const [material, setMaterial] = useState<InventoryMaterial>('gold');
   const [movement, setMovement] = useState<'consumption' | 'scrap-return'>('consumption');
   const [quantity, setQuantity] = useState(0);
+  const [gramStandard, setGramStandard] = useState<GramStandard>('old');
   const [finishedWeight, setFinishedWeight] = useState(0);
   const selected = orders.find(order => order.id === selectedId) ?? null;
   const summary = useMemo(() => selected ? summarizeJobOrderMass(selected, transactions) : null, [selected, transactions]);
@@ -113,14 +114,14 @@ export function WorkshopJobOrderPanel() {
         <span className="rounded-full bg-muted px-2 py-1 text-[10px]">{statusLabels[selected.status]}</span>
       </div>
       <div className="grid grid-cols-3 gap-2">
-        {materialSummary.map(row=><div key={row.material} className="rounded-lg bg-muted/60 p-2"><p className="text-[10px] text-muted-foreground">{materialLabels[row.material]}</p><p className="font-mono text-xs font-semibold">{formatMassWithMyanmar(row.netUsedGrams)}</p><p className="text-[9px] text-muted-foreground">သုံး {row.consumedGrams.toFixed(3)}g · ပြန် {row.returnedGrams.toFixed(3)}g</p></div>)}
+        {materialSummary.map(row=><div key={row.material} className="rounded-lg bg-muted/60 p-2"><p className="text-[10px] text-muted-foreground">{materialLabels[row.material]}</p><p className="font-mono text-xs font-semibold">{formatMassWithMyanmar(row.netUsedGrams, gramStandard)}</p><p className="text-[9px] text-muted-foreground">သုံး {row.consumedGrams.toFixed(3)}g · ပြန် {row.returnedGrams.toFixed(3)}g</p></div>)}
       </div>
       <div className="space-y-1 rounded-lg bg-muted/40 p-2.5 text-xs">
-        <p>စုစုပေါင်းထုတ်သုံး — <strong>{formatMassWithMyanmar(summary.consumedGrams)}</strong></p>
-        <p>အကျန်ပြန်ဝင် — <strong>{formatMassWithMyanmar(summary.returnedScrapGrams)}</strong></p>
-        <p>အသားတင်သုံးစွဲ — <strong>{formatMassWithMyanmar(summary.netMaterialUsedGrams)}</strong></p>
-        <p>ပြီးစီးပစ္စည်း — <strong>{summary.finishedWeightGrams === null ? 'မထည့်ရသေး' : formatMassWithMyanmar(summary.finishedWeightGrams)}</strong></p>
-        {summary.unaccountedDifferenceGrams !== null && <p>စာရင်းမညီမျှမှု — <strong>{formatMassWithMyanmar(Math.abs(summary.unaccountedDifferenceGrams))}</strong></p>}
+        <p>စုစုပေါင်းထုတ်သုံး — <strong>{formatMassWithMyanmar(summary.consumedGrams, gramStandard)}</strong></p>
+        <p>အကျန်ပြန်ဝင် — <strong>{formatMassWithMyanmar(summary.returnedScrapGrams, gramStandard)}</strong></p>
+        <p>အသားတင်သုံးစွဲ — <strong>{formatMassWithMyanmar(summary.netMaterialUsedGrams, gramStandard)}</strong></p>
+        <p>ပြီးစီးပစ္စည်း — <strong>{summary.finishedWeightGrams === null ? 'မထည့်ရသေး' : formatMassWithMyanmar(summary.finishedWeightGrams, gramStandard)}</strong></p>
+        {summary.unaccountedDifferenceGrams !== null && <p>စာရင်းမညီမျှမှု — <strong>{formatMassWithMyanmar(Math.abs(summary.unaccountedDifferenceGrams), gramStandard)}</strong></p>}
       </div>
       {selected.status === 'planned' && <button type="button" onClick={()=>updateStatus('in-progress')} className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary p-2.5 text-xs font-semibold text-primary-foreground"><Play size={14}/> အလုပ်စတင်မည်</button>}
       {selected.status === 'in-progress' && <>
@@ -129,13 +130,13 @@ export function WorkshopJobOrderPanel() {
           <div className="grid grid-cols-3 gap-2">
             <select value={material} onChange={e=>setMaterial(e.target.value as InventoryMaterial)} className="min-w-0 rounded-lg bg-background p-2 text-xs"><option value="gold">ရွှေ</option><option value="copper">ကြေးနီ</option><option value="silver">ငွေ</option></select>
             <select value={movement} onChange={e=>setMovement(e.target.value as typeof movement)} className="min-w-0 rounded-lg bg-background p-2 text-xs"><option value="consumption">ထုတ်သုံး</option><option value="scrap-return">အကျန်ပြန်</option></select>
-            <div className="col-span-3"><GoldMassInput label="ထုတ်သုံး / အကျန်ပြန်ပမာဏ" valueGrams={quantity} onChange={setQuantity}/></div>
+            <div className="col-span-3 space-y-2"><label className="flex items-center justify-between gap-2 text-[10px] text-muted-foreground"><span>၁ ကျပ်သား ဂရမ်စံနှုန်း</span><select value={gramStandard} onChange={e=>setGramStandard(e.target.value as GramStandard)} className="rounded-md bg-muted px-2 py-1"><option value="old">16.606 g</option><option value="new">16.329 g</option></select></label><GoldMassInput label="ထုတ်သုံး / အကျန်ပြန်ပမာဏ" valueGrams={quantity} onChange={setQuantity} gramStandard={gramStandard} showStandardSelect={false}/></div>
           </div>
           <p className="text-[10px] text-muted-foreground">လက်ကျန် ရွှေ {inventoryBalance(transactions,'gold').toFixed(3)}g · ကြေးနီ {inventoryBalance(transactions,'copper').toFixed(3)}g · ငွေ {inventoryBalance(transactions,'silver').toFixed(3)}g</p>
           <button type="button" onClick={addMaterial} className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary p-2.5 text-xs font-semibold text-primary-foreground"><PackageCheck size={14}/> အလုပ်နှင့်ချိတ်ဆက်သိမ်းမည်</button>
         </div>
         <div className="space-y-2 rounded-lg border border-border p-3">
-          <GoldMassInput label="ပြီးစီးပစ္စည်းအလေးချိန် — အမှန်တကယ်တိုင်းတာရန်" valueGrams={finishedWeight} onChange={setFinishedWeight}/>
+          <GoldMassInput label="ပြီးစီးပစ္စည်းအလေးချိန် — အမှန်တကယ်တိုင်းတာရန်" valueGrams={finishedWeight} onChange={setFinishedWeight} gramStandard={gramStandard} showStandardSelect={false}/>
           <button type="button" onClick={()=>updateStatus('completed')} className="flex w-full items-center justify-center gap-2 rounded-lg border border-primary p-2.5 text-xs font-semibold text-primary"><CheckCircle2 size={14}/> ပြီးစီးကြောင်း မှတ်တမ်းတင်မည်</button>
           <button type="button" onClick={()=>updateStatus('cancelled')} className="w-full rounded-lg bg-muted p-2.5 text-xs">အလုပ်ပယ်ဖျက်မည်</button>
         </div>

@@ -39,7 +39,8 @@ GoldAPI.net is called server-side at `GET https://app.goldapi.net/price/XAU/USD?
 - Global GoldAPI.net record is normalized to `series.code = XAU/USD`, `quote.buy = bid`, and `quote.sell = ask`.
 - The global quote is denominated in USD per Troy Ounce. Bid is labelled အဝယ်ဈေး and Ask is labelled အရောင်းဈေး.
 - `GET /api/market-prices/gold` returns the combined gold snapshot.
-- `GET /api/financial-market/currencies` returns the CBM daily reference rates and currency names, with a one-hour public cache. No API key is required for this public CBM endpoint.
+- `GET /api/financial-market/currencies` returns CBM daily reference rates and currency names, with a one-hour cache.
+- `GET /api/financial-market/commodities` returns delayed spot prices for gold, silver, platinum, palladium and copper from GoldPrice.dev, cached for ten minutes in KV.
 - `GET /health` returns service and schedule information.
 
 The scheduled update validates both provider responses before replacing the combined snapshot. If either upstream provider fails, the previous good combined snapshot is retained. Snapshots expire after 48 hours. The app polls KV every five minutes while visible; this does not mean providers are queried every five minutes.

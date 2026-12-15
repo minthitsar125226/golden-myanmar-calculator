@@ -5,17 +5,17 @@ import { AppFooter } from '@/components/AppFooter';
 type Currency = { code: string; name: string; rate: number };
 type FxPayload = { source: string; source_url: string; updated_at: string; usd_reference_mmk: number | null; currencies: Currency[] };
 type GoldQuote = { series: { code: string }; quote: { recorded_at: string; buy: string; sell: string }; stale?: boolean };
-type GoldPayload = { data?: GoldQuote[] | { data?: GoldQuote[] } };
+type GoldPayload = { data?: GoldQuote[] | { data?: GoldQuote[] } };\ntype Commodity = { symbol: string; name: string; price: number; currency: string; unit: string; updated_at: string; stale: boolean; delayed_minutes: number };\ntype CommodityPayload = { source: string; updated_at: string; data: Commodity[] };
 
 const API_BASE = (import.meta.env.VITE_GOLD_MARKET_API_URL || 'https://gold-market-api.minthitsaraung06.workers.dev/api/market-prices/gold').replace(/\/api\/market-prices\/gold\/?$/, '');
 const FX_URL = API_BASE + '/api/financial-market/currencies';
-const GOLD_URL = API_BASE + '/api/market-prices/gold';
+const GOLD_URL = API_BASE + '/api/market-prices/gold';\nconst COMMODITIES_URL = API_BASE + '/api/financial-market/commodities';
 const fmt = (n: number, d = 2) => new Intl.NumberFormat('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }).format(n);
 function cache<T>(key: string): T | null { try { const s = localStorage.getItem(key); return s ? JSON.parse(s) as T : null; } catch { return null; } }
 
 export function FinancialMarketScreen() {
   const [fx, setFx] = useState<FxPayload | null>(() => cache<FxPayload>('financial-market-cbm-v1'));
-  const [gold, setGold] = useState<GoldQuote | null>(() => cache<GoldQuote>('financial-market-gold-v1'));
+  const [gold, setGold] = useState<GoldQuote | null>(() => cache<GoldQuote>('financial-market-gold-v1'));\n  const [commodities, setCommodities] = useState<Commodity[]>(() => cache<CommodityPayload>('financial-market-commodities-v1')?.data || []);\n  const [commodityError, setCommodityError] = useState('');
   const [loading, setLoading] = useState(!fx);
   const [error, setError] = useState('');
   const [goldError, setGoldError] = useState('');
@@ -27,13 +27,13 @@ export function FinancialMarketScreen() {
     setLoading(true); setError('');
     const results = await Promise.allSettled([
       fetch(FX_URL, { cache: 'no-store' }).then(async r => { if (!r.ok) throw new Error('CBM FX HTTP ' + r.status); return await r.json() as FxPayload; }),
-      fetch(GOLD_URL, { cache: 'no-store' }).then(async r => { if (!r.ok) throw new Error('Gold API HTTP ' + r.status); return await r.json() as GoldPayload; }),
+      fetch(GOLD_URL, { cache: 'no-store' }).then(async r => { if (!r.ok) throw new Error('Gold API HTTP ' + r.status); return await r.json() as GoldPayload; }),\n      fetch(COMMODITIES_URL, { cache: 'no-store' }).then(async r => { if (!r.ok) throw new Error('Commodity API HTTP ' + r.status); return await r.json() as CommodityPayload; }),
     ]);
     const f = results[0];
     if (f.status === 'fulfilled' && Array.isArray(f.value.currencies)) {
       setFx(f.value); try { localStorage.setItem('financial-market-cbm-v1', JSON.stringify(f.value)); } catch { /* cache optional */ }
     } else setError(f.status === 'rejected' ? String(f.reason) : 'CBM ဒေတာပုံစံ မမှန်ပါ။');
-    const g = results[1];
+    const c = results[2];\n    if (c.status === 'fulfilled' && Array.isArray(c.value.data)) {\n      setCommodities(c.value.data); setCommodityError('');\n      try { localStorage.setItem('financial-market-commodities-v1', JSON.stringify(c.value)); } catch { /* cache optional */ }\n    } else setCommodityError('GoldPrice.dev commodity feed မရရှိသေးပါ။');\n    const g = results[1];
     if (g.status === 'fulfilled') {
       const rows = Array.isArray(g.value.data) ? g.value.data : g.value.data?.data;
       const q = rows?.find(x => x.series?.code === 'XAU/USD') || null;
@@ -103,10 +103,13 @@ export function FinancialMarketScreen() {
         {gold?.stale && <p className="text-xs text-amber-500">ယခင်သိမ်းဆည်းထားသော ဒေတာဖြစ်သည်။</p>}
         {gold && <p className="text-[10px] text-muted-foreground">အချိန် — {new Date(gold.quote.recorded_at).toLocaleString('my-MM')}</p>}
       </article>
-      <div className="rounded-xl border border-dashed border-border bg-card/50 p-3 space-y-2">
-        <p className="text-sm font-medium">နောက်ထပ် Commodity Feeds</p>
-        {['Silver · XAG/USD', 'Platinum · XPT/USD', 'Brent Crude Oil', 'WTI Crude Oil'].map(x => <div key={x} className="flex items-center justify-between text-xs"><span className="text-muted-foreground">{x}</span><span className="text-amber-500">Provider မချိတ်ဆက်ရသေး</span></div>)}
-        <p className="text-[10px] text-muted-foreground">မရရှိသေးသောဈေးနှုန်းများကို ခန့်မှန်းပြီး မပြသပါ။ Live feed ထည့်ရန် သီးခြား API provider လိုအပ်သည်။</p>
+      <div className="rounded-xl border border-primary/20 bg-card p-3 space-y-2">
+        <div className="flex items-center justify-between"><p className="text-sm font-medium">Precious & Industrial Metals</p><span className="text-[10px] text-muted-foreground">GoldPrice.dev · 15 မိနစ်နောက်ကျနိုင်</span></div>
+        {commodities.map(x => <div key={x.symbol} className="flex items-center justify-between gap-2 border-b border-border/60 py-2 last:border-0"><div><p className="text-sm font-medium">{x.name} · {x.symbol.split('-')[0]}</p><p className="text-[10px] text-muted-foreground">{x.unit === 'troy_ounce' ? 'USD / Troy Ounce' : 'USD / Pound'} · {x.delayed_minutes ? x.delayed_minutes + ' min delayed' : 'time not specified'}</p></div><div className="text-right"><p className="font-mono text-sm font-semibold">{x.currency} {fmt(x.price, 3)}</p><p className={x.stale ? 'text-[10px] text-amber-500' : 'text-[10px] text-emerald-500'}>{x.stale ? 'Stale' : 'Available'}</p></div></div>)}
+        {commodityError && <p className="text-xs text-amber-500">{commodityError}</p>}
+        <div className="flex items-center justify-between border-t border-border pt-2 text-xs"><span className="text-muted-foreground">Brent Crude Oil</span><span className="text-amber-500">Feed မချိတ်ဆက်ရသေး</span></div>
+        <div className="flex items-center justify-between text-xs"><span className="text-muted-foreground">WTI Crude Oil</span><span className="text-amber-500">Feed မချိတ်ဆက်ရသေး</span></div>
+        <p className="text-[10px] text-muted-foreground">GoldPrice.dev အခမဲ့ feed သည် ၁၅ မိနစ်နောက်ကျနိုင်သည်။ Brent/WTI အတွက် သီးခြား energy data provider လိုအပ်သည်။</p>
       </div>
     </section>
 

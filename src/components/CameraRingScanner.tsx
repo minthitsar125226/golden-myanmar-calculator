@@ -153,7 +153,7 @@ export function CameraRingScanner({ onMeasure }: Props) {
     } else if (pixelsPerMm === null) {
       setMarkerBounds(null);
       setRadiusPx(null);
-      setError('Marker မရှိပါက ဘဏ်ကတ်၏ အကျယ် 85.6 mm ကို အသုံးပြု၍ Scale ချိန်နိုင်ပါသည်။ ဓာတ်ပုံပေါ်တွင် ကတ်အလျား၏ အစွန်းနှစ်ဖက်ကို နှိပ်ပါ။');
+      setError('Marker မရှိပါက ဘဏ်ကတ်၏ အလျား 85.6 mm ကို အသုံးပြု၍ Scale ချိန်နိုင်ပါသည်။ ဓာတ်ပုံပေါ်တွင် ကတ်အလျား၏ အစွန်းနှစ်ဖက်ကို နှိပ်ပါ။');
       return;
     }
     const found = detectInnerCircle(image, point);
@@ -165,7 +165,7 @@ export function CameraRingScanner({ onMeasure }: Props) {
     } else {
       setRadiusPx(null);
       setConfidence(0);
-      setError('Marker ကို ဖတ်နိုင်ပါသည်။ လက်စွပ်အတွင်းဝိုင်းကို မတွေ့သေးပါ။ လက်စွပ်အလယ်ကို အလယ်ပြကွက်တွင်ထားပြီး ပုံပေါ်ကို နှိပ်၍ ပြန်ရှာပါ။');
+      setError('Scale ကို ချိန်ပြီးပါပြီ။ လက်စွပ်အတွင်းဝိုင်းကို မတွေ့သေးပါ။ လက်စွပ်အလယ်ကို အလယ်ပြကွက်တွင်ထားပြီး ပုံပေါ်ကို နှိပ်၍ ပြန်ရှာပါ။');
     }
   };
 
@@ -217,7 +217,7 @@ export function CameraRingScanner({ onMeasure }: Props) {
       <div className="rounded-lg bg-muted/50 p-3 space-y-2">
         <p className="text-xs font-semibold">အပို Calibration နည်းလမ်း (ရွေးချယ်နိုင်သည်)</p>
         <a href={markerDownload} download="goldsmith-ring-calibration-36mm.svg" className="block w-full rounded-lg border border-primary py-2 text-center text-xs font-semibold text-primary">36 mm Calibration Marker ဒေါင်းလုဒ်</a>
-        <p className="text-[10px] text-muted-foreground">ပရင့် Marker မရှိလည်း ရပါတယ်။ ဘဏ်ကတ်တစ်ကတ်ကို လက်စွပ်ဘေး တစ်ပြင်တည်းထားပြီး ရိုက်ပါ။ ကတ်အကျယ် 85.6 mm ကို ပုံပေါ်တွင် အစွန်းနှစ်ဖက်နှိပ်၍ Scale ချိန်နိုင်ပါသည်။</p>
+        <p className="text-[10px] text-muted-foreground">ပရင့် Marker မရှိလည်း ရပါတယ်။ ဘဏ်ကတ်တစ်ကတ်ကို လက်စွပ်ဘေး တစ်ပြင်တည်းထားပြီး ရိုက်ပါ။ ကတ်အလျား 85.6 mm ကို ပုံပေါ်တွင် အစွန်းနှစ်ဖက်နှိပ်၍ Scale ချိန်နိုင်ပါသည်။</p>
         <div className="flex justify-center rounded bg-white p-2">
           <svg viewBox="0 0 40 40" width="104" height="104" aria-label="36 millimetre calibration marker">
             <rect width="40" height="40" fill="white" />
@@ -229,7 +229,18 @@ export function CameraRingScanner({ onMeasure }: Props) {
 
       {!photoUrl && (
         <div className="space-y-2">
-          <video ref={videoRef} playsInline muted className={`w-full rounded-lg bg-black ${active ? 'block' : 'hidden'}`} />
+          <div className={`relative ${active ? 'block' : 'hidden'}`}>
+            <video ref={videoRef} playsInline muted className="w-full rounded-lg bg-black" />
+            {active && (
+              <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                <div className="relative h-36 w-36 rounded-full border-2 border-emerald-400/90 shadow-[0_0_0_999px_rgba(0,0,0,0.12)]">
+                  <span className="absolute left-1/2 top-0 h-full w-px -translate-x-1/2 bg-emerald-400/60" />
+                  <span className="absolute left-0 top-1/2 h-px w-full -translate-y-1/2 bg-emerald-400/60" />
+                </div>
+                <span className="absolute bottom-2 rounded bg-black/60 px-2 py-1 text-[10px] text-white">လက်စွပ်အတွင်းဝိုင်းကို အဝိုင်းအတွင်းထားပါ</span>
+              </div>
+            )}
+          </div>
           {!active && <div className="rounded-lg bg-muted p-5 text-center text-xs text-muted-foreground">လက်စွပ်အလယ်ဗဟိုကို Camera အလယ်တွင်ထားပါ။ Calibration Marker ကို ဘေးတွင် တစ်ပြင်တည်းထားပါ။</div>}
           {active && <div className="rounded-lg border border-primary p-2 text-center text-[11px] text-primary">လက်စွပ်အတွင်းဝိုင်းကို အလယ်ပြကွက်ထဲထားပါ · Marker ကို ဘေးတွင်ထားပါ</div>}
           <div className="flex gap-2">

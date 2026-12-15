@@ -1,0 +1,111 @@
+import type { InventoryMaterial } from './workshopInventory';
+
+export type JobOrderStatus = 'planned' | 'in-progress' | 'completed' | 'cancelled';
+export interface WorkshopJobOrder {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+  title: string;
+  productType: string;
+  customerReference: string;
+  status: JobOrderStatus;
+  finishedWeightGrams: number | null;
+  notes: string;
+}
+export const WORKSHOP_JOB_ORDERS_STORAGE_KEY = 'goldsmith-workshop-job-orders-v1';
+export interface JobOrderMaterialSummary {
+  material: InventoryMaterial;
+  consumedGrams: number;
+  returnedGrams: number;
+  netUsedGrams: number;
+}
+export interface JobOrderMassSummary {
+  consumedGrams: number;
+  returnedScrapGrams: number;
+  netMaterialUsedGrams: number;
+  finishedWeightGrams: number | null;
+  unaccountedDifferenceGrams: number | null;
+}
+const STATUSES: JobOrderStatus[] = ['planned', 'in-progress', 'completed', 'cancelled'];
+const MATERIALS: InventoryMaterial[] = ['gold', 'copper', 'silver'];
+export function validateJobOrder(input: Omit<WorkshopJobOrder, 'id' | 'createdAt' | 'updatedAt'>): void {
+  if (!input.title.trim()) throw new RangeError('အလုပ်အမည် ထည့်ပါ။');
+  if (!input.productType.trim()) throw new RangeError('ပစ္စည်းအမျိုးအစား ထည့်ပါ။');
+  if (!STATUSES.includes(input.status)) throw new RangeError('အလုပ်အခြေအနေ မမှန်ပါ။');
+  if (input.finishedWeightGrams !== null &&
+      (!Number.isFinite(input.finishedWeightGrams) || input.finishedWeightGrams <= 0)) {
+    throw new RangeError('ပြီးစီးပစ္စည်းအလေးချိန်သည် သုညထက်ကြီးရမည်။');
+  }
+  if (typeof input.customerReference !== 'string' || typeof input.notes !== 'string') {
+    throw new TypeError('မှတ်ချက်အချက်အလက် မမှန်ပါ။');
+  }
+}
+export function createJobOrder(
+  input: Omit<WorkshopJobOrder, 'id' | 'createdAt' | 'updatedAt'>,
+  now = new Date(),
+): WorkshopJobOrder {
+  validateJobOrder(input);
+  return {
+    ...input,
+    id: globalThis.crypto?.randomUUID?.() ?? `job-${now.getTime()}-${Math.random().toString(36).slice(2)}`,
+    createdAt: now.toISOString(),
+    updatedAt: now.toISOString(),
+  };
+}
+export function updateJobOrder(
+  order: WorkshopJobOrder,
+  patch: Partial<Pick<WorkshopJobOrder, 'title' | 'productType' | 'customerReference' | 'status' | 'finishedWeightGrams' | 'notes'>>,
+  now = new Date(),
+): WorkshopJobOrder {
+  const next = { ...order, ...patch, updatedAt: now.toISOString() };
+  validateJobOrder({
+    title: next.title, productType: next.productType, customerReference: next.customerReference,
+    status: next.status, finishedWeightGrams: next.finishedWeightGrams, notes: next.notes,
+  });
+  return next;
+}
+export function parseJobOrders(raw: string | null): WorkshopJobOrder[] {
+  if (!raw) return [];
+  try {
+    const value: unknown = JSON.parse(raw);
+    if (!Array.isArray(value)) return [];
+    return value.filter((item): item is WorkshopJobOrder => {
+      if (!item || typeof item !== 'object') return false;
+      const row = item as Partial<WorkshopJobOrder>;
+      return typeof row.id === 'string' && !!row.id &&
+        typeof row.createdAt === 'string' && Number.isFinite(Date.parse(row.createdAt)) &&
+        typeof row.updatedAt === 'string' && Number.isFinite(Date.parse(row.updatedAt)) &&
+        typeof row.title === 'string' && !!row.title.trim() &&
+        typeof row.productType === 'string' && !!row.productType.trim() &&
+        typeof row.customerReference === 'string' && typeof row.notes === 'string' &&
+        STATUSES.includes(row.status as JobOrderStatus) &&
+        (row.finishedWeightGrams === null ||
+          (typeof row.finishedWeightGrams === 'number' && Number.isFinite(row.finishedWeightGrams) && row.finishedWeightGrams > 0));
+    });
+  } catch { return []; }
+}
+export function summarizeJobOrderMaterials(
+  orderId: string,
+  transactions: Array<{ jobOrderId?: string; material: InventoryMaterial; movement: string; quantityGrams: number }>,
+): JobOrderMaterialSummary[] {
+  return MATERIALS.map(material => {
+    const rows = transactions.filter(row => row.jobOrderId === orderId && row.material === material);
+    const consumedGrams = rows.filter(row => row.movement === 'consumption').reduce((sum, row) => sum + row.quantityGrams, 0);
+    const returnedGrams = rows.filter(row => row.movement === 'scrap-return').reduce((sum, row) => sum + row.quantityGrams, 0);
+    return { material, consumedGrams, returnedGrams, netUsedGrams: consumedGrams - returnedGrams };
+  });
+}
+export function summarizeJobOrderMass(
+  order: WorkshopJobOrder,
+  transactions: Array<{ jobOrderId?: string; movement: string; quantityGrams: number }>,
+): JobOrderMassSummary {
+  const rows = transactions.filter(row => row.jobOrderId === order.id);
+  const consumedGrams = rows.filter(row => row.movement === 'consumption').reduce((sum, row) => sum + row.quantityGrams, 0);
+  const returnedScrapGrams = rows.filter(row => row.movement === 'scrap-return').reduce((sum, row) => sum + row.quantityGrams, 0);
+  const netMaterialUsedGrams = consumedGrams - returnedScrapGrams;
+  return {
+    consumedGrams, returnedScrapGrams, netMaterialUsedGrams,
+    finishedWeightGrams: order.finishedWeightGrams,
+    unaccountedDifferenceGrams: order.finishedWeightGrams === null ? null : netMaterialUsedGrams - order.finishedWeightGrams,
+  };
+}

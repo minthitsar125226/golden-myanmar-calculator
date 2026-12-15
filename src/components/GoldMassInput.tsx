@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { fromGrams, fromTotalPoints, toGrams, toTotalPoints, type GramStandard, type GoldWeight } from '@/lib/goldUtils';
 
 type MassUnit = 'gram' | 'myanmar';
@@ -19,6 +19,7 @@ const fields: Array<{ key: keyof GoldWeight; label: string }> = [
 export function GoldMassInput({ label, valueGrams, onChange, gramStandard: initialStandard = 'old', showStandardSelect = true, step = '0.001' }: Props) {
   const [unit, setUnit] = useState<MassUnit>('gram');
   const [standard, setStandard] = useState<GramStandard>(initialStandard);
+  useEffect(() => setStandard(initialStandard), [initialStandard]);
   const weight = useMemo(() => fromGrams(Math.max(0, Number.isFinite(valueGrams) ? valueGrams : 0), standard), [valueGrams, standard]);
   const updateField = (key: keyof GoldWeight, text: string) => {
     const next = { ...weight, [key]: text === '' ? 0 : Number(text) };

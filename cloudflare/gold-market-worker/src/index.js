@@ -76,10 +76,9 @@ async function fetchDomesticQuote(env) {
   return getDomesticQuotes(await response.json());
 }
 
-async function fetchInternationalQuote(env) {
-  if (!env.GOLDAPI_API_KEY) throw new Error("GOLDAPI_API_KEY secret is not configured.");
-  const url = new URL(GOLDAPI_URL);
-  url.searchParams.set("x-api-key", env.GOLDAPI_API_KEY);
+async function requestGoldApiPath(path, apiKey) {
+  const url = new URL("https://app.goldapi.net" + path);
+  url.searchParams.set("x-api-key", apiKey);
   const response = await fetch(url, {
     method: "GET",
     headers: { Accept: "application/json" },
@@ -91,19 +90,25 @@ async function fetchInternationalQuote(env) {
     try {
       const errorPayload = JSON.parse(responseText);
       providerMessage = errorPayload.message || errorPayload.error || errorPayload.detail || errorPayload.description || "";
-    } catch {
-      providerMessage = responseText.slice(0, 240);
-    }
-    if (providerMessage.includes(env.GOLDAPI_API_KEY)) providerMessage = "[redacted]";
-    throw new Error(`GoldAPI.net HTTP ${response.status}${providerMessage ? `: ${providerMessage}` : ""}`);
+    } catch { providerMessage = responseText.slice(0, 240); }
+    if (providerMessage.includes(apiKey)) providerMessage = "[redacted]";
+    throw new Error("GoldAPI.net " + path + " HTTP " + response.status + (providerMessage ? ": " + providerMessage : ""));
   }
-  let payload;
+  try { return JSON.parse(responseText); }
+  catch { throw new Error("GoldAPI.net " + path + " returned a non-JSON response."); }
+}
+
+async function fetchInternationalQuote(env) {
+  if (!env.GOLDAPI_API_KEY) throw new Error("GOLDAPI_API_KEY secret is not configured.");
   try {
-    payload = JSON.parse(responseText);
-  } catch {
-    throw new Error("GoldAPI.net returned a non-JSON response.");
+    return getInternationalQuote(await requestGoldApiPath("/price/XAU/USD", env.GOLDAPI_API_KEY));
+  } catch (primaryError) {
+    const message = primaryError instanceof Error ? primaryError.message : String(primaryError);
+    // The provider documentation also shows this metal-only route in its authentication example.
+    // Retry only when the currency-specific route is missing server-side.
+    if (!message.includes("No static resource price/XAU/USD")) throw primaryError;
+    return getInternationalQuote(await requestGoldApiPath("/price/XAU", env.GOLDAPI_API_KEY));
   }
-  return getInternationalQuote(payload);
 }
 
 async function updateSnapshot(env) {

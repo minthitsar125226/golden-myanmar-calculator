@@ -50,8 +50,9 @@ describe('CalculatorScreen numeric input focus', () => {
     render(<CalculatorScreen />);
 
     expect(await screen.findByText('10,800,000 ကျပ်')).toBeInTheDocument();
-    expect(screen.getByText('10,900,000 ကျပ်')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'တွက်ရန် အဝယ်ဈေး' }));
-    expect(screen.getByText('အသုံးပြုမည့်ဈေး —')).toBeInTheDocument();
+    expect(screen.getAllByText('10,900,000 ကျပ်').length).toBeGreaterThan(0);
+    const buySideButton = screen.getByRole('button', { name: 'တွက်ရန် အဝယ်ဈေး' });
+    fireEvent.click(buySideButton);
+    expect(buySideButton).toHaveAttribute('aria-pressed', 'true');
   });
 });

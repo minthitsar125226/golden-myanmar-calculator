@@ -11,6 +11,36 @@ const API_BASE = (import.meta.env.VITE_GOLD_MARKET_API_URL || 'https://gold-mark
 const FX_URL = API_BASE + '/api/financial-market/currencies';
 const GOLD_URL = API_BASE + '/api/market-prices/gold';
 const fmt = (n: number, d = 2) => new Intl.NumberFormat('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }).format(n);
+type BiquoteTick = { symbol: string; description?: string; bid: number; ask: number; timestamp: string; source?: string; marketState?: string; stale?: boolean; quoteAgeSeconds?: number };
+type GlobalMarketQuote = { symbol: string; label: string; tick: BiquoteTick | null; error?: string };
+const BIQUOTE_SYMBOLS = [
+  { symbol: 'XAGUSD', label: 'Silver · XAG/USD' },
+  { symbol: 'XPTUSD', label: 'Platinum · XPT/USD' },
+  { symbol: 'XPDUSD', label: 'Palladium · XPD/USD' },
+  { symbol: 'UKOIL', label: 'Brent Crude · UKOIL' },
+  { symbol: 'USOIL', label: 'WTI Crude · USOIL' },
+  { symbol: 'EURUSD', label: 'EUR/USD' },
+  { symbol: 'GBPUSD', label: 'GBP/USD' },
+  { symbol: 'USDJPY', label: 'USD/JPY' },
+];
+async function fetchBiquoteMarkets(): Promise<GlobalMarketQuote[]> {
+  return Promise.all(BIQUOTE_SYMBOLS.map(async item => {
+    try {
+      const response = await fetch(`https://biquote.io/api/${item.symbol}`, { cache: 'no-store' });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const tick = await response.json() as BiquoteTick;
+      const bid = Number(tick.bid), ask = Number(tick.ask);
+      const timestamp = Date.parse(tick.timestamp || '');
+      if (tick.symbol?.toUpperCase() !== item.symbol || !Number.isFinite(bid) || bid <= 0 || !Number.isFinite(ask) || ask < bid || !Number.isFinite(timestamp)) {
+        throw new Error('Bid/Ask သို့မဟုတ် provider timestamp မပြည့်စုံပါ။');
+      }
+      return { ...item, tick: { ...tick, bid, ask } };
+    } catch (error) {
+      return { ...item, tick: null, error: error instanceof Error ? error.message : 'Quote မရရှိပါ။' };
+    }
+  }));
+}
+
 function cache<T>(key: string): T | null { try { const s = localStorage.getItem(key); return s ? JSON.parse(s) as T : null; } catch { return null; } }
 
 export function FinancialMarketScreen() {
@@ -22,6 +52,8 @@ export function FinancialMarketScreen() {
   const [amount, setAmount] = useState('1');
   const [currency, setCurrency] = useState('USD');
   const [checkedAt, setCheckedAt] = useState<Date | null>(null);
+  const [globalQuotes, setGlobalQuotes] = useState<GlobalMarketQuote[]>([]);
+  const [globalCheckedAt, setGlobalCheckedAt] = useState<Date | null>(null);
 
   const refresh = useCallback(async () => {
     setLoading(true); setError('');
@@ -49,6 +81,21 @@ export function FinancialMarketScreen() {
     const id = window.setInterval(() => { if (document.visibilityState === 'visible') void refresh(); }, 5 * 60_000);
     return () => window.clearInterval(id);
   }, [refresh]);
+
+
+  const refreshGlobal = useCallback(async () => {
+    const quotes = await fetchBiquoteMarkets();
+    setGlobalQuotes(quotes);
+    setGlobalCheckedAt(new Date());
+  }, []);
+
+  useEffect(() => {
+    void refreshGlobal();
+    const id = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void refreshGlobal();
+    }, 60_000);
+    return () => window.clearInterval(id);
+  }, [refreshGlobal]);
 
   const selected = fx?.currencies.find(x => x.code === currency);
   const converted = useMemo(() => Number.isFinite(Number(amount)) && Number(amount) >= 0 && selected ? Number(amount) * selected.buy : null, [amount, selected]);
@@ -109,10 +156,22 @@ export function FinancialMarketScreen() {
         {gold && <p className="text-[10px] text-muted-foreground">Source: {gold.quote.source || 'GoldAPI.net'} · ရယူချိန်: {new Date(gold.quote.recorded_at).toLocaleString('my-MM')}</p>}
         {gold && <p className="text-[10px] text-muted-foreground">{gold.quote.timestamp_basis === 'provider' ? 'Provider quote timestamp' : 'Provider timestamp မပါ — API ရယူစစ်ဆေးချိန်ကိုသာ ပြထားသည်။'}</p>}
       </article>
-      <div className="rounded-xl border border-dashed border-border bg-card/50 p-3 space-y-1">
-        <p className="text-sm font-medium">အခြား Global Markets</p>
-        {['Silver · XAG/USD','Platinum · XPT/USD','Palladium · XPD/USD','Brent / WTI Crude Oil','Major Forex Crosses'].map(x => <div key={x} className="flex items-center justify-between text-xs"><span className="text-muted-foreground">{x}</span><span className="text-amber-500">Live feed မချိတ်ဆက်ရသေး</span></div>)}
-        <p className="text-[10px] text-muted-foreground">Live bid/ask feed ရရှိပြီး timestamp အတည်ပြုနိုင်မှသာ ဈေးနှုန်းပြပါမည်။ Delayed/reference rate ကို live price ဟု မဖော်ပြပါ။</p>
+      <div className="rounded-xl border border-border bg-card p-3 space-y-3">
+        <div className="flex items-center justify-between gap-2"><p className="text-sm font-medium">Metals · Energy · Major Forex</p><span className="text-[10px] text-muted-foreground">{globalCheckedAt ? globalCheckedAt.toLocaleTimeString('my-MM') : 'စစ်ဆေးနေသည်'}</span></div>
+        <p className="text-[10px] text-amber-500">Biquote Broker/CFD indicative feed ဖြစ်သည်။ Exchange Spot သို့မဟုတ် အာမခံထားသော အရောင်းအဝယ်ဈေး မဟုတ်ပါ။</p>
+        <div className="space-y-2">
+          {globalQuotes.map(item => {
+            const q = item.tick;
+            const age = q?.quoteAgeSeconds ?? (q?.timestamp ? Math.max(0, Math.floor((Date.now() - Date.parse(q.timestamp)) / 1000)) : Number.POSITIVE_INFINITY);
+            const fresh = Boolean(q && !q.stale && q.marketState === 'open' && age <= 300);
+            return <div key={item.symbol} className="rounded-lg border border-border/70 p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2"><span className="text-xs font-medium">{item.label}</span><span className={fresh ? 'text-[10px] text-emerald-500' : 'text-[10px] text-amber-500'}>{q ? (q.marketState === 'closed' ? 'Market closed · နောက်ဆုံးဈေး' : fresh ? 'Fresh quote' : 'Stale / အတည်မပြုနိုင်') : 'Quote မရရှိပါ'}</span></div>
+              {q ? <><div className="grid grid-cols-2 gap-3"><div><p className="text-[10px] text-muted-foreground">Bid · အဝယ်</p><p className="font-mono text-sm font-semibold text-emerald-500">{fmt(q.bid, item.symbol === 'USDJPY' ? 3 : 2)}</p></div><div><p className="text-[10px] text-muted-foreground">Ask · အရောင်း</p><p className="font-mono text-sm font-semibold text-primary">{fmt(q.ask, item.symbol === 'USDJPY' ? 3 : 2)}</p></div></div><p className="text-[10px] text-muted-foreground">Source: {q.source || 'Biquote broker feed'} · Quote time: {new Date(q.timestamp).toLocaleString('my-MM')} · Age: {Number.isFinite(age) ? age + 's' : '—'}</p></> : <p className="text-[10px] text-amber-500">{item.error || 'Provider quote မရရှိပါ။'}</p>}
+            </div>;
+          })}
+          {!globalQuotes.length && <p className="text-xs text-muted-foreground">Biquote Feed ကို ရယူနေပါသည်။</p>}
+        </div>
+        <p className="text-[10px] text-muted-foreground">Source: <a href="https://biquote.io/" target="_blank" rel="noreferrer" className="underline text-primary">Biquote</a> · Refresh 60 စက္ကန့်တိုင်း။ Timestamp မမှန်ခြင်း၊ ၅ မိနစ်ကျော်ခြင်း သို့မဟုတ် market ပိတ်ခြင်းရှိပါက Live ဟု မသတ်မှတ်ပါ။</p>
       </div>
     </section>
 

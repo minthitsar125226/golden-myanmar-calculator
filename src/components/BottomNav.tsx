@@ -1,4 +1,4 @@
-import { Home, Calculator, Scale, Settings, TrendingUp, ChartNoAxesCombined } from 'lucide-react';
+import { Home, Calculator, Scale, Settings, TrendingUp, BarChart3 } from 'lucide-react';
 
 const items = [
   { id: 'home' as const, icon: Home, label: 'ပင်မ' },

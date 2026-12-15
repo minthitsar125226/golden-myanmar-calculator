@@ -7,6 +7,7 @@ describe('SizingScreen measurement integration', () => {
     render(<SizingScreen />);
     expect(screen.getAllByText('US 7').length).toBeGreaterThan(0);
     expect(screen.getByText('17.300 mm')).toBeInTheDocument();
+    expect(screen.getByText('ISO 8653: 54 mm')).toBeInTheDocument();
   });
 
   it('accepts Myanmar ruler input using pae and pyar as length subdivisions', () => {

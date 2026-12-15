@@ -36,6 +36,10 @@ describe('workshop backup and restore', () => {
     expect(restored.inventoryTransactions).toEqual([inventory]);
     expect(restored.jobOrders).toEqual([]);
   });
+  it('round trips job order records in version 2 backups', () => {
+    const backup = createWorkshopBackup([trial], [inventory], new Date('2026-01-04T00:00:00.000Z'), [jobOrder]);
+    expect(parseWorkshopBackup(serializeWorkshopBackup(backup)).jobOrders).toEqual([jobOrder]);
+  });
   it('migrates legacy version 1 backups without losing their datasets', () => {
     const legacy = { app: 'goldsmith-workshop', version: 1, exportedAt: '2026-01-03T00:00:00.000Z', alloyTrials: [trial], inventoryTransactions: [inventory] };
     const migrated = parseWorkshopBackup(JSON.stringify(legacy));
@@ -72,7 +76,7 @@ describe('workshop backup and restore', () => {
       if (calls === 2) throw new Error('quota exceeded');
       originalSet(key, value);
     };
-    const backup = createWorkshopBackup([trial], [inventory]);
+    const backup = createWorkshopBackup([trial], [inventory], new Date(), [jobOrder]);
     expect(() => restoreWorkshopBackup(storage, backup)).toThrow(/quota/i);
     expect(storage.getItem('goldsmith-alloy-trials-v1')).toBe('[{"old":"trial"}]');
     expect(storage.getItem('goldsmith-workshop-inventory-v1')).toBe('[{"old":"stock"}]');

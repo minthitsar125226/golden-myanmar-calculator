@@ -104,6 +104,7 @@ export function CameraRingScanner({ onMeasure }: Props) {
       setCentre({ x: 0.5, y: 0.5 });
       setRadiusPx(null);
       setPixelsPerMm(null);
+      setManualRadius(false);
       setMarkerBounds(null);
       setReferenceStart(null);
     } catch {
@@ -131,6 +132,7 @@ export function CameraRingScanner({ onMeasure }: Props) {
       setActive(false);
       setRadiusPx(null);
       setPixelsPerMm(null);
+      setManualRadius(false);
       setMarkerBounds(null);
       setReferenceStart(null);
     }, 'image/jpeg', 0.96);
@@ -221,18 +223,20 @@ export function CameraRingScanner({ onMeasure }: Props) {
         <p className="mt-1 text-xs text-muted-foreground">ကင်မရာက လက်စွပ်အတွင်းဝိုင်းကို ရှာဖွေပါမည်။ mm အတိုင်းအတာတွက်ရန် ပရင့် Marker သို့မဟုတ် ဘဏ်ကတ်ကို Reference အဖြစ် သုံးနိုင်ပါသည်။</p>
       </div>
 
-      <div className="rounded-lg bg-muted/50 p-3 space-y-2">
-        <p className="text-xs font-semibold">အပို Calibration နည်းလမ်း (ရွေးချယ်နိုင်သည်)</p>
-        <a href={markerDownload} download="goldsmith-ring-calibration-36mm.svg" className="block w-full rounded-lg border border-primary py-2 text-center text-xs font-semibold text-primary">36 mm Calibration Marker ဒေါင်းလုဒ်</a>
-        <p className="text-[10px] text-muted-foreground">ပရင့် Marker မရှိလည်း ရပါတယ်။ ဘဏ်ကတ်တစ်ကတ်ကို လက်စွပ်ဘေး တစ်ပြင်တည်းထားပြီး ရိုက်ပါ။ ကတ်အလျား 85.6 mm ကို ပုံပေါ်တွင် အစွန်းနှစ်ဖက်နှိပ်၍ Scale ချိန်နိုင်ပါသည်။</p>
-        <div className="flex justify-center rounded bg-white p-2">
-          <svg viewBox="0 0 40 40" width="104" height="104" aria-label="36 millimetre calibration marker">
-            <rect width="40" height="40" fill="white" />
-            <rect x="2" y="2" width="36" height="36" fill="none" stroke="black" strokeWidth="3" />
-            <rect x="16" y="16" width="8" height="8" fill="black" />
-          </svg>
+      <details className="rounded-lg bg-muted/40 p-3">
+        <summary className="cursor-pointer text-xs font-semibold">အပိုရွေးချယ်စရာ — Printed Marker Calibration</summary>
+        <div className="mt-2 space-y-2">
+          <a href={markerDownload} download="goldsmith-ring-calibration-36mm.svg" className="block w-full rounded-lg border border-primary py-2 text-center text-xs font-semibold text-primary">36 mm Calibration Marker ဒေါင်းလုဒ်</a>
+          <p className="text-[10px] text-muted-foreground">ပရင့်ထုတ်ရန် မလိုအပ်ပါ။ ပုံမှန်ဘဏ်ကတ်အလျား 85.6 mm ကို Reference အဖြစ်သုံးနိုင်သည်။ Marker ကို ပိုမိုနှစ်သက်သူများအတွက်သာ ထားရှိသည်။</p>
+          <div className="flex justify-center rounded bg-white p-2">
+            <svg viewBox="0 0 40 40" width="72" height="72" aria-label="36 millimetre calibration marker">
+              <rect width="40" height="40" fill="white" />
+              <rect x="2" y="2" width="36" height="36" fill="none" stroke="black" strokeWidth="3" />
+              <rect x="16" y="16" width="8" height="8" fill="black" />
+            </svg>
+          </div>
         </div>
-      </div>
+      </details>
 
       {!photoUrl && (
         <div className="space-y-2">

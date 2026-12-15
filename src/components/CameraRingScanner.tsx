@@ -65,7 +65,7 @@ export function CameraRingScanner({ onMeasure }: Props) {
   const [confidence, setConfidence] = useState(0);
   const [pixelsPerMm, setPixelsPerMm] = useState<number | null>(null);
   const [manualRadius, setManualRadius] = useState(false);
-  const [markerBounds, setMarkerBounds] = useState<{ left: number; top: number; right: number; bottom: number } | null>(null);
+  const [markerBounds, setMarkerBounds] = useState<{ left: number; top: number; right: number; bottom: number } | null>(null);\n  const [referenceStart, setReferenceStart] = useState<Point | null>(null);
 
   useEffect(() => () => {
     streamRef.current?.getTracks().forEach(track => track.stop());
@@ -193,9 +193,9 @@ export function CameraRingScanner({ onMeasure }: Props) {
       </div>
 
       <div className="rounded-lg bg-muted/50 p-3 space-y-2">
-        <p className="text-xs font-semibold">Scan Marker ကို အရင်ပရင့်ထုတ်ပါ</p>
+        <p className="text-xs font-semibold">အပို Calibration နည်းလမ်း (ရွေးချယ်နိုင်သည်)</p>
         <a href={markerDownload} download="goldsmith-ring-calibration-36mm.svg" className="block w-full rounded-lg border border-primary py-2 text-center text-xs font-semibold text-primary">36 mm Calibration Marker ဒေါင်းလုဒ်</a>
-        <p className="text-[10px] text-muted-foreground">SVG ကို Print ထုတ်ရာတွင် Actual Size / 100% ကိုရွေးပါ။ Fit to page မလုပ်ပါနှင့်။ အပြင်ဘောင်အကျယ်သည် 36 mm ဖြစ်ရပါမည်။</p>
+        <p className="text-[10px] text-muted-foreground">ပရင့် Marker မရှိလည်း ရပါတယ်။ ဘဏ်ကတ်တစ်ကတ်ကို လက်စွပ်ဘေး တစ်ပြင်တည်းထားပြီး ရိုက်ပါ။ ကတ်အကျယ် 85.6 mm ကို ပုံပေါ်တွင် အစွန်းနှစ်ဖက်နှိပ်၍ Scale ချိန်နိုင်ပါသည်။</p>
         <div className="flex justify-center rounded bg-white p-2">
           <svg viewBox="0 0 40 40" width="104" height="104" aria-label="36 millimetre calibration marker">
             <rect width="40" height="40" fill="white" />
@@ -236,7 +236,7 @@ export function CameraRingScanner({ onMeasure }: Props) {
       {photoUrl && (
         <div className="space-y-3 rounded-lg bg-muted/40 p-3">
           {pixelsPerMm !== null ? (
-            <p className="text-xs text-emerald-700">Calibration Marker အလိုအလျောက်ဖတ်ပြီးပါပြီ · {pixelsPerMm.toFixed(2)} px/mm</p>
+            <p className="text-xs text-emerald-700">{markerBounds ? 'Calibration Marker အလိုအလျောက်ဖတ်ပြီးပါပြီ' : 'Reference Scale ချိန်ပြီးပါပြီ'} · {pixelsPerMm.toFixed(2)} px/mm</p>
           ) : (
             <p className="text-xs text-amber-700">Calibration Marker မဖတ်ရသေးပါ။ Marker ကို ပိုမိုရှင်းလင်းစွာ ရိုက်ပါ။</p>
           )}
@@ -258,7 +258,7 @@ export function CameraRingScanner({ onMeasure }: Props) {
         </div>
       )}
       {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
-      <p className="text-[10px] text-muted-foreground">လက်စွပ်နှင့် Marker ကို တစ်ပြင်တည်းထားပါ။ Camera ကို အပေါ်မှ တည့်တည့်ထားပြီး အလင်းပြန်မှု၊ အရိပ်၊ လှုပ်ရှားမှုကို ရှောင်ပါ။ Scan သည် အကူအညီပေးသောတိုင်းတာမှုဖြစ်ပြီး လက်တွေ့ Ring Mandrel ဖြင့် အတည်ပြုပါ။</p>
+      <p className="text-[10px] text-muted-foreground">လက်စွပ်နှင့် Reference ကတ်/Marker ကို တစ်ပြင်တည်းထားပါ။ Camera ကို အပေါ်မှ တည့်တည့်ထားပါ။ Reference မပါဘဲ ပုံသဏ္ဌာန်ကို ရှာနိုင်သော်လည်း တကယ့် mm အရွယ်အစားကို မတွက်နိုင်ပါ။ Scan ရလဒ်ကို လက်တွေ့ Ring Mandrel ဖြင့် အတည်ပြုပါ။</p>
     </section>
   );
 }

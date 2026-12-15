@@ -74,6 +74,7 @@ export function CameraRingScanner({ onMeasure }: Props) {
   const [manualRadius, setManualRadius] = useState(false);
   const [markerBounds, setMarkerBounds] = useState<{ left: number; top: number; right: number; bottom: number } | null>(null);
   const [referenceStart, setReferenceStart] = useState<Point | null>(null);
+  const [selectionMode, setSelectionMode] = useState<'ring' | 'reference'>('ring');
   const [guideDiameter, setGuideDiameter] = useState(144);
 
   useEffect(() => () => {
@@ -181,7 +182,7 @@ export function CameraRingScanner({ onMeasure }: Props) {
       x: Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)),
       y: Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height)),
     };
-    if (pixelsPerMm === null && markerBounds === null) {
+    if (selectionMode === 'reference' && pixelsPerMm === null && markerBounds === null) {
       if (!referenceStart) {
         setReferenceStart(point);
         setError('ဘဏ်ကတ်၏ ဆန့်ကျင်ဘက်အစွန်းကို ဒုတိယအကြိမ် နှိပ်ပါ (ကတ်အလျား 85.6 mm)။');
@@ -197,7 +198,8 @@ export function CameraRingScanner({ onMeasure }: Props) {
       }
       setPixelsPerMm(distance / 85.6);
       setReferenceStart(null);
-      setError('Scale ချိန်ပြီးပါပြီ။ ယခု လက်စွပ်အတွင်းဝိုင်း၏ အလယ်ဗဟိုကို နှိပ်ပါ။');
+      setSelectionMode('ring');
+      setError('Scale ချိန်ပြီးပါပြီ။ လက်စွပ်အတွင်းဝိုင်းအလယ်ကို နှိပ်ပြီး အနားသတ်ကို စစ်ဆေးပါ။');
       return;
     }
     setCentre(point);
@@ -261,7 +263,7 @@ export function CameraRingScanner({ onMeasure }: Props) {
       {photoUrl && (
         <div className="space-y-2">
           <p className="text-xs font-semibold">ဓာတ်ပုံပေါ်တွင် လက်စွပ်အတွင်းဝိုင်းအလယ်ကို နှိပ်ပါ။ mm တိုင်းတာရန် Reference လိုပါက ဘဏ်ကတ် Calibration ကို ရွေးပါ။</p>
-          <div className="grid grid-cols-2 gap-2"><button type="button" onClick={() => setError('လက်စွပ်အတွင်းဝိုင်းအလယ်ကို နှိပ်ပါ။')} className="rounded-lg border border-primary py-2 text-xs text-primary">လက်စွပ်အဝိုင်းရွေးရန်</button><button type="button" onClick={() => { setReferenceStart(null); setError('ဘဏ်ကတ်အလျား 85.6 mm ၏ ပထမအစွန်းကို နှိပ်ပါ။'); }} className="rounded-lg border border-border py-2 text-xs">ဘဏ်ကတ် Scale ချိန်ရန်</button></div>
+          <div className="grid grid-cols-2 gap-2"><button type="button" onClick={() => { setSelectionMode('ring'); setReferenceStart(null); setError('လက်စွပ်အတွင်းဝိုင်းအလယ်ကို နှိပ်ပါ။'); }} className="rounded-lg border border-primary py-2 text-xs text-primary">လက်စွပ်အဝိုင်းရွေးရန်</button><button type="button" onClick={() => { setSelectionMode('reference'); setReferenceStart(null); setError('ဘဏ်ကတ်အလျား 85.6 mm ၏ ပထမအစွန်းကို နှိပ်ပါ။'); }} className="rounded-lg border border-border py-2 text-xs">ဘဏ်ကတ် Scale ချိန်ရန်</button></div>
           <div className="relative">
             <img ref={photoRef} src={photoUrl} alt="Captured ring and calibration marker" onLoad={autoScan} onClick={scanAt} className="w-full rounded-lg" />
             {markerBounds && <div className="pointer-events-none absolute border-2 border-sky-500" style={{ left: `${markerBounds.left}%`, top: `${markerBounds.top}%`, width: `${markerBounds.right - markerBounds.left}%`, height: `${markerBounds.bottom - markerBounds.top}%` }} />}

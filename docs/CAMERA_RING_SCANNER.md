@@ -4,7 +4,7 @@
 1. Open the rear camera and place the ring and a standard bank card flat on the same surface.
 2. Capture the photo with both objects visible. A printed calibration target remains available as an optional higher-contrast reference.
 3. If the printed target is detected, the app calibrates from its known 36 mm frame automatically.
-4. Otherwise, tap the two opposite ends of the bank card's 85.6 mm short/long edge (use the same straight edge consistently; keep the card and ring coplanar). The distance between taps establishes pixels per millimetre.
+4. Otherwise, tap the two opposite ends of the bank card's 85.6 mm long edge (use the same straight edge consistently; keep the card and ring coplanar). The distance between taps establishes pixels per millimetre.
 5. Tap the centre of the ring opening. The existing radial edge detector searches for the inner boundary around that point. The user can retap to reposition and manually adjust the detected radius.
 6. The measured diameter is passed to the ring-size calculator.
 

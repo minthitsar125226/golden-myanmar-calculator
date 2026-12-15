@@ -55,6 +55,10 @@ describe('workshop backup and restore', () => {
     expect(() => parseWorkshopBackup(JSON.stringify({ ...backup, inventoryTransactions: [{ ...inventory, quantityGrams: -2 }] }))).toThrow(/ကုန်ကြမ်း/);
     expect(() => parseWorkshopBackup(JSON.stringify({ ...backup, alloyTrials: [{ ...trial, goldPurityPae: 99 }] }))).toThrow(/သတ္တုစပ်/);
   });
+  it('rejects transactions that reference a missing job order', () => {
+    const backup = createWorkshopBackup([trial], [{ ...inventory, jobOrderId: 'missing-job' }]);
+    expect(() => parseWorkshopBackup(serializeWorkshopBackup(backup))).toThrow(/မရှိတော့သော Job Order/);
+  });
   it('restores both datasets into their original storage keys', () => {
     const storage = memoryStorage();
     const backup = createWorkshopBackup([trial], [inventory]);

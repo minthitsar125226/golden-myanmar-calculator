@@ -11,7 +11,7 @@ export function filterAlloyTrials(trials: AlloyTrial[], query: string, status: A
 }
 function csvCell(value: string | number): string {
   let text = String(value);
-  if (/^[=+@\-]/.test(text)) text = "'" + text;
+  if (/^[=+@-]/.test(text)) text = "'" + text;
   return '"' + text.replace(/"/g, '""') + '"';
 }
 export function exportAlloyTrialsCsv(trials: AlloyTrial[]): string {

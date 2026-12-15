@@ -15,7 +15,7 @@ function luminance(data: Uint8ClampedArray, width: number, x: number, y: number)
 
 function detectInnerCircle(image: HTMLImageElement, centre: Point): { radius: number; confidence: number } | null {
   const canvas = document.createElement('canvas');
-  const scale = Math.min(1, 1000 / Math.max(image.naturalWidth, image.naturalHeight));
+  const scale = Math.min(1, 1200 / Math.max(image.naturalWidth, image.naturalHeight));
   const width = Math.max(1, Math.round(image.naturalWidth * scale));
   const height = Math.max(1, Math.round(image.naturalHeight * scale));
   canvas.width = width;
@@ -26,31 +26,38 @@ function detectInnerCircle(image: HTMLImageElement, centre: Point): { radius: nu
   const data = context.getImageData(0, 0, width, height).data;
   const cx = centre.x * width;
   const cy = centre.y * height;
-  const maxRadius = Math.min(cx, cy, width - cx, height - cy, Math.min(width, height) * 0.25);
-  const minRadius = Math.max(7, maxRadius * 0.035);
+  const maxRadius = Math.min(cx, cy, width - cx, height - cy, Math.min(width, height) * 0.32);
+  const minRadius = Math.max(6, maxRadius * 0.025);
   if (maxRadius <= minRadius) return null;
 
+  const sampleCount = 96;
   const candidates: Array<{ radius: number; score: number; support: number }> = [];
   for (let radius = minRadius; radius <= maxRadius; radius += 1) {
-    let score = 0;
-    let support = 0;
-    const sampleCount = 72;
+    const gradients: number[] = [];
     for (let sample = 0; sample < sampleCount; sample += 1) {
       const angle = sample * Math.PI * 2 / sampleCount;
       const dx = Math.cos(angle);
       const dy = Math.sin(angle);
-      const inside = luminance(data, width, cx + dx * (radius - 2), cy + dy * (radius - 2));
-      const outside = luminance(data, width, cx + dx * (radius + 2), cy + dy * (radius + 2));
-      const edge = Math.abs(outside - inside);
-      score += edge;
-      if (edge >= 18) support += 1;
+      const inner = luminance(data, width, cx + dx * (radius - 2.5), cy + dy * (radius - 2.5));
+      const outer = luminance(data, width, cx + dx * (radius + 2.5), cy + dy * (radius + 2.5));
+      gradients.push(Math.abs(outer - inner));
     }
-    candidates.push({ radius, score: score / sampleCount, support: support / sampleCount });
+    const sorted = [...gradients].sort((a, b) => a - b);
+    const median = sorted[Math.floor(sorted.length * 0.5)];
+    const support = gradients.filter(value => value >= Math.max(12, median * 0.65)).length / sampleCount;
+    const mean = gradients.reduce((sum, value) => sum + Math.min(value, 100), 0) / sampleCount;
+    candidates.push({ radius, score: median * 0.55 + mean * 0.45, support });
   }
-  candidates.sort((a, b) => (b.score * b.support) - (a.score * a.support));
-  const best = candidates[0];
-  if (!best || best.score < 12 || best.support < 0.35) return null;
-  return { radius: best.radius / scale, confidence: Math.min(1, best.support * Math.min(1, best.score / 55)) };
+  const ranked = candidates.map((candidate, index) => {
+    const window = candidates.slice(Math.max(0, index - 2), Math.min(candidates.length, index + 3));
+    const smooth = window.reduce((sum, item) => sum + item.score, 0) / window.length;
+    return { ...candidate, score: smooth * candidate.support };
+  }).sort((a, b) => b.score - a.score);
+  const best = ranked[0];
+  if (!best || best.score < 10 || best.support < 0.32) return null;
+  const confidence = Math.max(0, Math.min(1, ((best.support - 0.25) / 0.65) * Math.min(1, best.score / 42)));
+  if (confidence < 0.18) return null;
+  return { radius: best.radius / scale, confidence };
 }
 
 export function CameraRingScanner({ onMeasure }: Props) {
@@ -67,6 +74,7 @@ export function CameraRingScanner({ onMeasure }: Props) {
   const [manualRadius, setManualRadius] = useState(false);
   const [markerBounds, setMarkerBounds] = useState<{ left: number; top: number; right: number; bottom: number } | null>(null);
   const [referenceStart, setReferenceStart] = useState<Point | null>(null);
+  const [guideDiameter, setGuideDiameter] = useState(144);
 
   useEffect(() => () => {
     streamRef.current?.getTracks().forEach(track => track.stop());
@@ -150,18 +158,15 @@ export function CameraRingScanner({ onMeasure }: Props) {
         right: calibration.markerBounds.right / width * 100,
         bottom: calibration.markerBounds.bottom / height * 100,
       });
-    } else if (pixelsPerMm === null) {
+    } else {
       setMarkerBounds(null);
-      setRadiusPx(null);
-      setError('Marker မရှိပါက ဘဏ်ကတ်၏ အလျား 85.6 mm ကို အသုံးပြု၍ Scale ချိန်နိုင်ပါသည်။ ဓာတ်ပုံပေါ်တွင် ကတ်အလျား၏ အစွန်းနှစ်ဖက်ကို နှိပ်ပါ။');
-      return;
     }
     const found = detectInnerCircle(image, point);
     if (found) {
       setRadiusPx(found.radius);
       setConfidence(found.confidence * (calibration?.confidence ?? 0.75));
       setManualRadius(false);
-      setError('');
+      setError(calibration || pixelsPerMm !== null ? '' : 'လက်စွပ်အဝိုင်းကို တွေ့ရှိပါပြီ။ တကယ့် mm ရလဒ်ရရန် ဘဏ်ကတ်အလျား 85.6 mm ကို Reference အဖြစ် ရွေးချိန်ပါ။');
     } else {
       setRadiusPx(null);
       setConfidence(0);
@@ -233,7 +238,7 @@ export function CameraRingScanner({ onMeasure }: Props) {
             <video ref={videoRef} playsInline muted className="w-full rounded-lg bg-black" />
             {active && (
               <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                <div className="relative h-36 w-36 rounded-full border-2 border-emerald-400/90 shadow-[0_0_0_999px_rgba(0,0,0,0.12)]">
+                <div className="relative rounded-full border-2 border-emerald-400/90 shadow-[0_0_0_999px_rgba(0,0,0,0.12)]" style={{ width: guideDiameter, height: guideDiameter }}>
                   <span className="absolute left-1/2 top-0 h-full w-px -translate-x-1/2 bg-emerald-400/60" />
                   <span className="absolute left-0 top-1/2 h-px w-full -translate-y-1/2 bg-emerald-400/60" />
                 </div>
@@ -242,7 +247,7 @@ export function CameraRingScanner({ onMeasure }: Props) {
             )}
           </div>
           {!active && <div className="rounded-lg bg-muted p-5 text-center text-xs text-muted-foreground">လက်စွပ်အလယ်ဗဟိုကို Camera အလယ်တွင်ထားပါ။ Calibration Marker ကို ဘေးတွင် တစ်ပြင်တည်းထားပါ။</div>}
-          {active && <div className="rounded-lg border border-primary p-2 text-center text-[11px] text-primary">လက်စွပ်အတွင်းဝိုင်းကို အလယ်ပြကွက်ထဲထားပါ · Marker ကို ဘေးတွင်ထားပါ</div>}
+          {active && <div className="space-y-1 rounded-lg border border-primary p-2"><p className="text-center text-[11px] text-primary">လက်စွပ်အတွင်းဝိုင်းကို Guide နဲ့ ကိုက်အောင်ထားပါ</p><label className="block text-[10px] text-muted-foreground">Live Guide အရွယ်အစား · {guideDiameter}px<input aria-label="Live ring guide size" type="range" min="80" max="280" step="2" value={guideDiameter} onChange={event => setGuideDiameter(Number(event.target.value))} className="w-full" /></label></div>}
           <div className="flex gap-2">
             {!active ? (
               <button type="button" onClick={startCamera} className="flex-1 rounded-lg bg-primary py-2.5 text-sm font-semibold text-primary-foreground">Camera ဖွင့်မည်</button>
@@ -255,7 +260,8 @@ export function CameraRingScanner({ onMeasure }: Props) {
 
       {photoUrl && (
         <div className="space-y-2">
-          <p className="text-xs font-semibold">ဓာတ်ပုံကို Scan လုပ်ပါ။ Marker မတွေ့ပါက ဘဏ်ကတ်အလျား 85.6 mm ၏ အစွန်းနှစ်ဖက်ကို အရင်နှိပ်ပြီး၊ ထို့နောက် လက်စွပ်အတွင်းဝိုင်းအလယ်ကို နှိပ်ပါ။</p>
+          <p className="text-xs font-semibold">ဓာတ်ပုံပေါ်တွင် လက်စွပ်အတွင်းဝိုင်းအလယ်ကို နှိပ်ပါ။ mm တိုင်းတာရန် Reference လိုပါက ဘဏ်ကတ် Calibration ကို ရွေးပါ။</p>
+          <div className="grid grid-cols-2 gap-2"><button type="button" onClick={() => setError('လက်စွပ်အတွင်းဝိုင်းအလယ်ကို နှိပ်ပါ။')} className="rounded-lg border border-primary py-2 text-xs text-primary">လက်စွပ်အဝိုင်းရွေးရန်</button><button type="button" onClick={() => { setReferenceStart(null); setError('ဘဏ်ကတ်အလျား 85.6 mm ၏ ပထမအစွန်းကို နှိပ်ပါ။'); }} className="rounded-lg border border-border py-2 text-xs">ဘဏ်ကတ် Scale ချိန်ရန်</button></div>
           <div className="relative">
             <img ref={photoRef} src={photoUrl} alt="Captured ring and calibration marker" onLoad={autoScan} onClick={scanAt} className="w-full rounded-lg" />
             {markerBounds && <div className="pointer-events-none absolute border-2 border-sky-500" style={{ left: `${markerBounds.left}%`, top: `${markerBounds.top}%`, width: `${markerBounds.right - markerBounds.left}%`, height: `${markerBounds.bottom - markerBounds.top}%` }} />}
@@ -271,7 +277,7 @@ export function CameraRingScanner({ onMeasure }: Props) {
           {pixelsPerMm !== null ? (
             <p className="text-xs text-emerald-700">{markerBounds ? 'Calibration Marker အလိုအလျောက်ဖတ်ပြီးပါပြီ' : 'Reference Scale ချိန်ပြီးပါပြီ'} · {pixelsPerMm.toFixed(2)} px/mm</p>
           ) : (
-            <p className="text-xs text-amber-700">Calibration Marker မဖတ်ရသေးပါ။ Marker ကို ပိုမိုရှင်းလင်းစွာ ရိုက်ပါ။</p>
+            <p className="text-xs text-amber-700">အဝိုင်းကို ရှာဖွေပြနိုင်သော်လည်း mm အရွယ်အစားတွက်ရန် ဘဏ်ကတ် Reference သို့မဟုတ် Calibration လိုအပ်ပါသည်။</p>
           )}
           {diameterMm !== null ? (
             <div className="rounded-lg bg-background p-3">
@@ -284,7 +290,7 @@ export function CameraRingScanner({ onMeasure }: Props) {
           <button type="button" onClick={() => setManualRadius(true)} disabled={pixelsPerMm === null} className="w-full rounded-lg border border-border py-2 text-xs disabled:opacity-40">အတွင်းအချင်းကို ကိုယ်တိုင်ချိန်ညှိမည်</button>
           {manualRadius && pixelsPerMm !== null && (
             <label className="block text-xs">အတွင်းအချင်း pixel: {((radiusPx ?? 34) * 2).toFixed(0)} px
-              <input aria-label="Manual inner radius" type="range" min="10" max="300" value={radiusPx ?? 34} onChange={e => setRadiusPx(Number(e.target.value))} className="w-full" />
+              <input aria-label="Manual inner radius" type="range" min="6" max="800" value={radiusPx ?? 34} onChange={e => setRadiusPx(Number(e.target.value))} className="w-full" />
             </label>
           )}
           <button type="button" disabled={diameterMm === null || diameterMm < 8 || diameterMm > 35 || confidence < 0.25 && !manualRadius} onClick={() => diameterMm !== null && onMeasure(diameterMm)} className="w-full rounded-lg bg-primary py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-40">ဤ Size ကို တွက်ချက်ရန်</button>

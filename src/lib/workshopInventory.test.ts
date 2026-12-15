@@ -24,6 +24,13 @@ describe('workshop inventory ledger', () => {
   it('prevents an outgoing transaction from exceeding available stock', () => {
     expect(() => appendInventoryTransaction([], { ...purchase, movement: 'consumption' })).toThrow(/insufficient/i);
   });
+  it('retains job order references in linked inventory records and CSV', () => {
+    const row = appendInventoryTransaction([createInventoryTransaction(purchase)], {
+      material: 'gold', movement: 'consumption', quantityGrams: 1, note: 'job', jobOrderId: 'job-123',
+    });
+    expect(row[0].jobOrderId).toBe('job-123');
+    expect(exportInventoryCsv(row)).toContain('job-123');
+  });
   it('parses damaged storage safely and exports Myanmar CSV with BOM', () => {
     expect(parseInventoryTransactions('{')).toEqual([]);
     const csv = exportInventoryCsv([createInventoryTransaction(purchase)]);

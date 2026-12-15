@@ -63,8 +63,11 @@ describe('gold money and workshop calculations', () => {
     expect(calculateGoldDifference(onePae, { ...onePae, point: 0 }, { ...zero, point: 0 }).status).toBe('ကိုက်ညီ');
   });
 
-  it('uses canonical points for per-inch totals', () => {
-    expect(weightPerInch(2, 1, 0)).toMatchObject({ yway: 2, totalPts: 20 });
+  it('calculates per-inch totals from kyat, pae, yway and point units', () => {
+    expect(weightPerInch(2, 1, 2, 3, 4)).toMatchObject({
+      kyat: 2, pae: 4, yway: 6, point: 8, totalPts: 2948,
+    });
+    expect(weightPerInch(2, 0, 0, 1, 0)).toMatchObject({ yway: 2, totalPts: 20 });
   });
 });
 

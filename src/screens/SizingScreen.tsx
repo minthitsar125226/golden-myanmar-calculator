@@ -71,6 +71,7 @@ export function SizingScreen() {
       diameterMm,
       circumferenceMm,
       ringSize: closestRingSize(diameterMm),
+      isoSize: Math.round(circumferenceMm),
       rulerDiameter: formatLength(diameterNm, 'mm', 6),
     };
   }, [inputNanometres, kind]);
@@ -78,6 +79,18 @@ export function SizingScreen() {
   const circleSize = result
     ? Math.max(72, Math.min((mode === 'ring' ? result.diameterMm : result.diameterMm) * 10, 250))
     : 0;
+
+  const changeMode = (nextMode: MeasureMode) => {
+    setMode(nextMode);
+    setKind('diameter');
+    if (nextMode === 'bangle') {
+      setMetricValue('60');
+      setImperialValue('2.3622');
+    } else {
+      setMetricValue('17.3');
+      setImperialValue('0.6811');
+    }
+  };
 
   const updateRuler = (field: keyof MyanmarRulerLength, value: string) => {
     const parsed = value === '' ? 0 : Number(value);
@@ -93,7 +106,7 @@ export function SizingScreen() {
 
       <div className="flex gap-1 rounded-xl bg-card p-1">
         {(['ring', 'bangle'] as const).map(value => (
-          <button key={value} type="button" onClick={() => setMode(value)}
+          <button key={value} type="button" onClick={() => changeMode(value)}
             aria-pressed={mode === value}
             className={`flex-1 rounded-lg py-2 text-sm ${mode === value ? 'bg-primary text-primary-foreground' : 'text-muted-foreground'}`}>
             {value === 'ring' ? 'လက်စွပ်' : 'လက်ကောက်'}
@@ -193,7 +206,8 @@ export function SizingScreen() {
               <div className="rounded-lg bg-primary/10 p-3">
                 <p className="text-xs text-muted-foreground">အနီးစပ်ဆုံး US Ring Size</p>
                 <p className="text-2xl font-bold text-primary">US {result.ringSize.size}</p>
-                <p className="text-[10px] text-muted-foreground">ဇယားပါ အချင်း {result.ringSize.mm.toFixed(1)} mm · အနီးစပ်ဆုံးသာဖြစ်ပြီး အတည်ပြုတိုင်းတာမှု မဟုတ်ပါ။</p>
+                <p className="mt-1 text-sm font-semibold text-foreground">ISO 8653: {result.isoSize} mm</p>
+                <p className="text-[10px] text-muted-foreground">ISO အရွယ်အစားသည် အတွင်းပတ်လည်အရှည် (mm) ကို အခြေခံသည်။ US ဇယားပါ အချင်း {result.ringSize.mm.toFixed(1)} mm သည် အနီးစပ်ဆုံးသာဖြစ်သည်။</p>
               </div>
             ) : (
               <div className="rounded-lg bg-primary/10 p-3">

@@ -4,7 +4,9 @@ import { CalculatorScreen } from './CalculatorScreen';
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
 
+describe('CalculatorScreen purity pricing', () => {
   it('uses a direct 15-pae quote and labels unsupported purities as proportional estimates', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
       ok: true,
@@ -17,13 +19,12 @@ afterEach(() => {
       }),
     }));
     render(<CalculatorScreen />);
-    const puritySelect = screen.getAllByRole('combobox')[0];
-    fireEvent.change(puritySelect, { target: { value: '15' } });
-    expect(await screen.findByText('10,200,000 ကျပ်')).toBeInTheDocument();
-    fireEvent.change(puritySelect, { target: { value: '14.2' } });
-    expect(await screen.findByText(/အချိုးကျတွက်ထားသော ခန့်မှန်းဈေး/)).toBeInTheDocument();
+    const puritySelects = screen.getAllByRole('combobox');
+    fireEvent.change(puritySelects[0], { target: { value: '15' } });
+    expect(await screen.findAllByText('10,200,000 ကျပ်')).toHaveLength(2);
+    fireEvent.change(puritySelects[0], { target: { value: '14.2' } });
+    expect(await screen.findAllByText(/အချိုးကျတွက်ထားသော ခန့်မှန်းဈေး/)).toHaveLength(2);
   });
-
 });
 
 describe('CalculatorScreen numeric input focus', () => {
@@ -70,7 +71,7 @@ describe('CalculatorScreen numeric input focus', () => {
 
     expect(await screen.findByText('10,800,000 ကျပ်')).toBeInTheDocument();
     expect(screen.getAllByText('10,900,000 ကျပ်').length).toBeGreaterThan(0);
-    const buySideButton = screen.getByRole('button', { name: 'တွက်ရန် အဝယ်ဈေး' });
+    const buySideButton = screen.getAllByRole('button', { name: 'တွက်ရန် အဝယ်ဈေး' })[0];
     fireEvent.click(buySideButton);
     expect(buySideButton).toHaveAttribute('aria-pressed', 'true');
   });

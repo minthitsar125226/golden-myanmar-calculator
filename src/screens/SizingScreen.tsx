@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { JewelleryEngineeringPanel } from '@/components/JewelleryEngineeringPanel';
 import { PhoneRingSizer } from '@/components/PhoneRingSizer';
+import { CameraRingScanner } from '@/components/CameraRingScanner';
 import {
   formatLength,
   lengthToNanometres,
@@ -309,6 +310,7 @@ export function SizingScreen() {
       ) : (
         <p className="rounded-xl bg-muted p-4 text-sm text-muted-foreground">တိုင်းတာမှုတန်ဖိုး ထည့်သွင်းပါ။ သုညထက်ကြီးသော တန်ဖိုးလိုအပ်ပါသည်။</p>
       )}
+      {mode === 'ring' && <CameraRingScanner onMeasure={value => { setMetricValue(value.toFixed(2)); setSystem('metric'); setKind('diameter'); }} />}
       {mode === 'ring' && <PhoneRingSizer onMeasure={value => { setMetricValue(value.toFixed(2)); setSystem('metric'); setKind('diameter'); }} />}
       <p className="text-[11px] text-muted-foreground">မှတ်ချက် — ဤတွက်ချက်မှုသည် အတွင်းအချင်းနှင့် ပတ်လည်အရှည်၏ ဂျီဩမေတြီပြောင်းလဲမှုကို အသုံးပြုထားသည်။ လက်စွပ်/လက်ကောက် fitting အတွက် အမှန်တကယ်ပစ္စည်းဖြင့် စမ်းသပ်တိုင်းတာရန် လိုအပ်နိုင်သည်။</p>
       <JewelleryEngineeringPanel />

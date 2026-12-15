@@ -19,7 +19,7 @@ function markerImage(): ImageData {
     const i = (y * width + x) * 4;
     pixels[i] = 255; pixels[i + 1] = 255; pixels[i + 2] = 255;
   }
-  rect(56, 56, 63, 63);
+  rect(49, 49, 70, 70);
   return new ImageData(pixels, width, height);
 }
 
@@ -33,7 +33,7 @@ describe('detectRingCalibration', () => {
 
   it('rejects a plain image without the central fiducial', () => {
     const image = markerImage();
-    for (let y = 56; y <= 63; y += 1) for (let x = 56; x <= 63; x += 1) {
+    for (let y = 49; y <= 70; y += 1) for (let x = 49; x <= 70; x += 1) {
       const i = (y * image.width + x) * 4;
       image.data[i] = 255; image.data[i + 1] = 255; image.data[i + 2] = 255;
     }

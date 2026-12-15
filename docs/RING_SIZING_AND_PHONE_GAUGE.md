@@ -1,4 +1,4 @@
-# Ring sizing and calibrated phone gauge
+# Ring sizing workflow
 
 ## Displayed measurements
 
@@ -12,9 +12,9 @@ Reference: https://www.uhtongoldsmith.com/howtomeasureringsize/ (ring-size chart
 
 The size number is a chart match, not a universal statutory standard. Always confirm the seller/workshop's chart for made-to-order work. The app uses the chart's inner-diameter column to select the closest MM Size and independently calculates circumference from the measured diameter.
 
-## Phone-screen physical ring gauge
+## Legacy phone-screen physical ring gauge (removed)
 
-The on-screen gauge is a physical overlay, not a camera/AI measurement. It requires a one-time-per-device calibration:
+This legacy duplicate gauge has been removed from the active app flow in favour of the marker-optional camera scanner and manual measurement fallback. The former implementation worked as a physical overlay, not camera/AI measurement. Its historical calibration workflow was:
 
 1. Place a physical ruler against the displayed 10 mm calibration line.
 2. Adjust the pixels-per-mm slider until the displayed line measures exactly 10 mm on that phone.

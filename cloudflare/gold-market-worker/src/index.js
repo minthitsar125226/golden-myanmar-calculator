@@ -35,14 +35,27 @@ function getDomesticQuotes(payload) {
 }
 
 function getInternationalQuote(payload) {
+  // GoldAPI.net's /api/price endpoint may use symbol/datetime aliases.
+  // Never substitute the midpoint/spot price for a missing bid or ask.
+  const metal = payload?.metal || payload?.symbol;
+  const currency = payload?.currency;
   const bid = Number(payload?.bid);
   const ask = Number(payload?.ask);
-  const timestamp = Number(payload?.timestamp);
-  if (payload?.metal !== "XAU" || payload?.currency !== "USD" ||
-      !Number.isFinite(bid) || bid <= 0 ||
-      !Number.isFinite(ask) || ask <= 0 || ask < bid ||
-      !Number.isFinite(timestamp) || timestamp <= 0) {
-    throw new Error("GoldAPI.net response did not contain a valid XAU/USD bid/ask quote.");
+  const rawTimestamp = payload?.timestamp ?? payload?.datetime ?? payload?.updatedAt;
+  const timestamp = typeof rawTimestamp === "number"
+    ? rawTimestamp
+    : Date.parse(String(rawTimestamp || "")) / 1000;
+
+  const missing = [];
+  if (metal !== "XAU") missing.push("metal/symbol=XAU");
+  if (currency !== "USD") missing.push("currency=USD");
+  if (!Number.isFinite(bid) || bid <= 0) missing.push("bid");
+  if (!Number.isFinite(ask) || ask <= 0 || ask < bid) missing.push("ask");
+  if (!Number.isFinite(timestamp) || timestamp <= 0) missing.push("timestamp/datetime");
+
+  if (missing.length) {
+    const keys = payload && typeof payload === "object" ? Object.keys(payload).filter((key) => !/key|token|secret|auth/i.test(key)) : [];
+    throw new Error("GoldAPI.net response missing/invalid fields: " + missing.join(", ") + "; response fields: " + keys.join(", "));
   }
 
   return {

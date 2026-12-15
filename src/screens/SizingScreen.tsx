@@ -1,6 +1,4 @@
 import { useMemo, useState } from 'react';
-import { JewelleryEngineeringPanel } from '@/components/JewelleryEngineeringPanel';
-import { PhoneRingSizer } from '@/components/PhoneRingSizer';
 import { CameraRingScanner } from '@/components/CameraRingScanner';
 import {
   formatLength,
@@ -149,7 +147,7 @@ export function SizingScreen() {
     <div className="px-4 pt-4 pb-28 space-y-5">
       <div>
         <h1 className="text-xl font-bold text-primary">လက်စွပ် / လက်ကောက် တိုင်းတာရန်</h1>
-        <p className="text-xs text-muted-foreground mt-1">မြန်မာ့ပေတံ၊ Metric နှင့် Imperial စနစ်များ</p>
+        <p className="text-xs text-muted-foreground mt-1">ကင်မရာဖြင့် လက်စွပ်တိုင်းတာခြင်း၊ သို့မဟုတ် အတိုင်းအတာကို ကိုယ်တိုင်ထည့်သွင်းခြင်း</p>
       </div>
 
       <div className="flex gap-1 rounded-xl bg-card p-1">
@@ -161,6 +159,8 @@ export function SizingScreen() {
           </button>
         ))}
       </div>
+
+      {mode === 'ring' && <CameraRingScanner onMeasure={value => { setMetricValue(value.toFixed(2)); setSystem('metric'); setKind('diameter'); }} />}
 
       <section className="rounded-xl border border-border bg-card p-4 space-y-3">
         <p className="text-sm font-semibold">တိုင်းတာမှုစနစ်</p>
@@ -310,10 +310,7 @@ export function SizingScreen() {
       ) : (
         <p className="rounded-xl bg-muted p-4 text-sm text-muted-foreground">တိုင်းတာမှုတန်ဖိုး ထည့်သွင်းပါ။ သုညထက်ကြီးသော တန်ဖိုးလိုအပ်ပါသည်။</p>
       )}
-      {mode === 'ring' && <CameraRingScanner onMeasure={value => { setMetricValue(value.toFixed(2)); setSystem('metric'); setKind('diameter'); }} />}
-      {mode === 'ring' && <PhoneRingSizer onMeasure={value => { setMetricValue(value.toFixed(2)); setSystem('metric'); setKind('diameter'); }} />}
       <p className="text-[11px] text-muted-foreground">မှတ်ချက် — ဤတွက်ချက်မှုသည် အတွင်းအချင်းနှင့် ပတ်လည်အရှည်၏ ဂျီဩမေတြီပြောင်းလဲမှုကို အသုံးပြုထားသည်။ လက်စွပ်/လက်ကောက် fitting အတွက် အမှန်တကယ်ပစ္စည်းဖြင့် စမ်းသပ်တိုင်းတာရန် လိုအပ်နိုင်သည်။</p>
-      <JewelleryEngineeringPanel />
     </div>
   );
 }

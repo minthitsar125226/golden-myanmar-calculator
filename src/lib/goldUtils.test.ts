@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   UNITS, addWeights, calculateGoldDifference, cashToGold, fromGrams,
-  fromTotalPoints, gemToGoldUnits, goldToMoney, normalizeWeight,
+  fromTotalPoints, gemToGoldUnits, goldToMoney, normalizeWeight, formatMassWithMyanmar,
   subtractWeights, toGrams, toTotalPoints, waxToGold, weightPerInch,
   type GoldWeight,
 } from './goldUtils';
@@ -82,6 +82,11 @@ describe('metric conversion and shop-specific estimates', () => {
   it('supports both configured gram-per-kyat standards', () => {
     expect(fromGrams(16.606, 'old')).toEqual({ kyat: 1, pae: 0, yway: 0, point: 0 });
     expect(fromGrams(16.329, 'new')).toEqual({ kyat: 1, pae: 0, yway: 0, point: 0 });
+  });
+
+  it('formats grams with the selected Myanmar mass standard', () => {
+    expect(formatMassWithMyanmar(16.606, 'old')).toContain('1 ကျပ် 0 ပဲ');
+    expect(formatMassWithMyanmar(16.329, 'new')).toContain('1 ကျပ် 0 ပဲ');
   });
 
   it('preserves sub-yway gram precision', () => {

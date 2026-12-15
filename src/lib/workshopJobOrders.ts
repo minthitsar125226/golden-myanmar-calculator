@@ -80,6 +80,7 @@ export function parseJobOrders(raw: string | null): WorkshopJobOrder[] {
         typeof row.productType === 'string' && !!row.productType.trim() &&
         typeof row.customerReference === 'string' && typeof row.notes === 'string' &&
         STATUSES.includes(row.status as JobOrderStatus) &&
+        (row.status !== 'completed' || row.finishedWeightGrams !== null) &&
         (row.finishedWeightGrams === null ||
           (typeof row.finishedWeightGrams === 'number' && Number.isFinite(row.finishedWeightGrams) && row.finishedWeightGrams > 0));
     });

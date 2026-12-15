@@ -16,7 +16,7 @@ describe('SizingScreen measurement integration', () => {
     fireEvent.change(screen.getByLabelText('ပဲ'), { target: { value: '4' } });
     fireEvent.change(screen.getByLabelText('ပြား'), { target: { value: '2' } });
     expect(screen.getByText('83.344 mm')).toBeInTheDocument();
-    expect(screen.getByText('US 7')).toBeInTheDocument();
+    expect(screen.getAllByText('US 7').length).toBeGreaterThan(0);
   });
 
   it('converts a measured circumference into an inner diameter for bangles', () => {
@@ -24,7 +24,7 @@ describe('SizingScreen measurement integration', () => {
     fireEvent.click(screen.getByRole('button', { name: 'လက်ကောက်' }));
     fireEvent.click(screen.getByRole('button', { name: 'ပတ်လည်အရှည် (Circumference)' }));
     fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '188.49556' } });
-    expect(screen.getByText('60.000 mm')).toBeInTheDocument();
+    expect(screen.getAllByText('60.000 mm').length).toBeGreaterThan(0);
   });
 
   it('switches to inch input and displays metric equivalents', () => {

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { GoldMassInput } from '@/components/GoldMassInput';
+import { formatMassWithMyanmar } from '@/lib/goldUtils';
 import { Save, Trash2, Download, Search, GitCompareArrows } from 'lucide-react';
 import { calculateGoldCopperSilverAlloy } from '@/lib/goldAlloyComposition';
 import { fromTotalPoints, type GramStandard } from '@/lib/goldUtils';
@@ -69,7 +70,7 @@ export function AlloyWorkshopPanel() {
       <GoldMassInput label="ငွေအလေးချိန်" valueGrams={silver} onChange={setSilver} gramStandard={standard} showStandardSelect={false}/><TrialField label="Assay တိုင်းတာပဲရည် (မရှိလျှင်ချန်)" value={measured} onChange={setMeasured}/>
     </div>
     <label className="block space-y-1 text-xs"><span className="text-muted-foreground">ကျပ်သားဂရမ်စံနှုန်း</span><select value={standard} onChange={e=>setStandard(e.target.value as GramStandard)} className="w-full rounded-lg bg-muted p-2.5"><option value="old">16.606 g</option><option value="new">16.329 g</option></select></label>
-    {calculation && <div className="rounded-lg bg-muted/50 p-3 text-xs space-y-1"><p>သီအိုရီပဲရည် — <strong className="font-mono text-primary">{calculation.finalPurityPae.toFixed(4)} ပဲ</strong></p><p>စုစုပေါင်း — {calculation.totalMassGrams.toFixed(4)} g</p><p>ကြေးနီ {calculation.copperPercent.toFixed(2)}% · ငွေ {calculation.silverPercent.toFixed(2)}% · ရွှေ {calculation.goldPercent.toFixed(2)}%</p></div>}
+    {calculation && <div className="rounded-lg bg-muted/50 p-3 text-xs space-y-1"><p>သီအိုရီပဲရည် — <strong className="font-mono text-primary">{calculation.finalPurityPae.toFixed(4)} ပဲ</strong></p><p>စုစုပေါင်း — {formatMassWithMyanmar(calculation.totalMassGrams, standard)}</p><p>ကြေးနီ {calculation.copperPercent.toFixed(2)}% · ငွေ {calculation.silverPercent.toFixed(2)}% · ရွှေ {calculation.goldPercent.toFixed(2)}%</p></div>}
     <div className="grid grid-cols-2 gap-2">
       <TrialField label="လက်တွေ့မြင်ရသောအရောင်" value={color} onChange={setColor} type="text"/>
       <label className="space-y-1 text-xs"><span className="text-muted-foreground">သတ္တုအခြေအနေ</span><select value={condition} onChange={e=>setCondition(e.target.value as AlloyWorkCondition)} className="w-full rounded-lg bg-muted p-2.5"><option value="as-cast">ပုံသွင်းပြီး</option><option value="annealed">အပူပေးပျော့ထား</option><option value="cold-worked">ထုရိုက်/ဆွဲဆန့်ပြီး</option></select></label>

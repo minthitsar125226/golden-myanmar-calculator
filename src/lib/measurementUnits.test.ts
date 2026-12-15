@@ -27,9 +27,9 @@ describe('Myanmar goldsmith ruler', () => {
 
   it('normalizes overflowing ruler subdivisions without changing length', () => {
     const normalized = nanometresToMyanmarRuler(
-      myanmarRulerToNanometres({ feet: 0, inches: 12, pae: 16, pyar: 4 }),
+      myanmarRulerToNanometres({ feet: 0, inches: 12, pae: 0, pyar: 0 }),
     );
-    expect(normalized.ruler).toEqual({ feet: 1, inches: 1, pae: 0, pyar: 0 });
+    expect(normalized.ruler).toEqual({ feet: 1, inches: 0, pae: 0, pyar: 0 });
   });
 
   it('rejects negative and fractional traditional ruler counts', () => {

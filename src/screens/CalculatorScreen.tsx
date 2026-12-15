@@ -189,7 +189,6 @@ type SubMenu =
   | 'moneyToGold'
   | 'addSub'
   | 'perInch'
-  | 'sizing'
   | 'takeReturn'
   | 'gem'
   | 'wax'
@@ -200,27 +199,11 @@ const SUB_MENUS: { id: SubMenu; label: string; icon: string }[] = [
   { id: 'moneyToGold', label: 'ငွေ→ရွှေ', icon: '💵' },
   { id: 'addSub', label: 'ပေါင်း/နုတ်', icon: '⚖️' },
   { id: 'perInch', label: 'လက်မတွက်', icon: '📏' },
-  { id: 'sizing', label: 'လက်စွပ်/ကောက်', icon: '💍' },
   { id: 'takeReturn', label: 'အထည်ယူ/အပ်', icon: '📋' },
   { id: 'gem', label: 'စိန်/ကျောက်', icon: '💎' },
   { id: 'wax', label: 'ဖယောင်း', icon: '🕯️' },
   { id: 'ratiPrice', label: 'ရတီဈေး', icon: '💎' },
 ];
-
-// Ring size data from Python
-const RING_SIZES: Record<number, number> = {
-  1:13.1,2:13.4,3:13.7,4:14.0,5:14.3,6:14.6,7:15.0,8:15.3,9:15.6,10:15.9,
-  11:16.2,12:16.5,13:16.8,14:17.2,15:17.5,16:17.8,17:18.2,18:18.5,19:18.8,20:19.2,
-  21:19.5,22:19.8,23:20.2,24:20.5,25:20.8,26:21.2,27:21.5,28:21.8,29:22.2,30:22.5,
-};
-
-function mmToInchPae(mm: number): { inches: number; pae: number } {
-  if (mm <= 0) return { inches: 0, pae: 0 };
-  const totalInches = mm / 25.4;
-  const inches = Math.floor(totalInches);
-  const pae = Math.round((totalInches - inches) * 8 * 10) / 10;
-  return { inches, pae };
-}
 
 export function CalculatorScreen() {
   const [subMenu, setSubMenu] = useState<SubMenu>('goldToMoney');
@@ -323,10 +306,6 @@ export function CalculatorScreen() {
   const [targetInch, setTargetInch] = useState('');
   const [ratioVal, setRatioVal] = useState('');
 
-  // Sizing
-  const [sizingMode, setSizingMode] = useState<'ring' | 'bangle'>('ring');
-  const [ringSize, setRingSize] = useState(12);
-  const [bangleDiameter, setBangleDiameter] = useState('54');
 
   // Take/Return
   const [givenWeight, setGivenWeight] = useState<GoldWeight>(emptyWeight());
@@ -547,130 +526,6 @@ export function CalculatorScreen() {
                 <p className="text-2xl font-bold text-primary font-mono">{feet} ပေ {remIn} လက်မ</p>
                 <p className="text-sm text-muted-foreground font-mono">စုစုပေါင်း {totalIn} လက်မ</p>
               </ResultBox>
-            )}
-          </>
-        );
-      })()}
-
-      {/* ===== လက်စွပ်/လက်ကောက် (Sizing) ===== */}
-      {subMenu === 'sizing' && (() => {
-        const BANGLE_SIZES: { label: string; mm: number }[] = [
-          { label: '1.0', mm: 48 },
-          { label: '1.2', mm: 51 },
-          { label: '1.4', mm: 54 },
-          { label: '1.6', mm: 57 },
-          { label: '1.8', mm: 60 },
-          { label: '2.0', mm: 63.5 },
-        ];
-        const ringData = RING_SIZES[ringSize];
-        const circumference = ringData ? ringData * Math.PI : 0;
-        const ringInchPae = mmToInchPae(circumference);
-        const bMM = parseFloat(bangleDiameter) || 0;
-        const bCirc = bMM * Math.PI;
-        const bangleInchPae = mmToInchPae(bCirc);
-        
-        // Visual circle: scale diameter for mobile display
-        const displayDiameter = sizingMode === 'ring'
-          ? Math.min((ringData || 17) * 10, 220)
-          : Math.min(bMM * 2.5, 220);
-
-        return (
-          <>
-            <div className="flex gap-2">
-              {(['ring', 'bangle'] as const).map(m => (
-                <button key={m} onClick={() => setSizingMode(m)}
-                  className={`flex-1 py-2 text-sm rounded-lg transition-colors ${sizingMode === m ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground gold-ring'}`}>
-                  {m === 'ring' ? '💍 လက်စွပ်' : '📏 လက်ကောက်'}
-                </button>
-              ))}
-            </div>
-
-            {/* Visual circle display */}
-            <div className="flex flex-col items-center gap-3">
-              <div className="relative flex items-center justify-center" style={{ height: 240 }}>
-                <div
-                  className="rounded-full border-2 border-primary/80 transition-all duration-200"
-                  style={{
-                    width: displayDiameter,
-                    height: displayDiameter,
-                    boxShadow: '0 0 30px hsl(43 76% 52% / 0.15), inset 0 0 20px hsl(43 76% 52% / 0.05)',
-                  }}
-                />
-                <div className="absolute text-center">
-                  <p className="text-2xl font-bold text-primary font-mono">
-                    {sizingMode === 'ring' ? `${ringData || 0} mm` : `${bMM} mm`}
-                  </p>
-                  {sizingMode === 'ring' && (
-                    <p className="text-sm text-muted-foreground">Size {ringSize}</p>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {sizingMode === 'ring' && (
-              <>
-                <div className="bg-card rounded-xl p-4 gold-ring space-y-3">
-                  <label className="text-[10px] uppercase tracking-widest text-primary/60 font-medium">
-                    လက်တိုင်း နံပါတ်: {ringSize}
-                  </label>
-                  <input type="range" min={1} max={30} value={ringSize}
-                    onChange={(e) => setRingSize(parseInt(e.target.value))}
-                    className="w-full accent-primary" />
-                  <div className="flex justify-between text-[10px] text-muted-foreground font-mono">
-                    <span>1</span><span>30</span>
-                  </div>
-                </div>
-                {ringData && (
-                  <ResultBox title={`လက်တိုင်း နံပါတ် ${ringSize}`}>
-                    <p className="text-lg font-bold text-foreground">Diameter: {ringData} mm</p>
-                    <p className="text-2xl font-bold text-primary font-mono">
-                      {ringInchPae.inches} လက်မ {ringInchPae.pae} ပဲ
-                    </p>
-                  </ResultBox>
-                )}
-                {/* Size chart */}
-                <div className="bg-card rounded-xl p-3 gold-ring">
-                  <p className="text-xs text-muted-foreground uppercase tracking-widest mb-2">အရွယ်အစားဇယား</p>
-                  <div className="grid grid-cols-5 gap-1 text-center text-xs">
-                    {Object.entries(RING_SIZES).map(([s, d]) => (
-                      <div key={s} className={`py-1.5 rounded ${parseInt(s) === ringSize ? 'bg-primary text-primary-foreground font-bold' : 'bg-muted/30 text-muted-foreground'}`}>
-                        <div>{s}</div>
-                        <div className="text-[9px]">{d}mm</div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </>
-            )}
-
-            {sizingMode === 'bangle' && (
-              <>
-                <div className="bg-card rounded-xl p-4 gold-ring">
-                  <NumberInput value={bangleDiameter} onChange={setBangleDiameter} label="လက်ကောက် အချင်း (mm)" placeholder="54" />
-                </div>
-                {bMM > 0 && (
-                  <ResultBox title="လက်ကောက်အလျား">
-                    <p className="text-2xl font-bold text-primary font-mono">
-                      {bangleInchPae.inches} လက်မ {bangleInchPae.pae} ပဲ
-                    </p>
-                  </ResultBox>
-                )}
-                {/* Burmese bangle size chart */}
-                <div className="bg-card rounded-xl p-3 gold-ring">
-                  <p className="text-xs text-muted-foreground uppercase tracking-widest mb-2">မြန်မာ လက်ကောက် ဆိုဒ်ဇယား</p>
-                  <div className="grid grid-cols-3 gap-2 text-center text-xs">
-                    {BANGLE_SIZES.map((bs) => (
-                      <div key={bs.label}
-                        className={`py-2 rounded-lg ${Math.abs(bMM - bs.mm) < 2 ? 'bg-primary text-primary-foreground font-bold' : 'bg-muted/30 text-muted-foreground'}`}
-                        onClick={() => setBangleDiameter(String(bs.mm))}
-                      >
-                        <div className="font-bold">ဆိုဒ် {bs.label}</div>
-                        <div className="text-[10px]">{bs.mm} mm</div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </>
             )}
           </>
         );

@@ -153,13 +153,13 @@ export function CameraRingScanner({ onMeasure }: Props) {
     } else if (pixelsPerMm === null) {
       setMarkerBounds(null);
       setRadiusPx(null);
-      setError('Marker မရှိပါက ဘဏ်ကတ်၏ အကျယ် 85.6 mm ကို အသုံးပြု၍ Scale ချိန်နိုင်ပါသည်။ ဓာတ်ပုံပေါ်တွင် ကတ်အကျယ်၏ ဘယ်/ညာအစွန်းကို နှိပ်ပါ။');
+      setError('Marker မရှိပါက ဘဏ်ကတ်၏ အကျယ် 85.6 mm ကို အသုံးပြု၍ Scale ချိန်နိုင်ပါသည်။ ဓာတ်ပုံပေါ်တွင် ကတ်အလျား၏ အစွန်းနှစ်ဖက်ကို နှိပ်ပါ။');
       return;
     }
     const found = detectInnerCircle(image, point);
     if (found) {
       setRadiusPx(found.radius);
-      setConfidence(found.confidence * calibration.confidence);
+      setConfidence(found.confidence * (calibration?.confidence ?? 0.75));
       setManualRadius(false);
       setError('');
     } else {
@@ -179,7 +179,7 @@ export function CameraRingScanner({ onMeasure }: Props) {
     if (pixelsPerMm === null && markerBounds === null) {
       if (!referenceStart) {
         setReferenceStart(point);
-        setError('ဘဏ်ကတ်၏ ဆန့်ကျင်ဘက်အစွန်းကို ဒုတိယအကြိမ် နှိပ်ပါ (ကတ်အကျယ် 85.6 mm)။');
+        setError('ဘဏ်ကတ်၏ ဆန့်ကျင်ဘက်အစွန်းကို ဒုတိယအကြိမ် နှိပ်ပါ (ကတ်အလျား 85.6 mm)။');
         return;
       }
       const dx = (point.x - referenceStart.x) * image.naturalWidth;
@@ -187,7 +187,7 @@ export function CameraRingScanner({ onMeasure }: Props) {
       const distance = Math.hypot(dx, dy);
       if (distance < 30) {
         setReferenceStart(point);
-        setError('အမှတ်နှစ်ခု အလွန်နီးနေပါသည်။ ဘဏ်ကတ်အကျယ်တစ်လျှောက် အစွန်းနှစ်ဖက်ကို ရွေးပါ။');
+        setError('အမှတ်နှစ်ခု အလွန်နီးနေပါသည်။ ဘဏ်ကတ်အလျားတစ်လျှောက် အစွန်းနှစ်ဖက်ကို ရွေးပါ။');
         return;
       }
       setPixelsPerMm(distance / 85.6);
@@ -244,7 +244,7 @@ export function CameraRingScanner({ onMeasure }: Props) {
 
       {photoUrl && (
         <div className="space-y-2">
-          <p className="text-xs font-semibold">ဓာတ်ပုံကို Scan လုပ်ပါ။ Marker မတွေ့ပါက ဘဏ်ကတ်အကျယ် 85.6 mm ၏ အစွန်းနှစ်ဖက်ကို အရင်နှိပ်ပြီး၊ ထို့နောက် လက်စွပ်အတွင်းဝိုင်းအလယ်ကို နှိပ်ပါ။</p>
+          <p className="text-xs font-semibold">ဓာတ်ပုံကို Scan လုပ်ပါ။ Marker မတွေ့ပါက ဘဏ်ကတ်အလျား 85.6 mm ၏ အစွန်းနှစ်ဖက်ကို အရင်နှိပ်ပြီး၊ ထို့နောက် လက်စွပ်အတွင်းဝိုင်းအလယ်ကို နှိပ်ပါ။</p>
           <div className="relative">
             <img ref={photoRef} src={photoUrl} alt="Captured ring and calibration marker" onLoad={autoScan} onClick={scanAt} className="w-full rounded-lg" />
             {markerBounds && <div className="pointer-events-none absolute border-2 border-sky-500" style={{ left: `${markerBounds.left}%`, top: `${markerBounds.top}%`, width: `${markerBounds.right - markerBounds.left}%`, height: `${markerBounds.bottom - markerBounds.top}%` }} />}

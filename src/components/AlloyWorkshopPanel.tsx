@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { GoldMassInput } from '@/components/GoldMassInput';
 import { Save, Trash2, Download, Search, GitCompareArrows } from 'lucide-react';
 import { calculateGoldCopperSilverAlloy } from '@/lib/goldAlloyComposition';
 import { fromTotalPoints, type GramStandard } from '@/lib/goldUtils';
@@ -17,8 +18,8 @@ export function AlloyWorkshopPanel() {
   const [kyat, setKyat] = useState('1');
   const [weightPae, setWeightPae] = useState('0');
   const [goldPae, setGoldPae] = useState('16');
-  const [copper, setCopper] = useState('0.5');
-  const [silver, setSilver] = useState('0.5');
+  const [copper, setCopper] = useState(0.5);
+  const [silver, setSilver] = useState(0.5);
   const [standard, setStandard] = useState<GramStandard>('old');
   const [measured, setMeasured] = useState('');
   const [status, setStatus] = useState<AlloyTrialStatus>('draft');
@@ -54,7 +55,7 @@ export function AlloyWorkshopPanel() {
     if (!calculation) { window.alert('တွက်ချက်မှုအချက်အလက်များကို စစ်ဆေးပါ။'); return; }
     const assay = measured.trim() ? Number(measured) : null;
     try {
-      const trial=createAlloyTrial({name,status,goldWeight:fromTotalPoints((Number(kyat)*1280)+(Number(weightPae)*80)),goldPurityPae:Number(goldPae),copperGrams:Number(copper),silverGrams:Number(silver),gramStandard:standard,theoreticalPurityPae:calculation.finalPurityPae,measuredPurityPae:assay,observedColor:color,workCondition:condition,workability,processNotes,generalNotes:notes});
+      const trial=createAlloyTrial({name,status,goldWeight:fromTotalPoints((Number(kyat)*1280)+(Number(weightPae)*80)),goldPurityPae:Number(goldPae),copperGrams:copper,silverGrams:silver,gramStandard:standard,theoreticalPurityPae:calculation.finalPurityPae,measuredPurityPae:assay,observedColor:color,workCondition:condition,workability,processNotes,generalNotes:notes});
       persist([trial,...trials]); setName(''); setMeasured(''); setColor(''); setWorkability(''); setProcessNotes(''); setNotes(''); setStatus('draft');
     } catch (error) { window.alert(error instanceof Error ? error.message : 'မှတ်တမ်းမသိမ်းနိုင်ပါ။'); }
   };
@@ -64,8 +65,8 @@ export function AlloyWorkshopPanel() {
       <TrialField label="စမ်းသပ်မှုအမည်" value={name} onChange={setName} type="text" />
       <label className="space-y-1 text-xs"><span className="text-muted-foreground">မှတ်တမ်းအဆင့်</span><select value={status} onChange={e=>setStatus(e.target.value as AlloyTrialStatus)} className="w-full rounded-lg bg-muted p-2.5"><option value="draft">မစမ်းသပ်ရသေး</option><option value="tested">စမ်းသပ်ပြီး</option><option value="verified">Assay အတည်ပြုပြီး</option></select></label>
       <TrialField label="ရွှေ (ကျပ်သား)" value={kyat} onChange={setKyat}/><TrialField label="အပိုပဲ (0–15.99)" value={weightPae} onChange={setWeightPae}/>
-      <TrialField label="ရွှေပဲရည် (0–16)" value={goldPae} onChange={setGoldPae}/><TrialField label="ကြေးနီ (g)" value={copper} onChange={setCopper} step="0.001"/>
-      <TrialField label="ငွေ (g)" value={silver} onChange={setSilver} step="0.001"/><TrialField label="Assay တိုင်းတာပဲရည် (မရှိလျှင်ချန်)" value={measured} onChange={setMeasured}/>
+      <TrialField label="ရွှေပဲရည် (0–16)" value={goldPae} onChange={setGoldPae}/><GoldMassInput label="ကြေးနီအလေးချိန်" valueGrams={copper} onChange={setCopper} gramStandard={standard} showStandardSelect={false}/>
+      <GoldMassInput label="ငွေအလေးချိန်" valueGrams={silver} onChange={setSilver} gramStandard={standard} showStandardSelect={false}/><TrialField label="Assay တိုင်းတာပဲရည် (မရှိလျှင်ချန်)" value={measured} onChange={setMeasured}/>
     </div>
     <label className="block space-y-1 text-xs"><span className="text-muted-foreground">ကျပ်သားဂရမ်စံနှုန်း</span><select value={standard} onChange={e=>setStandard(e.target.value as GramStandard)} className="w-full rounded-lg bg-muted p-2.5"><option value="old">16.606 g</option><option value="new">16.329 g</option></select></label>
     {calculation && <div className="rounded-lg bg-muted/50 p-3 text-xs space-y-1"><p>သီအိုရီပဲရည် — <strong className="font-mono text-primary">{calculation.finalPurityPae.toFixed(4)} ပဲ</strong></p><p>စုစုပေါင်း — {calculation.totalMassGrams.toFixed(4)} g</p><p>ကြေးနီ {calculation.copperPercent.toFixed(2)}% · ငွေ {calculation.silverPercent.toFixed(2)}% · ရွှေ {calculation.goldPercent.toFixed(2)}%</p></div>}
@@ -91,7 +92,7 @@ export function AlloyWorkshopPanel() {
         <p className="font-mono text-xs">သီအိုရီ {t.theoreticalPurityPae.toFixed(4)} ပဲ · {t.copperGrams}g ကြေးနီ · {t.silverGrams}g ငွေ</p>
         <p className="text-xs">Assay — {t.measuredPurityPae===null?'မတိုင်းရသေး':t.measuredPurityPae.toFixed(4)+' ပဲ'}{compareAssay(t)!==null && <span className="ml-2 text-muted-foreground">ကွာခြားချက် {compareAssay(t)!.toFixed(4)} ပဲ</span>}</p>
         {(t.observedColor||t.workability||t.processNotes||t.generalNotes)&&<p className="text-[11px] text-muted-foreground">{[t.observedColor,t.workability,t.processNotes,t.generalNotes].filter(Boolean).join(' · ')}</p>}
-        <button type="button" onClick={()=>{setName(t.name+' (ပြန်စမ်း)');setKyat(String(t.goldWeight.kyat));setWeightPae(String(t.goldWeight.pae));setGoldPae(String(t.goldPurityPae));setCopper(String(t.copperGrams));setSilver(String(t.silverGrams));setStandard(t.gramStandard);setMeasured('');setStatus('draft');setColor('');setWorkability('');setProcessNotes('');setNotes('');}} className="rounded-lg bg-muted px-3 py-2 text-xs font-medium">ဤစပ်နည်းကို ပြန်အသုံးပြုမည်</button>
+        <button type="button" onClick={()=>{setName(t.name+' (ပြန်စမ်း)');setKyat(String(t.goldWeight.kyat));setWeightPae(String(t.goldWeight.pae));setGoldPae(String(t.goldPurityPae));setCopper(t.copperGrams);setSilver(t.silverGrams);setStandard(t.gramStandard);setMeasured('');setStatus('draft');setColor('');setWorkability('');setProcessNotes('');setNotes('');}} className="rounded-lg bg-muted px-3 py-2 text-xs font-medium">ဤစပ်နည်းကို ပြန်အသုံးပြုမည်</button>
       </article>)}
     </div>
     <p className="text-[10px] leading-relaxed text-amber-600">သတိပြုရန် — သီအိုရီပဲရည်သည် mass-balance တွက်ချက်မှုသာဖြစ်သည်။ Assay မတိုင်းရသေးသော စပ်နည်းကို အတည်ပြုစံနှုန်းအဖြစ် မသတ်မှတ်ပါ။ ဤမှတ်တမ်းများသည် လက်ရှိဖုန်း/Browser ၏ local storage ထဲတွင်သာ သိမ်းထားသည်။</p>

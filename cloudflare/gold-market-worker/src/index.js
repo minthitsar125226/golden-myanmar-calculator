@@ -77,11 +77,9 @@ async function fetchDomesticQuote(env) {
 
 async function fetchInternationalQuote(env) {
   if (!env.GOLDAPI_API_KEY) throw new Error("GOLDAPI_API_KEY secret is not configured.");
-  const url = new URL(GOLDAPI_URL);
-  url.searchParams.set("x-api-key", env.GOLDAPI_API_KEY);
-  const response = await fetch(url, {
+  const response = await fetch(GOLDAPI_URL, {
     method: "GET",
-    headers: { Accept: "application/json" },
+    headers: { Accept: "application/json", "x-api-key": env.GOLDAPI_API_KEY },
     signal: AbortSignal.timeout(15_000),
   });
   if (!response.ok) throw new Error(`GoldAPI.net request failed with HTTP ${response.status}.`);

@@ -33,18 +33,18 @@ describe('SizingScreen measurement integration', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Imperial (in)' }));
     expect(screen.getByText('17.300 mm')).toBeInTheDocument();
   });
-  it('shows Myanmar Asian size and all Myanmar ruler subdivisions with international units', () => {
+  it('shows Myanmar MM size and all Myanmar ruler subdivisions with international units', () => {
     render(<SizingScreen />);
-    expect(screen.getByText('Asian / မြန်မာသုံး 14')).toBeInTheDocument();
+    expect(screen.getByText('မြန်မာ MM Size 14')).toBeInTheDocument();
     expect(screen.getByText('အတိုင်းအတာအားလုံး')).toBeInTheDocument();
     expect(screen.getByText(/လက်မ.*ပဲ.*ပြား/)).toBeInTheDocument();
   });
 
-  it('selects a Myanmar Asian ring size and recalculates the physical dimensions', () => {
+  it('selects a Myanmar MM ring size and recalculates the physical dimensions', () => {
     render(<SizingScreen />);
-    fireEvent.click(screen.getByRole('button', { name: /Asian 16/ }));
-    expect(screen.getByText('18.144 mm')).toBeInTheDocument();
-    expect(screen.getByText('Asian / မြန်မာသုံး 16')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /MM 16/ }));
+    expect(screen.getByText('17.830 mm')).toBeInTheDocument();
+    expect(screen.getByText('မြန်မာ MM Size 16')).toBeInTheDocument();
   });
 
   it('requires screen calibration before confirming the phone ring gauge', () => {

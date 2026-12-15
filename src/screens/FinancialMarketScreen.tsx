@@ -5,17 +5,22 @@ import { AppFooter } from '@/components/AppFooter';
 type Currency = { code: string; name: string; rate: number };
 type FxPayload = { source: string; source_url: string; updated_at: string; usd_reference_mmk: number | null; currencies: Currency[] };
 type GoldQuote = { series: { code: string }; quote: { recorded_at: string; buy: string; sell: string }; stale?: boolean };
-type GoldPayload = { data?: GoldQuote[] | { data?: GoldQuote[] } };\ntype Commodity = { symbol: string; name: string; price: number; currency: string; unit: string; updated_at: string; stale: boolean; delayed_minutes: number };\ntype CommodityPayload = { source: string; updated_at: string; data: Commodity[] };
+type GoldPayload = { data?: GoldQuote[] | { data?: GoldQuote[] } };
+type Commodity = { symbol: string; name: string; price: number; currency: string; unit: string; updated_at: string; stale: boolean; delayed_minutes: number };
+type CommodityPayload = { source: string; updated_at: string; data: Commodity[] };
 
 const API_BASE = (import.meta.env.VITE_GOLD_MARKET_API_URL || 'https://gold-market-api.minthitsaraung06.workers.dev/api/market-prices/gold').replace(/\/api\/market-prices\/gold\/?$/, '');
 const FX_URL = API_BASE + '/api/financial-market/currencies';
-const GOLD_URL = API_BASE + '/api/market-prices/gold';\nconst COMMODITIES_URL = API_BASE + '/api/financial-market/commodities';
+const GOLD_URL = API_BASE + '/api/market-prices/gold';
+const COMMODITIES_URL = API_BASE + '/api/financial-market/commodities';
 const fmt = (n: number, d = 2) => new Intl.NumberFormat('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }).format(n);
 function cache<T>(key: string): T | null { try { const s = localStorage.getItem(key); return s ? JSON.parse(s) as T : null; } catch { return null; } }
 
 export function FinancialMarketScreen() {
   const [fx, setFx] = useState<FxPayload | null>(() => cache<FxPayload>('financial-market-cbm-v1'));
-  const [gold, setGold] = useState<GoldQuote | null>(() => cache<GoldQuote>('financial-market-gold-v1'));\n  const [commodities, setCommodities] = useState<Commodity[]>(() => cache<CommodityPayload>('financial-market-commodities-v1')?.data || []);\n  const [commodityError, setCommodityError] = useState('');
+  const [gold, setGold] = useState<GoldQuote | null>(() => cache<GoldQuote>('financial-market-gold-v1'));
+  const [commodities, setCommodities] = useState<Commodity[]>(() => cache<CommodityPayload>('financial-market-commodities-v1')?.data || []);
+  const [commodityError, setCommodityError] = useState('');
   const [loading, setLoading] = useState(!fx);
   const [error, setError] = useState('');
   const [goldError, setGoldError] = useState('');
@@ -27,13 +32,19 @@ export function FinancialMarketScreen() {
     setLoading(true); setError('');
     const results = await Promise.allSettled([
       fetch(FX_URL, { cache: 'no-store' }).then(async r => { if (!r.ok) throw new Error('CBM FX HTTP ' + r.status); return await r.json() as FxPayload; }),
-      fetch(GOLD_URL, { cache: 'no-store' }).then(async r => { if (!r.ok) throw new Error('Gold API HTTP ' + r.status); return await r.json() as GoldPayload; }),\n      fetch(COMMODITIES_URL, { cache: 'no-store' }).then(async r => { if (!r.ok) throw new Error('Commodity API HTTP ' + r.status); return await r.json() as CommodityPayload; }),
+      fetch(GOLD_URL, { cache: 'no-store' }).then(async r => { if (!r.ok) throw new Error('Gold API HTTP ' + r.status); return await r.json() as GoldPayload; }),
+      fetch(COMMODITIES_URL, { cache: 'no-store' }).then(async r => { if (!r.ok) throw new Error('Commodity API HTTP ' + r.status); return await r.json() as CommodityPayload; }),
     ]);
     const f = results[0];
     if (f.status === 'fulfilled' && Array.isArray(f.value.currencies)) {
       setFx(f.value); try { localStorage.setItem('financial-market-cbm-v1', JSON.stringify(f.value)); } catch { /* cache optional */ }
     } else setError(f.status === 'rejected' ? String(f.reason) : 'CBM ဒေတာပုံစံ မမှန်ပါ။');
-    const c = results[2];\n    if (c.status === 'fulfilled' && Array.isArray(c.value.data)) {\n      setCommodities(c.value.data); setCommodityError('');\n      try { localStorage.setItem('financial-market-commodities-v1', JSON.stringify(c.value)); } catch { /* cache optional */ }\n    } else setCommodityError('GoldPrice.dev commodity feed မရရှိသေးပါ။');\n    const g = results[1];
+    const c = results[2];
+    if (c.status === 'fulfilled' && Array.isArray(c.value.data)) {
+      setCommodities(c.value.data); setCommodityError('');
+      try { localStorage.setItem('financial-market-commodities-v1', JSON.stringify(c.value)); } catch { /* cache optional */ }
+    } else setCommodityError('GoldPrice.dev commodity feed မရရှိသေးပါ။');
+    const g = results[1];
     if (g.status === 'fulfilled') {
       const rows = Array.isArray(g.value.data) ? g.value.data : g.value.data?.data;
       const q = rows?.find(x => x.series?.code === 'XAU/USD') || null;

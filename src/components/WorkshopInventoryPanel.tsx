@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Download, PackagePlus, ArrowDownToLine, ArrowUpFromLine } from 'lucide-react';
 import {
   appendInventoryTransaction, exportInventoryCsv, inventoryBalance,
@@ -20,6 +20,11 @@ function readInventory(): InventoryTransaction[] {
 }
 export function WorkshopInventoryPanel() {
   const [transactions, setTransactions] = useState<InventoryTransaction[]>(readInventory);
+  useEffect(() => {
+    const refresh = () => setTransactions(readInventory());
+    window.addEventListener('workshop-inventory-updated', refresh);
+    return () => window.removeEventListener('workshop-inventory-updated', refresh);
+  }, []);
   const [material, setMaterial] = useState<InventoryMaterial>('gold');
   const [movement, setMovement] = useState<InventoryMovement>('purchase');
   const [quantity, setQuantity] = useState('1');
@@ -33,6 +38,7 @@ export function WorkshopInventoryPanel() {
     try {
       localStorage.setItem(WORKSHOP_INVENTORY_STORAGE_KEY, JSON.stringify(next));
       setTransactions(next);
+      window.dispatchEvent(new Event('workshop-inventory-updated'));
     } catch { window.alert('ကုန်ကြမ်းစာရင်း သိမ်းဆည်းမရပါ။ ဖုန်းသိုလှောင်မှုကို စစ်ဆေးပါ။'); }
   };
   const save = () => {

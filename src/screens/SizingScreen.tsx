@@ -20,21 +20,40 @@ const RING_SIZES = [
   { size: 12, mm: 21.4 }, { size: 13, mm: 22.2 },
 ] as const;
 
-// Myanmar jewellery retailers publish Asian numeric sizes, but local charts vary.
-// This chart uses a Myanmar retailer's published circumference table (mm).
-const MYANMAR_ASIAN_SIZES = [
-  { size: 4, circumferenceMm: 44.2 }, { size: 5, circumferenceMm: 44.8 },
-  { size: 6, circumferenceMm: 46.1 }, { size: 7, circumferenceMm: 46.8 },
-  { size: 8, circumferenceMm: 48.0 }, { size: 9, circumferenceMm: 49.3 },
-  { size: 10, circumferenceMm: 50.6 }, { size: 11, circumferenceMm: 51.9 },
-  { size: 12, circumferenceMm: 52.5 }, { size: 13, circumferenceMm: 53.1 },
-  { size: 14, circumferenceMm: 54.4 }, { size: 15, circumferenceMm: 55.7 },
-  { size: 16, circumferenceMm: 57.0 }, { size: 17, circumferenceMm: 58.3 },
-  { size: 18, circumferenceMm: 59.5 }, { size: 19, circumferenceMm: 60.8 },
-  { size: 20, circumferenceMm: 62.1 }, { size: 21, circumferenceMm: 62.7 },
-  { size: 22, circumferenceMm: 63.4 }, { size: 23, circumferenceMm: 64.6 },
-  { size: 24, circumferenceMm: 65.9 }, { size: 25, circumferenceMm: 67.2 },
-  { size: 26, circumferenceMm: 68.5 },
+// Myanmar MM Size chart published by U Hton Goldsmith & Jewellery.
+const MYANMAR_RING_SIZES = [
+  { size: 1, diameterMm: 13.05, circumferenceMm: 40.84 },
+  { size: 2, diameterMm: 13.37, circumferenceMm: 42.13 },
+  { size: 3, diameterMm: 13.69, circumferenceMm: 43.45 },
+  { size: 4, diameterMm: 14.01, circumferenceMm: 44.14 },
+  { size: 5, diameterMm: 14.32, circumferenceMm: 45.11 },
+  { size: 6, diameterMm: 14.64, circumferenceMm: 46.02 },
+  { size: 7, diameterMm: 14.96, circumferenceMm: 46.68 },
+  { size: 8, diameterMm: 15.28, circumferenceMm: 48.00 },
+  { size: 9, diameterMm: 15.60, circumferenceMm: 49.32 },
+  { size: 10, diameterMm: 15.92, circumferenceMm: 50.58 },
+  { size: 11, diameterMm: 16.23, circumferenceMm: 51.21 },
+  { size: 12, diameterMm: 16.55, circumferenceMm: 52.50 },
+  { size: 13, diameterMm: 16.87, circumferenceMm: 53.16 },
+  { size: 14, diameterMm: 17.19, circumferenceMm: 54.51 },
+  { size: 15, diameterMm: 17.56, circumferenceMm: 55.76 },
+  { size: 16, diameterMm: 17.83, circumferenceMm: 56.45 },
+  { size: 17, diameterMm: 18.14, circumferenceMm: 57.15 },
+  { size: 18, diameterMm: 18.46, circumferenceMm: 58.21 },
+  { size: 19, diameterMm: 18.78, circumferenceMm: 59.06 },
+  { size: 20, diameterMm: 19.10, circumferenceMm: 60.00 },
+  { size: 21, diameterMm: 19.42, circumferenceMm: 61.29 },
+  { size: 22, diameterMm: 19.74, circumferenceMm: 62.33 },
+  { size: 23, diameterMm: 20.05, circumferenceMm: 63.46 },
+  { size: 24, diameterMm: 20.37, circumferenceMm: 64.21 },
+  { size: 25, diameterMm: 20.69, circumferenceMm: 65.22 },
+  { size: 26, diameterMm: 21.01, circumferenceMm: 66.22 },
+  { size: 27, diameterMm: 21.33, circumferenceMm: 67.51 },
+  { size: 28, diameterMm: 21.65, circumferenceMm: 68.14 },
+  { size: 29, diameterMm: 21.96, circumferenceMm: 69.43 },
+  { size: 30, diameterMm: 22.28, circumferenceMm: 70.15 },
+  { size: 31, diameterMm: 22.60, circumferenceMm: 71.00 },
+  { size: 32, diameterMm: 22.92, circumferenceMm: 72.00 },
 ] as const;
 
 const initialRuler: MyanmarRulerLength = { feet: 0, inches: 0, pae: 0, pyar: 0 };
@@ -57,7 +76,7 @@ function closestRingSize(diameterMm: number) {
 }
 
 function closestMyanmarSize(circumferenceMm: number) {
-  return MYANMAR_ASIAN_SIZES.reduce((best, current) =>
+  return MYANMAR_RING_SIZES.reduce((best, current) =>
     Math.abs(current.circumferenceMm - circumferenceMm) < Math.abs(best.circumferenceMm - circumferenceMm) ? current : best
   );
 }
@@ -249,9 +268,9 @@ export function SizingScreen() {
               <div className="rounded-lg bg-primary/10 p-3">
                 <p className="text-xs text-muted-foreground">US Size / မြန်မာဈေးကွက်သုံး Asian Size</p>
                 <p className="text-2xl font-bold text-primary">US {result.ringSize.size}</p>
-                <p className="text-lg font-bold text-foreground">Asian / မြန်မာသုံး {result.myanmarSize.size}</p>
+                <p className="text-lg font-bold text-foreground">မြန်မာ MM Size {result.myanmarSize.size}</p>
                 <p className="mt-1 text-sm font-semibold text-foreground">ISO 8653: {result.isoSize} mm</p>
-                <p className="text-[10px] text-muted-foreground">ISO အရွယ်အစားသည် အတွင်းပတ်လည်အရှည် (mm) ကို အခြေခံသည်။ US ဇယားပါ အချင်း {result.ringSize.mm.toFixed(1)} mm နှင့် Asian ဇယားပါ ပတ်လည် {result.myanmarSize.circumferenceMm.toFixed(1)} mm တို့သည် အနီးစပ်ဆုံး size များသာဖြစ်သည်။</p>
+                <p className="text-[10px] text-muted-foreground">ISO အရွယ်အစားသည် အတွင်းပတ်လည်အရှည် (mm) ကို အခြေခံသည်။ US ဇယားပါ အချင်း {result.ringSize.mm.toFixed(1)} mm နှင့် မြန်မာ MM ဇယားပါ ပတ်လည် {result.myanmarSize.circumferenceMm.toFixed(2)} mm တို့သည် အနီးစပ်ဆုံး size များသာဖြစ်သည်။</p>
               </div>
             ) : (
               <div className="rounded-lg bg-primary/10 p-3">
@@ -274,13 +293,13 @@ export function SizingScreen() {
               </div>
             </section>
             <section className="rounded-xl bg-card p-4">
-              <p className="mb-2 text-xs font-semibold text-primary">မြန်မာဈေးကွက်သုံး Asian Size ဇယား — ရွေးချယ်ရန်</p>
-              <p className="mb-3 text-[10px] text-muted-foreground">ဆိုင်အလိုက် size chart ကွာနိုင်သည်။ ရွေးချယ်ပါက သက်ဆိုင်ရာပတ်လည်အရှည်မှ အချင်းကို ပြန်တွက်ပေးမည်။</p>
+              <p className="mb-2 text-xs font-semibold text-primary">မြန်မာ MM Size ဇယား — ရွေးချယ်ရန်</p>
+              <p className="mb-3 text-[10px] text-muted-foreground">ဦးထုံရွှေပန်းထိမ်၏ ထုတ်ပြန်ထားသော MM Size ဇယား။ ရွေးချယ်ပါက ဇယားပါ အတွင်းအချင်းဖြင့် တွက်ချက်ပေးမည်။</p>
               <div className="grid grid-cols-2 gap-1">
-                {MYANMAR_ASIAN_SIZES.map(item => <button key={item.size} type="button"
-                  onClick={() => { setMetricValue((item.circumferenceMm / Math.PI).toFixed(3)); setSystem('metric'); setKind('diameter'); }}
+                {MYANMAR_RING_SIZES.map(item => <button key={item.size} type="button"
+                  onClick={() => { setMetricValue(item.diameterMm.toFixed(2)); setSystem('metric'); setKind('diameter'); }}
                   className={`flex justify-between rounded-lg px-3 py-1.5 text-xs font-mono ${result.myanmarSize.size === item.size ? 'bg-primary/15 text-primary' : 'text-muted-foreground'}`}>
-                  <span>Asian {item.size}</span><span>{item.circumferenceMm.toFixed(1)} mm</span>
+                  <span>MM {item.size}</span><span>{item.diameterMm.toFixed(2)} mm</span>
                 </button>)}
               </div>
             </section>

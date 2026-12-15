@@ -249,8 +249,10 @@ export function CalculatorScreen() {
     setQuoteError('');
     try {
       const response = await fetch(GOLD_MARKET_API_URL, {
-        method: 'GET',
-        headers: { Accept: 'application/json' },
+        // POST asks the Worker to refresh its cached SetLive domestic quote
+        // when the snapshot is absent or at least four hours old.
+        method: 'POST',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
         cache: 'no-store',
       });
       const payload = await response.json() as GoldMarketPayload;

@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { AlloyProcessPanel } from '@/components/AlloyProcessPanel';
 import { formatMassWithMyanmar, type GramStandard } from '@/lib/goldUtils';
 import {
   calculateHollowTubeMass,
@@ -229,8 +228,6 @@ export function JewelleryEngineeringPanel() {
           <p className="text-[11px] leading-relaxed text-muted-foreground">အခေါင်းထည်ကို အထူတစ်လျှောက် တူညီပြီး အတွင်း/အပြင်မျက်နှာပြင် စက်ဝိုင်းပုံရှိသော ပိုက်ပုံစံဟု ယူဆထားသည်။ အဆုံးပိတ်၊ အဖုံး၊ solder နှင့် အတွင်းအထောက်အကူများ မပါဝင်ပါ။</p>
         )}
       </div>
-
-      <AlloyProcessPanel />
 
       <p className="text-[10px] leading-relaxed text-muted-foreground">
         သတိပြုရန် — Density ကို အသုံးပြုမည့် သတ္တုစပ်၏ အမှန်တကယ်တန်ဖိုးဖြင့် ထည့်ပါ။ ရွှေသန့်စင်မှုအဆင့်တူသော်လည်း alloy ဖွဲ့စည်းမှုကြောင့် Density ကွာနိုင်သည်။

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ClipboardList, Play, CheckCircle2, Plus, PackageCheck } from 'lucide-react';
 import {
   appendInventoryTransaction, inventoryBalance, parseInventoryTransactions,
@@ -20,6 +20,15 @@ function readTransactions(): InventoryTransaction[] {
 export function WorkshopJobOrderPanel() {
   const [orders, setOrders] = useState<WorkshopJobOrder[]>(readOrders);
   const [transactions, setTransactions] = useState<InventoryTransaction[]>(readTransactions);
+  useEffect(() => {
+    const refresh = () => setTransactions(readTransactions());
+    window.addEventListener('workshop-inventory-updated', refresh);
+    window.addEventListener('storage', refresh);
+    return () => {
+      window.removeEventListener('workshop-inventory-updated', refresh);
+      window.removeEventListener('storage', refresh);
+    };
+  }, []);
   const [title, setTitle] = useState('');
   const [productType, setProductType] = useState('');
   const [customerReference, setCustomerReference] = useState('');
@@ -68,6 +77,7 @@ export function WorkshopJobOrderPanel() {
       });
       localStorage.setItem(WORKSHOP_INVENTORY_STORAGE_KEY, JSON.stringify(next));
       setTransactions(next);
+      window.dispatchEvent(new Event('workshop-inventory-updated'));
       setQuantity('');
     } catch (error) { window.alert(error instanceof Error ? error.message : 'ကုန်ကြမ်းစာရင်း မသိမ်းနိုင်ပါ။'); }
   };

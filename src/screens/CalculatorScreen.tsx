@@ -309,7 +309,6 @@ export function CalculatorScreen() {
                   </select>
                 </div>
               </div>
-            </div>
             <div className="bg-card rounded-xl p-4 gold-ring">
               <GoldWeightInput value={gtmWeight} onChange={setGtmWeight} label="ရွှေအလေးချိန်" />
             </div>
@@ -349,7 +348,6 @@ export function CalculatorScreen() {
                     {[16, 15, 14.2, 14, 13, 12].map(v => <option key={v} value={v}>{v}</option>)}
                   </select>
                 </div>
-              </div>
               <div className="space-y-2">
                 <div className="flex items-center gap-3">
                   <input type="checkbox" checked={useWaste} onChange={(e) => setUseWaste(e.target.checked)} className="accent-primary w-4 h-4" />

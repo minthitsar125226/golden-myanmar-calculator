@@ -1,6 +1,8 @@
 const CACHE_KEY = "latest-gold-market-quotes-v1";
 const SETLIVE_URL = "https://setlive.myanmarnode.com/api/v1/market-prices/gold";
 const GOLDAPI_URL = "https://app.goldapi.net/price/XAU/USD";
+const CBM_FX_URL = "https://forex.cbm.gov.mm/api/latest";
+const CBM_CURRENCIES_URL = "https://forex.cbm.gov.mm/api/currencies";
 const ALLOWED_CRONS = new Set(["30 2 * * *", "30 6 * * *", "30 10 * * *"]);
 
 function json(data, status = 200, headers = {}) {
@@ -156,6 +158,38 @@ export default {
         timezone: "Asia/Yangon",
       });
     }
+    if (url.pathname === "/api/financial-market/currencies") {
+      try {
+        const [ratesResponse, namesResponse] = await Promise.all([
+          fetch(CBM_FX_URL, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(12_000) }),
+          fetch(CBM_CURRENCIES_URL, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(12_000) }),
+        ]);
+        if (!ratesResponse.ok || !namesResponse.ok) {
+          throw new Error("CBM FX API request failed (rates: HTTP " + ratesResponse.status + ", currencies: HTTP " + namesResponse.status + ").");
+        }
+        const [ratesPayload, namesPayload] = await Promise.all([ratesResponse.json(), namesResponse.json()]);
+        if (!ratesPayload?.rates || typeof ratesPayload.rates !== "object") throw new Error("CBM FX API returned an invalid rates payload.");
+        const currencies = Object.entries(ratesPayload.rates)
+          .filter(([code, value]) => /^[A-Z]{3}$/.test(code) && Number.isFinite(Number(value)) && Number(value) > 0)
+          .map(([code, value]) => ({ code, name: namesPayload?.currencies?.[code] || code, rate: Number(value) }))
+          .sort((a, b) => a.code.localeCompare(b.code));
+        return json({
+          source: "Central Bank of Myanmar",
+          source_url: "https://forex.cbm.gov.mm/",
+          description: ratesPayload.description || "Official daily reference rates",
+          updated_at: ratesPayload.timestamp ? new Date(Number(ratesPayload.timestamp) * 1000).toISOString() : new Date().toISOString(),
+          base: "MMK",
+          usd_reference_mmk: Number(ratesPayload.rates.USD) || null,
+          currencies,
+          indicative_only: true,
+        }, 200, { "Cache-Control": "public, max-age=3600, s-maxage=3600" });
+      } catch (error) {
+        const diagnostic = error instanceof Error ? error.message : String(error);
+        console.error("CBM currency feed failed:", diagnostic);
+        return json({ result: 0, message: "CBM ငွေလဲနှုန်း ဒေတာရယူမရပါ။", diagnostic }, 502);
+      }
+    }
+
     if (url.pathname !== "/api/market-prices/gold") return json({ message: "Not found." }, 404);
 
     let cached = await env.GOLD_MARKET_KV.get(CACHE_KEY);

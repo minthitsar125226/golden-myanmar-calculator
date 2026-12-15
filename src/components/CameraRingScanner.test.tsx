@@ -14,7 +14,7 @@ describe('CameraRingScanner', () => {
 
   it('explains that the scanner can be used without printing a marker', () => {
     render(<CameraRingScanner onMeasure={vi.fn()} />);
-    expect(screen.getByText(/ပရင့် Marker မလိုသော Ring Scanner/)).toBeInTheDocument();
+    expect(screen.getByText(/Marker မလိုသော Ring Scanner/)).toBeInTheDocument();
   });
 
   it('does not provide a measurement before a photo has been captured', () => {

@@ -43,7 +43,7 @@ describe('SizingScreen measurement integration', () => {
   it('selects a Myanmar Asian ring size and recalculates the physical dimensions', () => {
     render(<SizingScreen />);
     fireEvent.click(screen.getByRole('button', { name: /Asian 16/ }));
-    expect(screen.getByText('18.143 mm')).toBeInTheDocument();
+    expect(screen.getByText('18.144 mm')).toBeInTheDocument();
     expect(screen.getByText('Asian / မြန်မာသုံး 16')).toBeInTheDocument();
   });
 

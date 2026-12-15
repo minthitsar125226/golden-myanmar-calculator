@@ -34,3 +34,4 @@ The Worker validates both providers before replacing the combined snapshot. If e
 - GoldAPI.net documentation: https://www.goldapi.net/docs
 
 Confirm provider plan, usage terms and attribution requirements before production release. All quotes are indicative and may differ from actual shop transaction prices.
+\n\n## Financial Market currency endpoint\n\n`GET /api/financial-market/currencies` proxies the public Central Bank of Myanmar daily reference-rate API and its currency-name list. It returns MMK reference rates, source, and published timestamp. These are not bank-customer or street-market buy/sell quotes. Source: https://forex.cbm.gov.mm/api/\n

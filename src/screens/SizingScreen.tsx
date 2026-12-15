@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react';
 import { JewelleryEngineeringPanel } from '@/components/JewelleryEngineeringPanel';
+import { PhoneRingSizer } from '@/components/PhoneRingSizer';
 import {
   formatLength,
   lengthToNanometres,
   myanmarRulerToNanometres,
+  nanometresToMyanmarRuler,
   type MyanmarRulerLength,
 } from '@/lib/measurementUnits';
 
@@ -16,6 +18,23 @@ const RING_SIZES = [
   { size: 6, mm: 16.5 }, { size: 7, mm: 17.3 }, { size: 8, mm: 18.1 },
   { size: 9, mm: 19.0 }, { size: 10, mm: 19.8 }, { size: 11, mm: 20.6 },
   { size: 12, mm: 21.4 }, { size: 13, mm: 22.2 },
+] as const;
+
+// Myanmar jewellery retailers publish Asian numeric sizes, but local charts vary.
+// This chart uses a Myanmar retailer's published circumference table (mm).
+const MYANMAR_ASIAN_SIZES = [
+  { size: 4, circumferenceMm: 44.2 }, { size: 5, circumferenceMm: 44.8 },
+  { size: 6, circumferenceMm: 46.1 }, { size: 7, circumferenceMm: 46.8 },
+  { size: 8, circumferenceMm: 48.0 }, { size: 9, circumferenceMm: 49.3 },
+  { size: 10, circumferenceMm: 50.6 }, { size: 11, circumferenceMm: 51.9 },
+  { size: 12, circumferenceMm: 52.5 }, { size: 13, circumferenceMm: 53.1 },
+  { size: 14, circumferenceMm: 54.4 }, { size: 15, circumferenceMm: 55.7 },
+  { size: 16, circumferenceMm: 57.0 }, { size: 17, circumferenceMm: 58.3 },
+  { size: 18, circumferenceMm: 59.5 }, { size: 19, circumferenceMm: 60.8 },
+  { size: 20, circumferenceMm: 62.1 }, { size: 21, circumferenceMm: 62.7 },
+  { size: 22, circumferenceMm: 63.4 }, { size: 23, circumferenceMm: 64.6 },
+  { size: 24, circumferenceMm: 65.9 }, { size: 25, circumferenceMm: 67.2 },
+  { size: 26, circumferenceMm: 68.5 },
 ] as const;
 
 const initialRuler: MyanmarRulerLength = { feet: 0, inches: 0, pae: 0, pyar: 0 };
@@ -34,6 +53,12 @@ function roundedNanometres(value: number): bigint {
 function closestRingSize(diameterMm: number) {
   return RING_SIZES.reduce((best, current) =>
     Math.abs(current.mm - diameterMm) < Math.abs(best.mm - diameterMm) ? current : best
+  );
+}
+
+function closestMyanmarSize(circumferenceMm: number) {
+  return MYANMAR_ASIAN_SIZES.reduce((best, current) =>
+    Math.abs(current.circumferenceMm - circumferenceMm) < Math.abs(best.circumferenceMm - circumferenceMm) ? current : best
   );
 }
 
@@ -72,8 +97,10 @@ export function SizingScreen() {
       diameterMm,
       circumferenceMm,
       ringSize: closestRingSize(diameterMm),
+      myanmarSize: closestMyanmarSize(circumferenceMm),
+      rulerDiameter: nanometresToMyanmarRuler(diameterNm).ruler,
+      rulerCircumference: nanometresToMyanmarRuler(circumferenceNm).ruler,
       isoSize: Math.round(circumferenceMm),
-      rulerDiameter: formatLength(diameterNm, 'mm', 6),
     };
   }, [inputNanometres, kind]);
 
@@ -203,12 +230,27 @@ export function SizingScreen() {
                 <p className="text-[10px] text-muted-foreground">{formatLength(result.circumferenceNm, 'in', 4)} in</p>
               </div>
             </div>
+            <div className="rounded-lg bg-muted/40 p-3 space-y-2">
+              <p className="text-xs font-semibold text-primary">အတိုင်းအတာအားလုံး</p>
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <p>အချင်း (cm) <strong className="block font-mono">{formatLength(result.diameterNm, 'cm', 4)} cm</strong></p>
+                <p>အချင်း (inch) <strong className="block font-mono">{formatLength(result.diameterNm, 'in', 4)} in</strong></p>
+                <p>ပတ်လည် (cm) <strong className="block font-mono">{formatLength(result.circumferenceNm, 'cm', 4)} cm</strong></p>
+                <p>ပတ်လည် (inch) <strong className="block font-mono">{formatLength(result.circumferenceNm, 'in', 4)} in</strong></p>
+              </div>
+              <div className="border-t border-border pt-2 text-xs">
+                <p className="font-semibold">မြန်မာ့ပေတံဖြင့် အတွင်းအချင်း</p>
+                <p className="font-mono">{result.rulerDiameter.inches} လက်မ {result.rulerDiameter.pae} ပဲ {result.rulerDiameter.pyar} ပြား</p>
+                <p className="mt-1 font-semibold">မြန်မာ့ပေတံဖြင့် ပတ်လည်အရှည်</p>
+                <p className="font-mono">{result.rulerCircumference.inches} လက်မ {result.rulerCircumference.pae} ပဲ {result.rulerCircumference.pyar} ပြား</p>
+              </div>
+            </div>
             {mode === 'ring' ? (
               <div className="rounded-lg bg-primary/10 p-3">
-                <p className="text-xs text-muted-foreground">အနီးစပ်ဆုံး US Ring Size</p>
-                <p className="text-2xl font-bold text-primary">US {result.ringSize.size}</p>
+                <p className="text-xs text-muted-foreground">US Size / မြန်မာဈေးကွက်သုံး Asian Size</p>
+                <p className="text-2xl font-bold text-primary">US {result.ringSize.size}</p>\n                <p className="text-lg font-bold text-foreground">Asian / မြန်မာသုံး {result.myanmarSize.size}</p>
                 <p className="mt-1 text-sm font-semibold text-foreground">ISO 8653: {result.isoSize} mm</p>
-                <p className="text-[10px] text-muted-foreground">ISO အရွယ်အစားသည် အတွင်းပတ်လည်အရှည် (mm) ကို အခြေခံသည်။ US ဇယားပါ အချင်း {result.ringSize.mm.toFixed(1)} mm သည် အနီးစပ်ဆုံးသာဖြစ်သည်။</p>
+                <p className="text-[10px] text-muted-foreground">ISO အရွယ်အစားသည် အတွင်းပတ်လည်အရှည် (mm) ကို အခြေခံသည်။ US ဇယားပါ အချင်း {result.ringSize.mm.toFixed(1)} mm နှင့် Asian ဇယားပါ ပတ်လည် {result.myanmarSize.circumferenceMm.toFixed(1)} mm တို့သည် အနီးစပ်ဆုံး size များသာဖြစ်သည်။</p>
               </div>
             ) : (
               <div className="rounded-lg bg-primary/10 p-3">
@@ -219,21 +261,35 @@ export function SizingScreen() {
             )}
           </section>
           {mode === 'ring' && (
+            <>
             <section className="rounded-xl bg-card p-4">
-              <p className="mb-3 text-xs font-semibold text-primary">US လက်စွပ် Size ဇယား (အနီးစပ်ဆုံး)</p>
+              <p className="mb-3 text-xs font-semibold text-primary">US Size ဇယား — ရွေးချယ်ရန်</p>
               <div className="grid grid-cols-2 gap-1">
                 {RING_SIZES.map(item => (
-                  <div key={item.size} className={`flex justify-between rounded-lg px-3 py-1.5 text-xs font-mono ${result.ringSize.size === item.size ? 'bg-primary/15 text-primary' : 'text-muted-foreground'}`}>
+                  <button key={item.size} type="button" onClick={() => { setMetricValue(item.mm.toFixed(2)); setSystem('metric'); setKind('diameter'); }} className={`flex justify-between rounded-lg px-3 py-1.5 text-xs font-mono ${result.ringSize.size === item.size ? 'bg-primary/15 text-primary' : 'text-muted-foreground'}`}>
                     <span>US {item.size}</span><span>{item.mm.toFixed(1)} mm</span>
-                  </div>
+                  </button>
                 ))}
               </div>
             </section>
+            <section className="rounded-xl bg-card p-4">
+              <p className="mb-2 text-xs font-semibold text-primary">မြန်မာဈေးကွက်သုံး Asian Size ဇယား — ရွေးချယ်ရန်</p>
+              <p className="mb-3 text-[10px] text-muted-foreground">ဆိုင်အလိုက် size chart ကွာနိုင်သည်။ ရွေးချယ်ပါက သက်ဆိုင်ရာပတ်လည်အရှည်မှ အချင်းကို ပြန်တွက်ပေးမည်။</p>
+              <div className="grid grid-cols-2 gap-1">
+                {MYANMAR_ASIAN_SIZES.map(item => <button key={item.size} type="button"
+                  onClick={() => { setMetricValue((item.circumferenceMm / Math.PI).toFixed(3)); setSystem('metric'); setKind('diameter'); }}
+                  className={`flex justify-between rounded-lg px-3 py-1.5 text-xs font-mono ${result.myanmarSize.size === item.size ? 'bg-primary/15 text-primary' : 'text-muted-foreground'}`}>
+                  <span>Asian {item.size}</span><span>{item.circumferenceMm.toFixed(1)} mm</span>
+                </button>)}
+              </div>
+            </section>
+            </>
           )}
         </>
       ) : (
         <p className="rounded-xl bg-muted p-4 text-sm text-muted-foreground">တိုင်းတာမှုတန်ဖိုး ထည့်သွင်းပါ။ သုညထက်ကြီးသော တန်ဖိုးလိုအပ်ပါသည်။</p>
       )}
+      {mode === 'ring' && <PhoneRingSizer onMeasure={value => { setMetricValue(value.toFixed(2)); setSystem('metric'); setKind('diameter'); }} />}
       <p className="text-[11px] text-muted-foreground">မှတ်ချက် — ဤတွက်ချက်မှုသည် အတွင်းအချင်းနှင့် ပတ်လည်အရှည်၏ ဂျီဩမေတြီပြောင်းလဲမှုကို အသုံးပြုထားသည်။ လက်စွပ်/လက်ကောက် fitting အတွက် အမှန်တကယ်ပစ္စည်းဖြင့် စမ်းသပ်တိုင်းတာရန် လိုအပ်နိုင်သည်။</p>
       <JewelleryEngineeringPanel />
     </div>

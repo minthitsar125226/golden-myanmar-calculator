@@ -37,7 +37,7 @@ describe('SizingScreen measurement integration', () => {
     render(<SizingScreen />);
     expect(screen.getByText('မြန်မာ MM Size 14')).toBeInTheDocument();
     expect(screen.getByText('အတိုင်းအတာအားလုံး')).toBeInTheDocument();
-    expect(screen.getByText(/လက်မ.*ပဲ.*ပြား/)).toBeInTheDocument();
+    expect(screen.getAllByText(/လက်မ.*ပဲ.*ပြား/).length).toBeGreaterThan(0);
   });
 
   it('selects a Myanmar MM ring size and recalculates the physical dimensions', () => {

@@ -1,27 +1,23 @@
-# Camera-assisted ring sizing
+# Camera-assisted ring sizing — automatic calibration iteration
 
-## Current implementation
+## Workflow
+1. Download the in-app 36 mm SVG calibration target and print it at Actual Size / 100% (do not fit to page).
+2. Place the ring and printed target flat on the same surface.
+3. Open the rear camera. Align the ring opening near the centre reticle and keep the calibration target visible beside it.
+4. Capture one image. The scanner searches for the target's square outer frame and separate central square fiducial. Their known geometry establishes image pixels per millimetre.
+5. The scanner attempts inner-circle edge detection around the image centre automatically. If needed, the user can tap the ring's inner centre to re-run edge detection.
+6. The detected inner diameter is passed to the existing ring-size calculator.
 
-The Ring Sizing screen includes a camera-assisted scanner:
-1. Requests the rear-facing camera with `getUserMedia`.
-2. Captures a still image locally in the browser; no image is uploaded to a server.
-3. The user taps the approximate centre of the ring's inner opening.
-4. A radial image-gradient scan searches for a circular edge around that centre.
-5. The user supplies the pixel width of a standard ID-1 bank card (85.6 mm) photographed in the same plane as the ring. The scanner uses that reference to convert image pixels to millimetres.
-6. The resulting diameter is passed into the existing ring-size calculation.
+## Marker geometry
+The target is a 40 mm SVG canvas with a 36 mm outer square frame and an 8 mm central square. Print at 100%. The detector identifies a square connected-component frame plus a compact dark component near its centre. It rejects images where the fiducial pair is not found.
 
-If automatic edge detection cannot find a sufficiently strong edge, a manual radius adjustment is available.
+## Measurement and safety limitations
+- This is an assisted computer-vision prototype, not a certified instrument and not a full QR/ArUco decoder.
+- Automatic calibration is based on the printed target's measured frame in the captured image; print scaling must be correct.
+- The ring and marker must be coplanar. Camera tilt, lens distortion, shadows, glare, blur, marker damage, and non-flat surfaces can bias results.
+- Inner-circle detection searches around the centre reticle; the ring opening should be aligned there. User can tap another approximate centre if required.
+- The current edge detector is heuristic. Its confidence score is a quality indicator, not a statistically calibrated probability.
+- Validate against physical ring mandrels and known reference rings across Android camera models before workshop-critical use. Do not treat a low-confidence or visually implausible result as authoritative.
 
-## Accuracy and limitations
-
-This is an assisted prototype, not a certified measuring instrument and not a QR/ArUco marker reader. It does not yet automatically detect the ring centre, bank-card boundary, or perspective distortion. The user must select the ring centre and enter the reference card width in pixels. The radial-gradient heuristic can select a reflection, shadow, outer edge, or another strong circular boundary. The camera image must be sharp, the ring opening visible, and the card and ring coplanar.
-
-For production use, validate against physical ring mandrels across multiple Android camera models and ring finishes. A later iteration should use a printed fiducial calibration target, automatic marker detection, perspective rectification, robust circle/ellipse fitting, confidence thresholds, and a reject/re-capture path. Do not treat a low-confidence scan as a final workshop measurement.
-
-## Privacy and permissions
-
-The scanner uses the browser camera permission and processes the captured image on-device. The camera stream is stopped after capture and on component cleanup. The image remains in local browser memory and is not uploaded.
-
-## Android
-
-The app is served through the Capacitor HTTPS scheme. Camera availability depends on Android WebView camera permission handling and the user granting camera access. Verify on physical Android devices; browser/jsdom tests cannot validate device camera permission behavior.
+## Privacy and Android
+The captured image is processed in the app using Canvas/ImageData and is not uploaded. Camera access requires permission and a supported HTTPS/Capacitor WebView environment. Physical Android testing is still required.

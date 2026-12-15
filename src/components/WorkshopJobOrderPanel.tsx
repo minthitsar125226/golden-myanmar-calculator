@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ClipboardList, Play, CheckCircle2, Plus, PackageCheck } from 'lucide-react';
+import { GoldMassInput } from '@/components/GoldMassInput';
 import {
   appendInventoryTransaction, inventoryBalance, parseInventoryTransactions,
   WORKSHOP_INVENTORY_STORAGE_KEY, type InventoryMaterial, type InventoryTransaction,
@@ -36,8 +37,8 @@ export function WorkshopJobOrderPanel() {
   const [selectedId, setSelectedId] = useState('');
   const [material, setMaterial] = useState<InventoryMaterial>('gold');
   const [movement, setMovement] = useState<'consumption' | 'scrap-return'>('consumption');
-  const [quantity, setQuantity] = useState('');
-  const [finishedWeight, setFinishedWeight] = useState('');
+  const [quantity, setQuantity] = useState(0);
+  const [finishedWeight, setFinishedWeight] = useState(0);
   const selected = orders.find(order => order.id === selectedId) ?? null;
   const summary = useMemo(() => selected ? summarizeJobOrderMass(selected, transactions) : null, [selected, transactions]);
   const materialSummary = useMemo(() => selected ? summarizeJobOrderMaterials(selected.id, transactions) : [], [selected, transactions]);
@@ -62,7 +63,7 @@ export function WorkshopJobOrderPanel() {
     if (!selected) return;
     try {
       const patch = status === 'completed'
-        ? { status, finishedWeightGrams: Number(finishedWeight) }
+        ? { status, finishedWeightGrams: finishedWeight }
         : { status };
       const nextOrder = updateJobOrder(selected, patch);
       persistOrders(orders.map(order => order.id === selected.id ? nextOrder : order));
@@ -71,15 +72,15 @@ export function WorkshopJobOrderPanel() {
   const addMaterial = () => {
     if (!selected || selected.status !== 'in-progress') return;
     try {
-      if (movement === 'scrap-return') validateJobOrderScrapReturn(selected.id, material, Number(quantity), transactions);
+      if (movement === 'scrap-return') validateJobOrderScrapReturn(selected.id, material, quantity, transactions);
       const next = appendInventoryTransaction(transactions, {
-        material, movement, quantityGrams: Number(quantity),
+        material, movement, quantityGrams: quantity,
         note: `Job: ${selected.title}`, jobOrderId: selected.id,
       });
       localStorage.setItem(WORKSHOP_INVENTORY_STORAGE_KEY, JSON.stringify(next));
       setTransactions(next);
       window.dispatchEvent(new Event('workshop-inventory-updated'));
-      setQuantity('');
+      setQuantity(0);
     } catch (error) { window.alert(error instanceof Error ? error.message : 'ကုန်ကြမ်းစာရင်း မသိမ်းနိုင်ပါ။'); }
   };
   return <section className="space-y-3 border-t border-border pt-4">
@@ -127,13 +128,13 @@ export function WorkshopJobOrderPanel() {
           <div className="grid grid-cols-3 gap-2">
             <select value={material} onChange={e=>setMaterial(e.target.value as InventoryMaterial)} className="min-w-0 rounded-lg bg-background p-2 text-xs"><option value="gold">ရွှေ</option><option value="copper">ကြေးနီ</option><option value="silver">ငွေ</option></select>
             <select value={movement} onChange={e=>setMovement(e.target.value as typeof movement)} className="min-w-0 rounded-lg bg-background p-2 text-xs"><option value="consumption">ထုတ်သုံး</option><option value="scrap-return">အကျန်ပြန်</option></select>
-            <input type="number" min="0" step="0.001" value={quantity} onChange={e=>setQuantity(e.target.value)} placeholder="ဂရမ်" className="min-w-0 rounded-lg bg-background p-2 text-xs"/>
+            <div className="col-span-3"><GoldMassInput label="ထုတ်သုံး / အကျန်ပြန်ပမာဏ" valueGrams={quantity} onChange={setQuantity}/></div>
           </div>
           <p className="text-[10px] text-muted-foreground">လက်ကျန် ရွှေ {inventoryBalance(transactions,'gold').toFixed(3)}g · ကြေးနီ {inventoryBalance(transactions,'copper').toFixed(3)}g · ငွေ {inventoryBalance(transactions,'silver').toFixed(3)}g</p>
           <button type="button" onClick={addMaterial} className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary p-2.5 text-xs font-semibold text-primary-foreground"><PackageCheck size={14}/> အလုပ်နှင့်ချိတ်ဆက်သိမ်းမည်</button>
         </div>
         <div className="space-y-2 rounded-lg border border-border p-3">
-          <label className="block space-y-1 text-xs"><span className="text-muted-foreground">ပြီးစီးပစ္စည်းအလေးချိန် (g) — အမှန်တကယ်တိုင်းတာရန်</span><input type="number" min="0" step="0.001" value={finishedWeight} onChange={e=>setFinishedWeight(e.target.value)} className="w-full rounded-lg bg-muted p-2.5"/></label>
+          <GoldMassInput label="ပြီးစီးပစ္စည်းအလေးချိန် — အမှန်တကယ်တိုင်းတာရန်" valueGrams={finishedWeight} onChange={setFinishedWeight}/>
           <button type="button" onClick={()=>updateStatus('completed')} className="flex w-full items-center justify-center gap-2 rounded-lg border border-primary p-2.5 text-xs font-semibold text-primary"><CheckCircle2 size={14}/> ပြီးစီးကြောင်း မှတ်တမ်းတင်မည်</button>
           <button type="button" onClick={()=>updateStatus('cancelled')} className="w-full rounded-lg bg-muted p-2.5 text-xs">အလုပ်ပယ်ဖျက်မည်</button>
         </div>

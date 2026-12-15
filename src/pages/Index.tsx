@@ -3,6 +3,7 @@ import { BottomNav, type TabId } from '@/components/BottomNav';
 import { HomeScreen } from '@/screens/HomeScreen';
 import { CalculatorScreen } from '@/screens/CalculatorScreen';
 import { GoldMarketScreen } from '@/screens/GoldMarketScreen';
+import { FinancialMarketScreen } from '@/screens/FinancialMarketScreen';
 import { GramConverterScreen } from '@/screens/GramConverterScreen';
 import { SettingsScreen } from '@/screens/SettingsScreen';
 
@@ -14,6 +15,7 @@ const Index = () => {
       {tab === 'home' && <HomeScreen />}
       {tab === 'calculator' && <CalculatorScreen />}
       {tab === 'market' && <GoldMarketScreen />}
+      {tab === 'finance' && <FinancialMarketScreen />}
       {tab === 'gram' && <GramConverterScreen />}
       {tab === 'settings' && <SettingsScreen />}
       <BottomNav active={tab} onChange={setTab} />

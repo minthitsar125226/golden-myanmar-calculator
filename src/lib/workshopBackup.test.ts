@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createAlloyTrial, type AlloyTrial } from './alloyTrialDatabase';
 import { createInventoryTransaction, type InventoryTransaction } from './workshopInventory';
+import { createJobOrder } from './workshopJobOrders';
 import {
   createWorkshopBackup, parseWorkshopBackup, restoreWorkshopBackup,
   serializeWorkshopBackup,
@@ -13,6 +14,7 @@ const trial = createAlloyTrial({
   measuredPurityPae: null, observedColor: '', workCondition: 'annealed',
   workability: '', processNotes: '', generalNotes: '',
 }, new Date('2026-01-01T00:00:00.000Z'));
+const jobOrder = createJobOrder({ title: 'job one', productType: 'ring', customerReference: '', status: 'planned', finishedWeightGrams: null, notes: '' }, new Date('2026-01-03T00:00:00.000Z'));
 const inventory = createInventoryTransaction({
   material: 'gold', movement: 'purchase', quantityGrams: 5, note: 'stock',
 }, new Date('2026-01-02T00:00:00.000Z'));
@@ -29,13 +31,21 @@ describe('workshop backup and restore', () => {
   it('round trips both workshop datasets with a versioned JSON envelope', () => {
     const backup = createWorkshopBackup([trial], [inventory], new Date('2026-01-03T00:00:00.000Z'));
     const restored = parseWorkshopBackup(serializeWorkshopBackup(backup));
-    expect(restored.version).toBe(1);
+    expect(restored.version).toBe(2);
     expect(restored.alloyTrials).toEqual([trial]);
     expect(restored.inventoryTransactions).toEqual([inventory]);
+    expect(restored.jobOrders).toEqual([]);
+  });
+  it('migrates legacy version 1 backups without losing their datasets', () => {
+    const legacy = { app: 'goldsmith-workshop', version: 1, exportedAt: '2026-01-03T00:00:00.000Z', alloyTrials: [trial], inventoryTransactions: [inventory] };
+    const migrated = parseWorkshopBackup(JSON.stringify(legacy));
+    expect(migrated.version).toBe(2);
+    expect(migrated.jobOrders).toEqual([]);
+    expect(migrated.alloyTrials).toEqual([trial]);
   });
   it('rejects malformed JSON, wrong app, unsupported versions and invalid rows', () => {
     expect(() => parseWorkshopBackup('{')).toThrow(/JSON/i);
-    const backup = createWorkshopBackup([trial], [inventory]);
+    const backup = createWorkshopBackup([trial], [inventory], new Date(), [jobOrder]);
     expect(() => parseWorkshopBackup(JSON.stringify({ ...backup, app: 'other' }))).toThrow(/version/i);
     expect(() => parseWorkshopBackup(JSON.stringify({ ...backup, version: 99 }))).toThrow(/version/i);
     expect(() => parseWorkshopBackup(JSON.stringify({ ...backup, inventoryTransactions: [{ ...inventory, quantityGrams: -2 }] }))).toThrow(/ကုန်ကြမ်း/);
@@ -47,11 +57,13 @@ describe('workshop backup and restore', () => {
     restoreWorkshopBackup(storage, backup);
     expect(JSON.parse(storage.getItem('goldsmith-alloy-trials-v1') || '[]')).toEqual([trial]);
     expect(JSON.parse(storage.getItem('goldsmith-workshop-inventory-v1') || '[]')).toEqual([inventory]);
+    expect(JSON.parse(storage.getItem('goldsmith-workshop-job-orders-v1') || '[]')).toEqual([]);
   });
   it('rolls back the first write if the second storage write fails', () => {
     const storage = memoryStorage({
       'goldsmith-alloy-trials-v1': '[{"old":"trial"}]',
       'goldsmith-workshop-inventory-v1': '[{"old":"stock"}]',
+      'goldsmith-workshop-job-orders-v1': '[{"old":"job"}]',
     });
     const originalSet = storage.setItem;
     let calls = 0;
@@ -64,5 +76,6 @@ describe('workshop backup and restore', () => {
     expect(() => restoreWorkshopBackup(storage, backup)).toThrow(/quota/i);
     expect(storage.getItem('goldsmith-alloy-trials-v1')).toBe('[{"old":"trial"}]');
     expect(storage.getItem('goldsmith-workshop-inventory-v1')).toBe('[{"old":"stock"}]');
+    expect(storage.getItem('goldsmith-workshop-job-orders-v1')).toBe('[{"old":"job"}]');
   });
 });

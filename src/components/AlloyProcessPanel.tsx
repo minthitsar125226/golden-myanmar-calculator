@@ -43,6 +43,7 @@ export function AlloyProcessPanel() {
   const [targetPurity, setTargetPurity] = useState('14');
 
   const [baseKyat, setBaseKyat] = useState('1');
+  const [baseWeightPae, setBaseWeightPae] = useState('0');
   const [basePae, setBasePae] = useState('16');
   const [copperGrams, setCopperGrams] = useState('0.5');
   const [silverGrams, setSilverGrams] = useState('0.5');
@@ -61,15 +62,15 @@ export function AlloyProcessPanel() {
   }, [existingMass, existingPurity, additionPurity, targetPurity, scale]);
 
   const composition = useMemo(() => {
-    const kyat = nonNegative(baseKyat), pae = nonNegative(basePae);
+    const kyat = nonNegative(baseKyat), weightPae = nonNegative(baseWeightPae), pae = nonNegative(basePae);
     const copper = nonNegative(copperGrams), silver = nonNegative(silverGrams);
     const purityValue = Number(basePae);
-    if (kyat === null || pae === null || copper === null || silver === null || !basePae.trim() || !Number.isFinite(purityValue) || purityValue <= 0 || purityValue > 16 || (kyat === 0 && pae === 0)) return null;
+    if (kyat === null || weightPae === null || weightPae >= 16 || pae === null || copper === null || silver === null || !basePae.trim() || !Number.isFinite(purityValue) || purityValue <= 0 || purityValue > 16 || (kyat === 0 && pae === 0)) return null;
     try {
-      const goldWeight = fromTotalPoints((kyat * 16 * 80) + (pae * 80));
+      const goldWeight = fromTotalPoints((kyat * 1280) + (weightPae * 80));
       return calculateGoldCopperSilverAlloy({ goldWeight, goldPurityPae: purityValue, copperGrams: copper, silverGrams: silver, gramStandard });
     } catch { return null; }
-  }, [baseKyat, basePae, copperGrams, silverGrams, gramStandard]);
+  }, [baseKyat, baseWeightPae, basePae, copperGrams, silverGrams, gramStandard]);
 
   const loss = useMemo(() => {
     const m = mass(inputMass), r = Number(lossPercent);
@@ -124,6 +125,7 @@ export function AlloyProcessPanel() {
       <p className="text-xs text-muted-foreground">ရွှေအလေးချိန်နှင့် ပဲရည်ကို သတ်မှတ်ပြီး ကြေးနီ၊ ငွေကို ဂရမ်ဖြင့်ထည့်ပါ။ ရောစပ်ပြီးနောက် စုစုပေါင်းအလေးချိန်နှင့် ရရှိမည့်ပဲရည်ကို တွက်ပေးပါမယ်။</p>
       <div className="grid grid-cols-2 gap-3">
         <Field label="ရွှေ (ကျပ်သား)" value={baseKyat} onChange={setBaseKyat} step="0.001" />
+        <Field label="ရွှေအလေးချိန် အပိုပဲ (0–15.99)" value={baseWeightPae} onChange={setBaseWeightPae} step="0.01" />
         <Field label="ရွှေ၏ ပဲရည် (၁၆ ပဲအပြည့်)" value={basePae} onChange={setBasePae} step="0.01" />
         <Field label="ထည့်မည့် ကြေးနီ (g)" value={copperGrams} onChange={setCopperGrams} step="0.001" />
         <Field label="ထည့်မည့် ငွေ (g)" value={silverGrams} onChange={setSilverGrams} step="0.001" />

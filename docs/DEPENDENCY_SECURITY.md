@@ -9,6 +9,8 @@ Branch: `feature/financial-market-dashboard`
 - Removed unused direct dependencies `zod` and `@hookform/resolvers`.
 - Moved `@capacitor/cli` to development dependencies; it is a build tool and is not required in the shipped app runtime.
 - Upgraded `react-router-dom` to the patched 7.18.x line.
+- Upgraded the development toolchain to Vite 7.3.x, Vitest 5.1.x, `@vitejs/plugin-react-swc` 4.3.x, and Tailwind Typography 0.5.20.
+- The full audit now reports only four moderate findings in development/transitive packages; there are no high or critical findings. These remaining moderate findings are tracked rather than force-downgrading packages or accepting incompatible peer dependencies.
 
 ## Validation
 

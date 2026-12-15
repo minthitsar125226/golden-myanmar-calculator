@@ -282,7 +282,9 @@ export function SizingScreen() {
             )}
           </section>
           {mode === 'ring' && (
-            <>
+            <details className="rounded-xl bg-card p-4">
+              <summary className="cursor-pointer text-xs font-semibold text-primary">Ring Size ဇယားများ — လိုအပ်မှ ဖွင့်ရန်</summary>
+              <div className="mt-3 space-y-3">
             <section className="rounded-xl bg-card p-4">
               <p className="mb-3 text-xs font-semibold text-primary">US Size ဇယား — ရွေးချယ်ရန်</p>
               <div className="grid grid-cols-2 gap-1">
@@ -304,7 +306,8 @@ export function SizingScreen() {
                 </button>)}
               </div>
             </section>
-            </>
+              </div>
+            </details>
           )}
         </>
       ) : (

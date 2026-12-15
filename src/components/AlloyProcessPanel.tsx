@@ -213,9 +213,9 @@ export function AlloyProcessPanel() {
       </div>
       <div className="rounded-lg bg-muted/50 p-3">
         <p className="text-xs text-muted-foreground">ခန့်မှန်းဆုံးရှုံးမည့်အလေးချိန်</p>
-        <p className="font-mono text-lg font-semibold">{loss ? `${loss.expectedLossGrams.toFixed(4)} g` : '—'}</p>
+        <p className="font-mono text-lg font-semibold">{loss ? formatMassWithMyanmar(loss.expectedLossGrams, gramStandard) : '—'}</p>
         <p className="mt-2 text-xs text-muted-foreground">လုပ်ငန်းစဉ်ပြီးနောက် ခန့်မှန်းကျန်ရှိမည့်အလေးချိန်</p>
-        <p className="font-mono text-2xl font-bold text-primary">{loss ? `${loss.expectedFinishedMassGrams.toFixed(4)} g` : '—'}</p>
+        <p className="font-mono text-2xl font-bold text-primary">{loss ? formatMassWithMyanmar(loss.expectedFinishedMassGrams, gramStandard) : '—'}</p>
         {loss && <details className="mt-3 rounded-lg border border-border p-3">
           <summary className="cursor-pointer text-xs font-semibold text-primary">ဆုံးရှုံးမှုတွက်ချက်နည်းကြည့်ရန်</summary>
           <p className="mt-2 font-mono text-[11px]">ကျန်အလေးချိန် = မူလအလေးချိန် × (1 − ဆုံးရှုံးမှု% ÷ 100)</p>
@@ -225,7 +225,7 @@ export function AlloyProcessPanel() {
       <GoldMassInput label="လိုချင်သော အချောထည်အလေးချိန်" valueGrams={Number(finishedTarget) || 0} onChange={v => setFinishedTarget(String(v))} gramStandard={gramStandard} showStandardSelect={false}/>
       <div className="rounded-lg bg-primary/10 p-3">
         <p className="text-xs text-muted-foreground">လိုအပ်မည့် မူလရွှေအလေးချိန်</p>
-        <p className="font-mono text-2xl font-bold text-primary">{required ? `${required.requiredInputMassGrams.toFixed(4)} g` : '—'}</p>
+        <p className="font-mono text-2xl font-bold text-primary">{required ? formatMassWithMyanmar(required.requiredInputMassGrams, gramStandard) : '—'}</p>
         {required && <p className="mt-1 text-[11px] text-muted-foreground">မူလအလေးချိန် {required.requiredInputMassGrams.toFixed(4)} g − ခန့်မှန်းဆုံးရှုံးမှု {required.expectedLossGrams.toFixed(4)} g = {required.targetFinishedMassGrams.toFixed(4)} g။</p>}
       </div>
     </div>

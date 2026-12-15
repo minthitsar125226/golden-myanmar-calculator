@@ -1,9 +1,10 @@
-import { Home, Calculator, Scale, Settings, TrendingUp } from 'lucide-react';
+import { Home, Calculator, Scale, Settings, TrendingUp, ChartNoAxesCombined } from 'lucide-react';
 
 const items = [
   { id: 'home' as const, icon: Home, label: 'ပင်မ' },
   { id: 'calculator' as const, icon: Calculator, label: 'ရွှေတွက်' },
   { id: 'market' as const, icon: TrendingUp, label: 'ရွှေဈေး' },
+  { id: 'finance' as const, icon: ChartNoAxesCombined, label: 'ဈေးကွက်' },
   { id: 'gram' as const, icon: Scale, label: 'ဂရမ်' },
   { id: 'settings' as const, icon: Settings, label: 'ဆက်တင်' },
 ];

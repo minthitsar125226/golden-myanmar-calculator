@@ -30,3 +30,8 @@ Calibration is invalidated if the user changes display zoom, browser zoom, scree
 - Myanmar MM Size is based on a published jeweller chart, not a government standard.
 - The phone gauge does not use camera vision or automatically detect the ring edge; the user aligns it manually.
 - A physical ring mandrel remains the final workshop verification method.
+
+
+## Simplified sizing screen
+
+The duplicate on-screen physical ring gauge has been removed from the active sizing workflow. Ring sizing now prioritizes the marker-optional camera scanner, with manual metric/imperial/Myanmar ruler entry retained as a fallback. Bangle measurement remains in the same screen. Engineering calculators are accessed from their dedicated workshop/engineering areas rather than being embedded in the sizing screen.

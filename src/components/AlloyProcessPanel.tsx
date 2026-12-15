@@ -207,7 +207,7 @@ export function AlloyProcessPanel() {
       <h3 className="text-sm font-bold text-primary">၅။ အရည်ကျို / လုပ်ငန်းစဉ် ဆုံးရှုံးမှုတွက်ချက်ခြင်း</h3>
       <p className="text-xs text-muted-foreground">ဆုံးရှုံးမှုရာခိုင်နှုန်းကို ကိုယ့်အလုပ်ရုံ၏ မှတ်တမ်းအရ ကိုယ်တိုင်ထည့်ပါ။ ပုံသေဆုံးရှုံးမှုနှုန်း မသတ်မှတ်ထားပါ။</p>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="လုပ်ငန်းစဉ်မတိုင်မီ အလေးချိန် (g)" value={inputMass} onChange={setInputMass} />
+        <GoldMassInput label="လုပ်ငန်းစဉ်မတိုင်မီ အလေးချိန်" valueGrams={Number(inputMass) || 0} onChange={v => setInputMass(String(v))} gramStandard={gramStandard} showStandardSelect={false}/>
         <Field label="ဆုံးရှုံးမှု (%)" value={lossPercent} onChange={setLossPercent} step="0.1" />
       </div>
       <div className="rounded-lg bg-muted/50 p-3">
@@ -221,7 +221,7 @@ export function AlloyProcessPanel() {
           <p className="mt-2 text-[11px] text-muted-foreground">{inputMass} × (1 − {lossPercent} ÷ 100) = {loss.expectedFinishedMassGrams.toFixed(4)} g။</p>
         </details>}
       </div>
-      <Field label="လိုချင်သော အချောထည်အလေးချိန် (g)" value={finishedTarget} onChange={setFinishedTarget} />
+      <GoldMassInput label="လိုချင်သော အချောထည်အလေးချိန်" valueGrams={Number(finishedTarget) || 0} onChange={v => setFinishedTarget(String(v))} gramStandard={gramStandard} showStandardSelect={false}/>
       <div className="rounded-lg bg-primary/10 p-3">
         <p className="text-xs text-muted-foreground">လိုအပ်မည့် မူလရွှေအလေးချိန်</p>
         <p className="font-mono text-2xl font-bold text-primary">{required ? `${required.requiredInputMassGrams.toFixed(4)} g` : '—'}</p>

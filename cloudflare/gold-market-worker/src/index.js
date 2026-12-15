@@ -192,7 +192,45 @@ export default {
       }
     }
 
-    if (url.pathname === "/api/financial-market/commodities") {\n      try {\n        let snapshot = await env.GOLD_MARKET_KV.get(COMMODITIES_CACHE_KEY);\n        if (snapshot) {\n          try {\n            const parsed = JSON.parse(snapshot);\n            if (!parsed.updated_at || Date.now() - Date.parse(parsed.updated_at) > 10 * 60_000) snapshot = null;\n          } catch { snapshot = null; }\n        }\n        if (!snapshot) {\n          const response = await fetch(METALS_URL, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(15_000) });\n          if (!response.ok) throw new Error("GoldPrice.dev request failed with HTTP " + response.status + ".");\n          const payload = await response.json();\n          if (!Array.isArray(payload.symbols)) throw new Error("GoldPrice.dev returned an invalid symbols list.");\n          const allowed = new Set(["XAU-USD-SPOT", "XAG-USD-SPOT", "XPT-USD-SPOT", "XPD-USD-SPOT", "HG-USD-SPOT"]);\n          const data = payload.symbols.filter((item) => allowed.has(item.symbol) && Number.isFinite(Number(item.price)) && Number(item.price) > 0).map((item) => ({\n            symbol: item.symbol,\n            name: ({ "XAU-USD-SPOT": "Gold", "XAG-USD-SPOT": "Silver", "XPT-USD-SPOT": "Platinum", "XPD-USD-SPOT": "Palladium", "HG-USD-SPOT": "Copper" })[item.symbol],\n            price: Number(item.price),\n            currency: item.quote_currency || "USD",\n            unit: item.unit || (item.symbol === "HG-USD-SPOT" ? "pound" : "troy_ounce"),\n            updated_at: item.computed_at || new Date().toISOString(),\n            stale: Boolean(item.is_stale),\n            delayed_minutes: Number(payload.delayed_minutes) || 0,\n          }));\n          if (!data.length) throw new Error("GoldPrice.dev returned no supported commodity prices.");\n          const next = JSON.stringify({ source: "GoldPrice.dev", source_url: "https://goldprice.dev/docs/api-reference", updated_at: new Date().toISOString(), data });\n          await env.GOLD_MARKET_KV.put(COMMODITIES_CACHE_KEY, next, { expirationTtl: 60 * 60 });\n          snapshot = next;\n        }\n        return new Response(snapshot, { status: 200, headers: { "Content-Type": "application/json; charset=utf-8", "Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=600, s-maxage=600" } });\n      } catch (error) {\n        const diagnostic = error instanceof Error ? error.message : String(error);\n        console.error("Financial commodity feed failed:", diagnostic);\n        return json({ result: 0, message: "နိုင်ငံတကာ ကုန်စည်ဈေးနှုန်း ရယူမရပါ။", diagnostic }, 502);\n      }\n    }\n\n    if (url.pathname !== "/api/market-prices/gold") return json({ message: "Not found." }, 404);
+    if (url.pathname === "/api/financial-market/commodities") {
+      try {
+        let snapshot = await env.GOLD_MARKET_KV.get(COMMODITIES_CACHE_KEY);
+        if (snapshot) {
+          try {
+            const parsed = JSON.parse(snapshot);
+            if (!parsed.updated_at || Date.now() - Date.parse(parsed.updated_at) > 10 * 60_000) snapshot = null;
+          } catch { snapshot = null; }
+        }
+        if (!snapshot) {
+          const response = await fetch(METALS_URL, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(15_000) });
+          if (!response.ok) throw new Error("GoldPrice.dev request failed with HTTP " + response.status + ".");
+          const payload = await response.json();
+          if (!Array.isArray(payload.symbols)) throw new Error("GoldPrice.dev returned an invalid symbols list.");
+          const allowed = new Set(["XAU-USD-SPOT", "XAG-USD-SPOT", "XPT-USD-SPOT", "XPD-USD-SPOT", "HG-USD-SPOT"]);
+          const data = payload.symbols.filter((item) => allowed.has(item.symbol) && Number.isFinite(Number(item.price)) && Number(item.price) > 0).map((item) => ({
+            symbol: item.symbol,
+            name: ({ "XAU-USD-SPOT": "Gold", "XAG-USD-SPOT": "Silver", "XPT-USD-SPOT": "Platinum", "XPD-USD-SPOT": "Palladium", "HG-USD-SPOT": "Copper" })[item.symbol],
+            price: Number(item.price),
+            currency: item.quote_currency || "USD",
+            unit: item.unit || (item.symbol === "HG-USD-SPOT" ? "pound" : "troy_ounce"),
+            updated_at: item.computed_at || new Date().toISOString(),
+            stale: Boolean(item.is_stale),
+            delayed_minutes: Number(payload.delayed_minutes) || 0,
+          }));
+          if (!data.length) throw new Error("GoldPrice.dev returned no supported commodity prices.");
+          const next = JSON.stringify({ source: "GoldPrice.dev", source_url: "https://goldprice.dev/docs/api-reference", updated_at: new Date().toISOString(), data });
+          await env.GOLD_MARKET_KV.put(COMMODITIES_CACHE_KEY, next, { expirationTtl: 60 * 60 });
+          snapshot = next;
+        }
+        return new Response(snapshot, { status: 200, headers: { "Content-Type": "application/json; charset=utf-8", "Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=600, s-maxage=600" } });
+      } catch (error) {
+        const diagnostic = error instanceof Error ? error.message : String(error);
+        console.error("Financial commodity feed failed:", diagnostic);
+        return json({ result: 0, message: "နိုင်ငံတကာ ကုန်စည်ဈေးနှုန်း ရယူမရပါ။", diagnostic }, 502);
+      }
+    }
+
+    if (url.pathname !== "/api/market-prices/gold") return json({ message: "Not found." }, 404);
 
     let cached = await env.GOLD_MARKET_KV.get(CACHE_KEY);
     if (request.method === "POST") {

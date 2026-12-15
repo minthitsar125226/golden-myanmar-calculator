@@ -20,7 +20,7 @@ function markerImage(): ImageData {
     pixels[i] = 255; pixels[i + 1] = 255; pixels[i + 2] = 255;
   }
   rect(49, 49, 70, 70);
-  return new ImageData(pixels, width, height);
+  return { width, height, data: pixels } as unknown as ImageData;
 }
 
 describe('detectRingCalibration', () => {

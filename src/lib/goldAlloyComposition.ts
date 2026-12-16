@@ -66,3 +66,52 @@ export function calculateGoldCopperSilverAlloy(input: GoldAlloyCompositionInput)
     colorTendency,
   };
 }
+
+export interface RequiredCopperSilverInput {
+  goldMassGrams: number;
+  currentPurityPae: number;
+  targetPurityPae: number;
+  copperSharePercent: number;
+}
+export interface RequiredCopperSilverResult {
+  totalAdditionGrams: number;
+  copperGrams: number;
+  silverGrams: number;
+  finalMassGrams: number;
+  fineGoldGrams: number;
+  targetPurityPae: number;
+}
+
+/**
+ * Calculates a zero-gold copper/silver addition by mass balance.
+ * The copper share is a user-selected recipe ratio, not a universal alloy standard.
+ */
+export function calculateRequiredCopperSilver(input: RequiredCopperSilverInput): RequiredCopperSilverResult {
+  positive('goldMassGrams', input.goldMassGrams);
+  if (!Number.isFinite(input.currentPurityPae) || input.currentPurityPae <= 0 || input.currentPurityPae > 16) {
+    throw new RangeError('currentPurityPae must be greater than 0 and at most 16');
+  }
+  if (!Number.isFinite(input.targetPurityPae) || input.targetPurityPae <= 0 || input.targetPurityPae > 16) {
+    throw new RangeError('targetPurityPae must be greater than 0 and at most 16');
+  }
+  if (input.targetPurityPae > input.currentPurityPae) {
+    throw new RangeError('target purity cannot exceed current purity when adding copper and silver');
+  }
+  if (!Number.isFinite(input.copperSharePercent) || input.copperSharePercent < 0 || input.copperSharePercent > 100) {
+    throw new RangeError('copperSharePercent must be from 0 to 100');
+  }
+  const fineGoldGrams = input.goldMassGrams * input.currentPurityPae / 16;
+  const totalAdditionGrams = input.targetPurityPae === input.currentPurityPae
+    ? 0
+    : fineGoldGrams / (input.targetPurityPae / 16) - input.goldMassGrams;
+  if (!Number.isFinite(totalAdditionGrams) || totalAdditionGrams < 0) {
+    throw new RangeError('unable to calculate alloy addition');
+  }
+  const copperGrams = totalAdditionGrams * input.copperSharePercent / 100;
+  const silverGrams = totalAdditionGrams - copperGrams;
+  return {
+    totalAdditionGrams, copperGrams, silverGrams,
+    finalMassGrams: input.goldMassGrams + totalAdditionGrams,
+    fineGoldGrams, targetPurityPae: input.targetPurityPae,
+  };
+}

@@ -73,15 +73,17 @@ function detectInnerCircle(image: ScanSource, centre: Point): { radius: number; 
 
 function detectBestInnerCircle(image: ScanSource): { centre: Point; circle: { radius: number; confidence: number } } | null {
   let best: { centre: Point; circle: { radius: number; confidence: number } } | null = null;
-  // Coarse image-space search keeps the automatic scan fast on mid-range Android phones.
-  for (const y of [0.4, 0.5, 0.6]) {
-    for (const x of [0.4, 0.5, 0.6]) {
+  // Search a wider set of image positions: the ring does not have to sit at
+  // the centre of the camera preview. Keep the grid coarse for mobile CPU use.
+  const positions = [0.24, 0.37, 0.5, 0.63, 0.76];
+  for (const y of positions) {
+    for (const x of positions) {
       const centre = { x, y };
       const circle = detectInnerCircle(image, centre);
       if (circle && (!best || circle.confidence > best.circle.confidence)) best = { centre, circle };
     }
   }
-  return best && best.circle.confidence >= 0.28 ? best : null;
+  return best && best.circle.confidence >= 0.32 ? best : null;
 }
 
 export function CameraRingScanner({ onMeasure }: Props) {
@@ -366,9 +368,12 @@ export function CameraRingScanner({ onMeasure }: Props) {
     const image = photoRef.current;
     if (!image?.complete || !image.naturalWidth) return;
     const automaticRing = detectBestInnerCircle(image);
-    const point = automaticRing?.centre ?? { x: 0.5, y: 0.5 };
-    setCentre(point);
-    analyzeImage(image, point);
+    if (!automaticRing) {
+      setError('အလိုအလျောက် လက်စွပ်အတွင်းဝိုင်းကို ယုံကြည်စိတ်ချစွာ မတွေ့ပါ။ အတွင်းဝိုင်းအလယ်ကို ကိုယ်တိုင်နှိပ်ရွေးပါ။');
+      return;
+    }
+    setCentre(automaticRing.centre);
+    analyzeImage(image, automaticRing.centre);
   };
 
   const diameterMm = radiusPx !== null && pixelsPerMm !== null && pixelsPerMm > 0 ? radiusPx * 2 / pixelsPerMm : null;

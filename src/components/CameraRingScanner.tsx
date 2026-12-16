@@ -22,19 +22,13 @@ function sourceSize(source: ScanSource) {
   return { width: source.naturalWidth, height: source.naturalHeight };
 }
 
-function detectInnerCircle(image: ScanSource, centre: Point): { radius: number; confidence: number } | null {
-  const canvas = document.createElement('canvas');
-  const dimensions = sourceSize(image);
-  if (!dimensions.width || !dimensions.height) return null;
-  const scale = Math.min(1, 1200 / Math.max(dimensions.width, dimensions.height));
-  const width = Math.max(1, Math.round(dimensions.width * scale));
-  const height = Math.max(1, Math.round(dimensions.height * scale));
-  canvas.width = width;
-  canvas.height = height;
-  const context = canvas.getContext('2d', { willReadFrequently: true });
-  if (!context) return null;
-  context.drawImage(image, 0, 0, width, height);
-  const data = context.getImageData(0, 0, width, height).data;
+function detectInnerCircleFromData(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number,
+  scale: number,
+  centre: Point,
+): { radius: number; confidence: number } | null {
   const cx = centre.x * width;
   const cy = centre.y * height;
   const maxRadius = Math.min(cx, cy, width - cx, height - cy, Math.min(width, height) * 0.32);
@@ -71,15 +65,39 @@ function detectInnerCircle(image: ScanSource, centre: Point): { radius: number; 
   return { radius: best.radius / scale, confidence };
 }
 
+function readScanImage(image: ScanSource): { data: Uint8ClampedArray; width: number; height: number; scale: number } | null {
+  const dimensions = sourceSize(image);
+  if (!dimensions.width || !dimensions.height) return null;
+  const scale = Math.min(1, 1200 / Math.max(dimensions.width, dimensions.height));
+  const width = Math.max(1, Math.round(dimensions.width * scale));
+  const height = Math.max(1, Math.round(dimensions.height * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  if (!context) return null;
+  context.drawImage(image, 0, 0, width, height);
+  return { data: context.getImageData(0, 0, width, height).data, width, height, scale };
+}
+
+function detectInnerCircle(image: ScanSource, centre: Point): { radius: number; confidence: number } | null {
+  const scanImage = readScanImage(image);
+  if (!scanImage) return null;
+  return detectInnerCircleFromData(scanImage.data, scanImage.width, scanImage.height, scanImage.scale, centre);
+}
+
 function detectBestInnerCircle(image: ScanSource): { centre: Point; circle: { radius: number; confidence: number } } | null {
+  // Read and downscale the source once. Reusing this pixel buffer for every
+  // centre candidate avoids repeatedly allocating canvases and copying pixels.
+  const scanImage = readScanImage(image);
+  if (!scanImage) return null;
+
   let best: { centre: Point; circle: { radius: number; confidence: number } } | null = null;
-  // Search a wider set of image positions: the ring does not have to sit at
-  // the centre of the camera preview. Keep the grid coarse for mobile CPU use.
   const positions = [0.24, 0.37, 0.5, 0.63, 0.76];
   for (const y of positions) {
     for (const x of positions) {
       const centre = { x, y };
-      const circle = detectInnerCircle(image, centre);
+      const circle = detectInnerCircleFromData(scanImage.data, scanImage.width, scanImage.height, scanImage.scale, centre);
       if (circle && (!best || circle.confidence > best.circle.confidence)) best = { centre, circle };
     }
   }

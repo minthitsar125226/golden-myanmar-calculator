@@ -14,7 +14,7 @@ function luminance(data: Uint8ClampedArray, width: number, x: number, y: number)
   return data[offset] * 0.299 + data[offset + 1] * 0.587 + data[offset + 2] * 0.114;
 }
 
-function detectInnerCircle(image: HTMLImageElement, centre: Point): { radius: number; confidence: number } | null {
+type ScanSource = HTMLImageElement | HTMLVideoElement | HTMLCanvasElement;\n\nfunction sourceSize(source: ScanSource) {\n  if (source instanceof HTMLVideoElement) return { width: source.videoWidth, height: source.videoHeight };\n  if (source instanceof HTMLCanvasElement) return { width: source.width, height: source.height };\n  return { width: source.naturalWidth, height: source.naturalHeight };\n}\n\nfunction detectInnerCircle(image: ScanSource, centre: Point): { radius: number; confidence: number } | null {
   const canvas = document.createElement('canvas');
   const scale = Math.min(1, 1200 / Math.max(image.naturalWidth, image.naturalHeight));
   const width = Math.max(1, Math.round(image.naturalWidth * scale));
@@ -61,7 +61,7 @@ function detectInnerCircle(image: HTMLImageElement, centre: Point): { radius: nu
   return { radius: best.radius / scale, confidence };
 }
 
-function detectBestInnerCircle(image: HTMLImageElement): { centre: Point; circle: { radius: number; confidence: number } } | null {
+function detectBestInnerCircle(image: ScanSource): { centre: Point; circle: { radius: number; confidence: number } } | null {
   let best: { centre: Point; circle: { radius: number; confidence: number } } | null = null;
   // Coarse image-space search keeps the automatic scan fast on mid-range Android phones.
   for (const y of [0.4, 0.5, 0.6]) {
@@ -89,14 +89,14 @@ export function CameraRingScanner({ onMeasure }: Props) {
   const [markerBounds, setMarkerBounds] = useState<{ left: number; top: number; right: number; bottom: number } | null>(null);
   const [referenceStart, setReferenceStart] = useState<Point | null>(null);
   const [selectionMode, setSelectionMode] = useState<'ring' | 'reference'>('ring');
-  const [guideDiameter, setGuideDiameter] = useState(144);
+  const [guideDiameter, setGuideDiameter] = useState(144);\n  const [liveCardFound, setLiveCardFound] = useState(false);\n  const [liveRingFound, setLiveRingFound] = useState(false);\n  const [liveDiameterMm, setLiveDiameterMm] = useState<number | null>(null);\n  const [captureCompared, setCaptureCompared] = useState(false);\n  const liveMeasurementRef = useRef<number | null>(null);
 
   useEffect(() => () => {
     streamRef.current?.getTracks().forEach(track => track.stop());
     if (photoUrl) URL.revokeObjectURL(photoUrl);
   }, [photoUrl]);
 
-  const startCamera = async () => {
+  useEffect(() => {\n    if (!active) return;\n    let frame = 0;\n    let lastScan = 0;\n    let cancelled = false;\n    const canvas = document.createElement('canvas');\n    canvas.width = 480;\n    canvas.height = 360;\n    const context = canvas.getContext('2d', { willReadFrequently: true });\n    const scan = (time: number) => {\n      if (cancelled) return;\n      const video = videoRef.current;\n      if (time - lastScan >= 500 && video && video.readyState >= 2 && context) {\n        lastScan = time;\n        try {\n          context.drawImage(video, 0, 0, canvas.width, canvas.height);\n          const imageData = context.getImageData(0, 0, canvas.width, canvas.height);\n          const card = detectBankCardCalibration(imageData);\n          const ring = detectBestInnerCircle(canvas);\n          setLiveCardFound(Boolean(card));\n          setLiveRingFound(Boolean(ring));\n          const liveMm = card && ring ? ring.circle.radius * 2 / card.pixelsPerMm : null;\n          liveMeasurementRef.current = liveMm && liveMm >= 8 && liveMm <= 35 ? liveMm : null;\n          setLiveDiameterMm(liveMeasurementRef.current);\n        } catch {\n          setLiveCardFound(false);\n          setLiveRingFound(false);\n          liveMeasurementRef.current = null;\n          setLiveDiameterMm(null);\n        }\n      }\n      frame = requestAnimationFrame(scan);\n    };\n    frame = requestAnimationFrame(scan);\n    return () => { cancelled = true; cancelAnimationFrame(frame); };\n  }, [active]);\n\n  const startCamera = async () => {
     setError('');
     if (!navigator.mediaDevices?.getUserMedia) {
       setError('ဤဖုန်း/Browser တွင် Camera API မရနိုင်ပါ။ HTTPS ဖြင့်ဖွင့်ထားကြောင်း စစ်ဆေးပါ။');
@@ -188,7 +188,7 @@ export function CameraRingScanner({ onMeasure }: Props) {
       setRadiusPx(found.radius);
       setConfidence(found.confidence * (calibration?.confidence ?? 0.75));
       setManualRadius(false);
-      setError(calibration ? (markerCalibration ? 'Calibration Marker ကို အလိုအလျောက်သိရှိပြီး Scale ချိန်ပြီးပါပြီ။' : 'ဘဏ်ကတ်ကို အလိုအလျောက်သိရှိပြီး Scale ချိန်ပြီးပါပြီ။') : pixelsPerMm !== null ? '' : 'လက်စွပ်အဝိုင်းကို တွေ့ရှိပါပြီ။ ဘဏ်ကတ်ကို ပုံထဲတွင် အပြည့်မြင်ရအောင် လက်စွပ်နှင့် တစ်ပြင်တည်းထားပြီး ပြန် Scan လုပ်ပါ။');
+      setError(calibration ? (markerCalibration ? 'Calibration Marker ကို အလိုအလျောက်သိရှိပြီး Scale ချိန်ပြီးပါပြီ။' : 'ဘဏ်ကတ်ကို အလိုအလျောက်သိရှိပြီး Scale ချိန်ပြီးပါပြီ။') : pixelsPerMm !== null ? '' : 'လက်စွပ်အဝိုင်းကို တွေ့ရှိပါပြီ။ ဘဏ်ကတ်ကို ပုံထဲတွင် အပြည့်မြင်ရအောင် လက်စွပ်နှင့် တစ်ပြင်တည်းထားပြီး ပြန် Scan လုပ်ပါ။');\n      if (calibration && liveMeasurementRef.current !== null) {\n        const capturedMm = found.radius * 2 / (calibration.pixelsPerMm / scale);\n        const delta = Math.abs(capturedMm - liveMeasurementRef.current);\n        setCaptureCompared(true);\n        if (delta > 0.6) setError(`Live နှင့် ဓာတ်ပုံတိုင်းတာချက် ${delta.toFixed(2)} mm ကွာနေပါသည်။ တည့်တည့်ပြန်ရိုက်ပါ။`);\n        else setError(`Live နှင့် ဓာတ်ပုံတိုင်းတာချက် ကိုက်ညီပါသည် (ကွာဟချက် ${delta.toFixed(2)} mm)။`);\n      }
     } else {
       setRadiusPx(null);
       setConfidence(0);
@@ -271,12 +271,12 @@ export function CameraRingScanner({ onMeasure }: Props) {
                   <span className="absolute left-1/2 top-0 h-full w-px -translate-x-1/2 bg-emerald-400/60" />
                   <span className="absolute left-0 top-1/2 h-px w-full -translate-y-1/2 bg-emerald-400/60" />
                 </div>
-                <span className="absolute bottom-2 rounded bg-black/60 px-2 py-1 text-[10px] text-white">လက်စွပ်အတွင်းဝိုင်းကို အဝိုင်းအတွင်းထားပါ</span>
+                <span className="absolute bottom-2 rounded bg-black/70 px-2 py-1 text-[10px] text-white">လက်စွပ်နှင့် ကတ်ကို တစ်ပြင်တည်းထားပါ</span>
               </div>
             )}
           </div>
           {!active && <div className="rounded-lg bg-muted p-5 text-center text-xs text-muted-foreground">လက်စွပ်အလယ်ဗဟိုကို Camera အလယ်တွင်ထားပါ။ Calibration Marker ကို ဘေးတွင် တစ်ပြင်တည်းထားပါ။</div>}
-          {active && <div className="space-y-1 rounded-lg border border-primary p-2"><p className="text-center text-[11px] text-primary">လက်စွပ်အတွင်းဝိုင်းကို Guide နဲ့ ကိုက်အောင်ထားပါ</p><label className="block text-[10px] text-muted-foreground">Live Guide အရွယ်အစား · {guideDiameter}px<input aria-label="Live ring guide size" type="range" min="80" max="280" step="2" value={guideDiameter} onChange={event => setGuideDiameter(Number(event.target.value))} className="w-full" /></label></div>}
+          {active && <div className="space-y-2 rounded-lg border border-primary p-2"><p className="text-center text-[11px] text-primary">Live Auto Detection · 0.5 စက္ကန့်တိုင်း စစ်ဆေးနေသည်</p><div className="grid grid-cols-2 gap-2 text-center text-[10px]"><p className={liveCardFound ? 'rounded bg-emerald-500/10 p-2 text-emerald-700' : 'rounded bg-amber-500/10 p-2 text-amber-700'}>ဘဏ်ကတ် {liveCardFound ? 'တွေ့ရှိ' : 'ရှာဖွေနေ'}</p><p className={liveRingFound ? 'rounded bg-emerald-500/10 p-2 text-emerald-700' : 'rounded bg-amber-500/10 p-2 text-amber-700'}>လက်စွပ်ဝိုင်း {liveRingFound ? 'တွေ့ရှိ' : 'ရှာဖွေနေ'}</p></div>{liveDiameterMm !== null && <p className="text-center text-sm font-bold text-emerald-700">Live ခန့်မှန်းချက် · {liveDiameterMm.toFixed(2)} mm</p>}<p className="text-center text-[10px] text-muted-foreground">Live တန်ဖိုးသည် Preview သာဖြစ်ပြီး Capture ပြီးနောက် ထပ်မံတိုင်းတာအတည်ပြုမည်။</p><label className="block text-[10px] text-muted-foreground">Live Guide အရွယ်အစား · {guideDiameter}px<input aria-label="Live ring guide size" type="range" min="80" max="280" step="2" value={guideDiameter} onChange={event => setGuideDiameter(Number(event.target.value))} className="w-full" /></label></div>}
           <div className="flex gap-2">
             {!active ? (
               <button type="button" onClick={startCamera} className="flex-1 rounded-lg bg-primary py-2.5 text-sm font-semibold text-primary-foreground">Camera ဖွင့်မည်</button>
@@ -312,7 +312,7 @@ export function CameraRingScanner({ onMeasure }: Props) {
           ) : (
             <p className="text-xs text-amber-700">အဝိုင်းကို ရှာဖွေပြနိုင်သော်လည်း mm အရွယ်အစားတွက်ရန် ဘဏ်ကတ် Reference သို့မဟုတ် Calibration လိုအပ်ပါသည်။</p>
           )}
-          {diameterMm !== null ? (
+          {captureCompared && <p role="status" className="rounded border border-primary/30 p-2 text-xs">Live Preview နှင့် Capture ရလဒ်ကို နှိုင်းယှဉ်ပြီးပါပြီ။ ကွာဟချက်များပါက ပြန်ရိုက်ရန်လိုအပ်သည်။</p>}\n          {diameterMm !== null ? (
             <div className="rounded-lg bg-background p-3">
               <p className="text-2xl font-bold text-primary">{diameterMm.toFixed(2)} mm</p>
               <p className="text-[10px] text-muted-foreground">Inner diameter · edge confidence {(confidence * 100).toFixed(0)}%</p>

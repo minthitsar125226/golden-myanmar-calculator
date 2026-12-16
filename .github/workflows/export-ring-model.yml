@@ -1,0 +1,39 @@
+name: Export Ring Detection Model
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  export-mobile-model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout feature branch
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install RF-DETR export dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "roboflow" "rfdetr[tflite]"
+
+      - name: Download checkpoint and export mobile model
+        env:
+          ROBOFLOW_API_KEY: ${{ secrets.ROBOFLOW_API_KEY }}
+        run: python scripts/export_ring_model.py
+
+      - name: Upload exported model artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ring-detection-mobile-model
+          path: artifacts/ring-detector/
+          if-no-files-found: error
+          retention-days: 30

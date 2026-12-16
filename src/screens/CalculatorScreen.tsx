@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { GoldWeightInput } from '@/components/GoldWeightInput';
 import { AppFooter } from '@/components/AppFooter';
+import { useAppTheme } from '@/components/AppThemeProvider';
 import {
   emptyWeight,
   addWeights,
@@ -103,7 +104,7 @@ function GoldPricePanel(props: GoldPricePanelProps) {
   const estimated = mode === 'market' && (side === 'buy' ? buyQuote.estimated : sellQuote.estimated);
   const active = side === 'buy' ? buy : sell;
   return (
-    <section className="rounded-xl border border-primary/25 bg-card p-4 space-y-3">
+    <section className="calculator-market-panel rounded-xl border border-primary/25 bg-card p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
         <div>
           <p className="text-sm font-semibold">{purity} ပဲရည် ရွှေဈေး · တစ်ကျပ်သား</p>
@@ -210,6 +211,7 @@ const SUB_MENUS: { id: SubMenu; label: string; icon: string }[] = [
 ];
 
 export function CalculatorScreen() {
+  const { theme } = useAppTheme();
   const [subMenu, setSubMenu] = useState<SubMenu>('goldToMoney');
 
   // Shared market quote and manual override
@@ -346,21 +348,21 @@ export function CalculatorScreen() {
   };
 
   const ResultBox = ({ title, children }: { title: string; children: React.ReactNode }) => (
-    <div className="sticky top-0 z-10 bg-card rounded-xl p-4 gold-glow space-y-1">
+    <div className="calculator-result-panel sticky top-0 z-10 bg-card rounded-xl p-4 gold-glow space-y-1">
       <p className="text-xs text-muted-foreground uppercase tracking-widest">{title}</p>
       {children}
     </div>
   );
 
   return (
-    <div className="px-4 pb-28 space-y-4">
+    <div className={`calculator-screen theme-${theme} px-4 pb-28 space-y-4`} data-calculator-theme={theme}>
       {/* Sub-menu tabs - scrollable */}
-      <div className="flex gap-1.5 overflow-x-auto no-scrollbar py-1">
+      <div className="calculator-tabs flex gap-1.5 overflow-x-auto no-scrollbar py-1" role="tablist" aria-label="တွက်ချက်မှုအမျိုးအစား">
         {SUB_MENUS.map((m) => (
           <button
             key={m.id}
             onClick={() => setSubMenu(m.id)}
-            className={`flex-shrink-0 py-2 px-3 text-xs font-medium rounded-xl transition-all ${
+            className={`calculator-tab flex-shrink-0 py-2 px-3 text-xs font-medium rounded-xl transition-all ${
               subMenu === m.id
                 ? 'bg-primary text-primary-foreground shadow-lg'
                 : 'bg-card text-muted-foreground hover:text-foreground gold-ring'

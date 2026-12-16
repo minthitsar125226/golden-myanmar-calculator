@@ -1,4 +1,7 @@
 const CACHE_KEY = "latest-gold-market-quotes-v1";
+const DOMESTIC_REFRESH_ATTEMPT_KEY = "last-domestic-refresh-attempt-v1";
+const MAX_DOMESTIC_QUOTE_AGE_MS = 6 * 60 * 60 * 1000;
+const MIN_DOMESTIC_REFRESH_INTERVAL_MS = 4 * 60 * 60 * 1000;
 const SETLIVE_URL = "https://setlive.myanmarnode.com/api/v1/market-prices/gold";
 const SETLIVE_CURRENCIES_URL = "https://setlive.myanmarnode.com/api/v1/market-prices";
 const ALLOWED_CRONS = new Set(["30 2 * * *", "30 6 * * *", "30 10 * * *"]);
@@ -15,6 +18,22 @@ function json(data, status = 200, headers = {}) {
       ...headers,
     },
   });
+}
+
+function getLatestDomestic16PaeQuote(quotes) {
+  return (Array.isArray(quotes) ? quotes : [])
+    .filter((item) => item?.series?.code?.toLowerCase() === "16peye")
+    .sort((a, b) => Date.parse(b.quote?.recorded_at || "") - Date.parse(a.quote?.recorded_at || ""))[0] || null;
+}
+
+function isDomesticQuoteFresh(quote, now = Date.now()) {
+  if (!quote || quote.stale === true || quote.series?.quote_currency !== "MMK") return false;
+  const recordedAt = Date.parse(quote.quote?.recorded_at || "");
+  const buy = Number(quote.quote?.buy);
+  const sell = Number(quote.quote?.sell);
+  const age = now - recordedAt;
+  return Number.isFinite(recordedAt) && age >= -5 * 60_000 && age <= MAX_DOMESTIC_QUOTE_AGE_MS &&
+    Number.isFinite(buy) && buy > 0 && Number.isFinite(sell) && sell >= buy;
 }
 
 function getDomesticQuotes(payload) {
@@ -137,8 +156,11 @@ async function updateSnapshot(env) {
   ]);
   const previousQuotes = Array.isArray(previous?.data) ? previous.data : [];
   const domestic = domesticResult.status === "fulfilled"
-    ? domesticResult.value
+    ? domesticResult.value.map((item) => ({ ...item, stale: !isDomesticQuoteFresh(item) }))
     : previousQuotes.filter((item) => item?.series?.code !== "XAU/USD").map((item) => ({ ...item, stale: true }));
+  // Record the last upstream attempt separately from the combined snapshot timestamp.
+  // A fresh XAU/USD update must not disguise an old domestic Myanmar gold quote.
+  await env.GOLD_MARKET_KV.put(DOMESTIC_REFRESH_ATTEMPT_KEY, String(Date.now()), { expirationTtl: 60 * 60 * 24 });
   const international = internationalResult.status === "fulfilled"
     ? [internationalResult.value]
     : previousQuotes.filter((item) => item?.series?.code === "XAU/USD").map((item) => ({ ...item, stale: true }));
@@ -272,10 +294,19 @@ export default {
       if (cached) {
         try {
           const snapshot = JSON.parse(cached);
+          const now = Date.now();
           const updatedAt = Date.parse(snapshot.updated_at || "");
-          // Keep provider usage within the three scheduled updates per day.
-          // A manual check fetches only when the stored snapshot is absent or at least four hours old.
-          shouldFetch = !Number.isFinite(updatedAt) || Date.now() - updatedAt >= 4 * 60 * 60 * 1000;
+          const snapshotAge = now - updatedAt;
+          const latestDomestic = getLatestDomestic16PaeQuote(snapshot.data);
+          const domesticNeedsRefresh = !isDomesticQuoteFresh(latestDomestic, now);
+          const lastDomesticAttempt = Number(await env.GOLD_MARKET_KV.get(DOMESTIC_REFRESH_ATTEMPT_KEY) || 0);
+          const refreshIntervalElapsed = !lastDomesticAttempt || now - lastDomesticAttempt >= MIN_DOMESTIC_REFRESH_INTERVAL_MS;
+          // Refresh if the combined snapshot is four hours old, or if the domestic
+          // 16-pae quote is stale and its own upstream retry interval has elapsed.
+          // A recent XAU/USD update alone must not make an old Myanmar quote look current.
+          shouldFetch = !Number.isFinite(updatedAt) ||
+            snapshotAge >= MIN_DOMESTIC_REFRESH_INTERVAL_MS ||
+            (domesticNeedsRefresh && refreshIntervalElapsed);
         } catch {
           shouldFetch = true;
         }

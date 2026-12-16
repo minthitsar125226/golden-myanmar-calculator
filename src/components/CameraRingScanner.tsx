@@ -57,12 +57,34 @@ function detectInnerCircleFromData(
     const window = candidates.slice(Math.max(0, index - 2), Math.min(candidates.length, index + 3));
     const smooth = window.reduce((sum, item) => sum + item.score, 0) / window.length;
     return { ...candidate, score: smooth * candidate.support };
-  }).sort((a, b) => b.score - a.score);
-  const best = ranked[0];
-  if (!best || best.score < 10 || best.support < 0.32) return null;
-  const confidence = Math.max(0, Math.min(1, ((best.support - 0.25) / 0.65) * Math.min(1, best.score / 42)));
+  });
+
+  // A real ring normally presents two approximately concentric boundaries:
+  // the inner edge and the outer edge of the metal band. A lone circular
+  // letter/logo edge is therefore not enough to accept a measurement.
+  let bestPair: { innerRadius: number; score: number; innerSupport: number; outerSupport: number } | null = null;
+  for (const inner of ranked) {
+    if (inner.score < 7 || inner.support < 0.24) continue;
+    for (const outer of ranked) {
+      const ratio = outer.radius / inner.radius;
+      if (ratio < 1.08 || ratio > 1.8 || outer.score < 5 || outer.support < 0.24) continue;
+      const pairScore = Math.sqrt(inner.score * outer.score) *
+        Math.min(inner.support, outer.support);
+      if (!bestPair || pairScore > bestPair.score) {
+        bestPair = {
+          innerRadius: inner.radius,
+          score: pairScore,
+          innerSupport: inner.support,
+          outerSupport: outer.support,
+        };
+      }
+    }
+  }
+  if (!bestPair || bestPair.score < 5) return null;
+  const support = Math.min(bestPair.innerSupport, bestPair.outerSupport);
+  const confidence = Math.max(0, Math.min(1, ((support - 0.2) / 0.65) * Math.min(1, bestPair.score / 32)));
   if (confidence < 0.18) return null;
-  return { radius: best.radius / scale, confidence };
+  return { radius: bestPair.innerRadius / scale, confidence };
 }
 
 function readScanImage(image: ScanSource): { data: Uint8ClampedArray; width: number; height: number; scale: number } | null {

@@ -92,8 +92,12 @@ function GoldPricePanel(props: GoldPricePanelProps) {
   const { quotes, purity, loading, error, mode, side, manualBuy, manualSell, onModeChange, onSideChange, onManualBuyChange, onManualSellChange, onRefresh } = props;
   const buyQuote = getPurityPrice(quotes, purity, 'buy');
   const sellQuote = getPurityPrice(quotes, purity, 'sell');
-  const buy = mode === 'market' ? (buyQuote.price > 0 ? String(buyQuote.price) : '') : manualBuy;
-  const sell = mode === 'market' ? (sellQuote.price > 0 ? String(sellQuote.price) : '') : manualSell;
+  const buy = mode === 'market'
+    ? (buyQuote.price > 0 ? String(buyQuote.price) : '')
+    : (Number(manualBuy) > 0 ? String(Number(manualBuy) * purity / 16) : '');
+  const sell = mode === 'market'
+    ? (sellQuote.price > 0 ? String(sellQuote.price) : '')
+    : (Number(manualSell) > 0 ? String(Number(manualSell) * purity / 16) : '');
   const latestQuote = getLatest16PaeQuote(quotes);
   const selectedQuote = getPurityQuote(quotes);
   const estimated = mode === 'market' && (side === 'buy' ? buyQuote.estimated : sellQuote.estimated);

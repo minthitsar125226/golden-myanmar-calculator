@@ -5,7 +5,7 @@ import { formatMassWithMyanmar } from '@/lib/goldUtils';
 import type { GramStandard } from '@/lib/goldUtils';
 import { calculateRequiredCopperSilver } from '@/lib/goldAlloyComposition';
 
-const purityOptions = Array.from({ length: 32 }, (_, index) => 8 + index * 0.25);
+const purityOptions = Array.from({ length: 33 }, (_, index) => 8 + index * 0.25);
 
 export function GoldAlloyRecipePanel() {
   const [goldMass, setGoldMass] = useState(16.606);

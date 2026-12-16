@@ -337,7 +337,7 @@ export function CameraRingScanner({ onMeasure }: Props) {
               <div className="pointer-events-none absolute inset-0">
                 {liveCardBounds && <div className="absolute border-2 border-sky-400" style={{ left: liveCardBounds.left + "%", top: liveCardBounds.top + "%", width: liveCardBounds.width + "%", height: liveCardBounds.height + "%" }} />}
                 {liveRingGeometry ? (
-                  <div className="absolute aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-emerald-400 shadow-[0_0_0_2px_rgba(0,0,0,0.35)]" style={{ left: liveRingGeometry.x + "%", top: (liveRingGeometry.y * 360 / liveFrameHeight) + "%", width: liveRingGeometry.diameterPercent + "%" }} />
+                  <div className="absolute aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-emerald-400 shadow-[0_0_0_2px_rgba(0,0,0,0.35)]" style={{ left: liveRingGeometry.x + "%", top: liveRingGeometry.y + "%", width: liveRingGeometry.diameterPercent + "%" }} />
                 ) : (
                   <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-dashed border-amber-300/90" style={{ width: guideDiameter, height: guideDiameter }} />
                 )}

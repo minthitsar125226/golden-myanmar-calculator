@@ -14,7 +14,15 @@ function luminance(data: Uint8ClampedArray, width: number, x: number, y: number)
   return data[offset] * 0.299 + data[offset + 1] * 0.587 + data[offset + 2] * 0.114;
 }
 
-type ScanSource = HTMLImageElement | HTMLVideoElement | HTMLCanvasElement;\n\nfunction sourceSize(source: ScanSource) {\n  if (source instanceof HTMLVideoElement) return { width: source.videoWidth, height: source.videoHeight };\n  if (source instanceof HTMLCanvasElement) return { width: source.width, height: source.height };\n  return { width: source.naturalWidth, height: source.naturalHeight };\n}\n\nfunction detectInnerCircle(image: ScanSource, centre: Point): { radius: number; confidence: number } | null {
+type ScanSource = HTMLImageElement | HTMLVideoElement | HTMLCanvasElement;
+
+function sourceSize(source: ScanSource) {
+  if (source instanceof HTMLVideoElement) return { width: source.videoWidth, height: source.videoHeight };
+  if (source instanceof HTMLCanvasElement) return { width: source.width, height: source.height };
+  return { width: source.naturalWidth, height: source.naturalHeight };
+}
+
+function detectInnerCircle(image: ScanSource, centre: Point): { radius: number; confidence: number } | null {
   const canvas = document.createElement('canvas');
   const scale = Math.min(1, 1200 / Math.max(image.naturalWidth, image.naturalHeight));
   const width = Math.max(1, Math.round(image.naturalWidth * scale));
@@ -89,14 +97,56 @@ export function CameraRingScanner({ onMeasure }: Props) {
   const [markerBounds, setMarkerBounds] = useState<{ left: number; top: number; right: number; bottom: number } | null>(null);
   const [referenceStart, setReferenceStart] = useState<Point | null>(null);
   const [selectionMode, setSelectionMode] = useState<'ring' | 'reference'>('ring');
-  const [guideDiameter, setGuideDiameter] = useState(144);\n  const [liveCardFound, setLiveCardFound] = useState(false);\n  const [liveRingFound, setLiveRingFound] = useState(false);\n  const [liveDiameterMm, setLiveDiameterMm] = useState<number | null>(null);\n  const [captureCompared, setCaptureCompared] = useState(false);\n  const liveMeasurementRef = useRef<number | null>(null);
+  const [guideDiameter, setGuideDiameter] = useState(144);
+  const [liveCardFound, setLiveCardFound] = useState(false);
+  const [liveRingFound, setLiveRingFound] = useState(false);
+  const [liveDiameterMm, setLiveDiameterMm] = useState<number | null>(null);
+  const [captureCompared, setCaptureCompared] = useState(false);
+  const liveMeasurementRef = useRef<number | null>(null);
 
   useEffect(() => () => {
     streamRef.current?.getTracks().forEach(track => track.stop());
     if (photoUrl) URL.revokeObjectURL(photoUrl);
   }, [photoUrl]);
 
-  useEffect(() => {\n    if (!active) return;\n    let frame = 0;\n    let lastScan = 0;\n    let cancelled = false;\n    const canvas = document.createElement('canvas');\n    canvas.width = 480;\n    canvas.height = 360;\n    const context = canvas.getContext('2d', { willReadFrequently: true });\n    const scan = (time: number) => {\n      if (cancelled) return;\n      const video = videoRef.current;\n      if (time - lastScan >= 500 && video && video.readyState >= 2 && context) {\n        lastScan = time;\n        try {\n          context.drawImage(video, 0, 0, canvas.width, canvas.height);\n          const imageData = context.getImageData(0, 0, canvas.width, canvas.height);\n          const card = detectBankCardCalibration(imageData);\n          const ring = detectBestInnerCircle(canvas);\n          setLiveCardFound(Boolean(card));\n          setLiveRingFound(Boolean(ring));\n          const liveMm = card && ring ? ring.circle.radius * 2 / card.pixelsPerMm : null;\n          liveMeasurementRef.current = liveMm && liveMm >= 8 && liveMm <= 35 ? liveMm : null;\n          setLiveDiameterMm(liveMeasurementRef.current);\n        } catch {\n          setLiveCardFound(false);\n          setLiveRingFound(false);\n          liveMeasurementRef.current = null;\n          setLiveDiameterMm(null);\n        }\n      }\n      frame = requestAnimationFrame(scan);\n    };\n    frame = requestAnimationFrame(scan);\n    return () => { cancelled = true; cancelAnimationFrame(frame); };\n  }, [active]);\n\n  const startCamera = async () => {
+  useEffect(() => {
+    if (!active) return;
+    let frame = 0;
+    let lastScan = 0;
+    let cancelled = false;
+    const canvas = document.createElement('canvas');
+    canvas.width = 480;
+    canvas.height = 360;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    const scan = (time: number) => {
+      if (cancelled) return;
+      const video = videoRef.current;
+      if (time - lastScan >= 500 && video && video.readyState >= 2 && context) {
+        lastScan = time;
+        try {
+          context.drawImage(video, 0, 0, canvas.width, canvas.height);
+          const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
+          const card = detectBankCardCalibration(imageData);
+          const ring = detectBestInnerCircle(canvas);
+          setLiveCardFound(Boolean(card));
+          setLiveRingFound(Boolean(ring));
+          const liveMm = card && ring ? ring.circle.radius * 2 / card.pixelsPerMm : null;
+          liveMeasurementRef.current = liveMm && liveMm >= 8 && liveMm <= 35 ? liveMm : null;
+          setLiveDiameterMm(liveMeasurementRef.current);
+        } catch {
+          setLiveCardFound(false);
+          setLiveRingFound(false);
+          liveMeasurementRef.current = null;
+          setLiveDiameterMm(null);
+        }
+      }
+      frame = requestAnimationFrame(scan);
+    };
+    frame = requestAnimationFrame(scan);
+    return () => { cancelled = true; cancelAnimationFrame(frame); };
+  }, [active]);
+
+  const startCamera = async () => {
     setError('');
     if (!navigator.mediaDevices?.getUserMedia) {
       setError('ဤဖုန်း/Browser တွင် Camera API မရနိုင်ပါ။ HTTPS ဖြင့်ဖွင့်ထားကြောင်း စစ်ဆေးပါ။');
@@ -188,7 +238,14 @@ export function CameraRingScanner({ onMeasure }: Props) {
       setRadiusPx(found.radius);
       setConfidence(found.confidence * (calibration?.confidence ?? 0.75));
       setManualRadius(false);
-      setError(calibration ? (markerCalibration ? 'Calibration Marker ကို အလိုအလျောက်သိရှိပြီး Scale ချိန်ပြီးပါပြီ။' : 'ဘဏ်ကတ်ကို အလိုအလျောက်သိရှိပြီး Scale ချိန်ပြီးပါပြီ။') : pixelsPerMm !== null ? '' : 'လက်စွပ်အဝိုင်းကို တွေ့ရှိပါပြီ။ ဘဏ်ကတ်ကို ပုံထဲတွင် အပြည့်မြင်ရအောင် လက်စွပ်နှင့် တစ်ပြင်တည်းထားပြီး ပြန် Scan လုပ်ပါ။');\n      if (calibration && liveMeasurementRef.current !== null) {\n        const capturedMm = found.radius * 2 / (calibration.pixelsPerMm / scale);\n        const delta = Math.abs(capturedMm - liveMeasurementRef.current);\n        setCaptureCompared(true);\n        if (delta > 0.6) setError(`Live နှင့် ဓာတ်ပုံတိုင်းတာချက် ${delta.toFixed(2)} mm ကွာနေပါသည်။ တည့်တည့်ပြန်ရိုက်ပါ။`);\n        else setError(`Live နှင့် ဓာတ်ပုံတိုင်းတာချက် ကိုက်ညီပါသည် (ကွာဟချက် ${delta.toFixed(2)} mm)။`);\n      }
+      setError(calibration ? (markerCalibration ? 'Calibration Marker ကို အလိုအလျောက်သိရှိပြီး Scale ချိန်ပြီးပါပြီ။' : 'ဘဏ်ကတ်ကို အလိုအလျောက်သိရှိပြီး Scale ချိန်ပြီးပါပြီ။') : pixelsPerMm !== null ? '' : 'လက်စွပ်အဝိုင်းကို တွေ့ရှိပါပြီ။ ဘဏ်ကတ်ကို ပုံထဲတွင် အပြည့်မြင်ရအောင် လက်စွပ်နှင့် တစ်ပြင်တည်းထားပြီး ပြန် Scan လုပ်ပါ။');
+      if (calibration && liveMeasurementRef.current !== null) {
+        const capturedMm = found.radius * 2 / (calibration.pixelsPerMm / scale);
+        const delta = Math.abs(capturedMm - liveMeasurementRef.current);
+        setCaptureCompared(true);
+        if (delta > 0.6) setError(`Live နှင့် ဓာတ်ပုံတိုင်းတာချက် ${delta.toFixed(2)} mm ကွာနေပါသည်။ တည့်တည့်ပြန်ရိုက်ပါ။`);
+        else setError(`Live နှင့် ဓာတ်ပုံတိုင်းတာချက် ကိုက်ညီပါသည် (ကွာဟချက် ${delta.toFixed(2)} mm)။`);
+      }
     } else {
       setRadiusPx(null);
       setConfidence(0);
@@ -312,7 +369,8 @@ export function CameraRingScanner({ onMeasure }: Props) {
           ) : (
             <p className="text-xs text-amber-700">အဝိုင်းကို ရှာဖွေပြနိုင်သော်လည်း mm အရွယ်အစားတွက်ရန် ဘဏ်ကတ် Reference သို့မဟုတ် Calibration လိုအပ်ပါသည်။</p>
           )}
-          {captureCompared && <p role="status" className="rounded border border-primary/30 p-2 text-xs">Live Preview နှင့် Capture ရလဒ်ကို နှိုင်းယှဉ်ပြီးပါပြီ။ ကွာဟချက်များပါက ပြန်ရိုက်ရန်လိုအပ်သည်။</p>}\n          {diameterMm !== null ? (
+          {captureCompared && <p role="status" className="rounded border border-primary/30 p-2 text-xs">Live Preview နှင့် Capture ရလဒ်ကို နှိုင်းယှဉ်ပြီးပါပြီ။ ကွာဟချက်များပါက ပြန်ရိုက်ရန်လိုအပ်သည်။</p>}
+          {diameterMm !== null ? (
             <div className="rounded-lg bg-background p-3">
               <p className="text-2xl font-bold text-primary">{diameterMm.toFixed(2)} mm</p>
               <p className="text-[10px] text-muted-foreground">Inner diameter · edge confidence {(confidence * 100).toFixed(0)}%</p>

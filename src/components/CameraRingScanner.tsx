@@ -61,6 +61,19 @@ function detectInnerCircle(image: HTMLImageElement, centre: Point): { radius: nu
   return { radius: best.radius / scale, confidence };
 }
 
+function detectBestInnerCircle(image: HTMLImageElement): { centre: Point; circle: { radius: number; confidence: number } } | null {
+  let best: { centre: Point; circle: { radius: number; confidence: number } } | null = null;
+  // Coarse image-space search keeps the automatic scan fast on mid-range Android phones.
+  for (const y of [0.3, 0.4, 0.5, 0.6, 0.7]) {
+    for (const x of [0.3, 0.4, 0.5, 0.6, 0.7]) {
+      const centre = { x, y };
+      const circle = detectInnerCircle(image, centre);
+      if (circle && (!best || circle.confidence > best.circle.confidence)) best = { centre, circle };
+    }
+  }
+  return best && best.circle.confidence >= 0.28 ? best : null;
+}
+
 export function CameraRingScanner({ onMeasure }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -216,7 +229,11 @@ export function CameraRingScanner({ onMeasure }: Props) {
 
   const autoScan = () => {
     const image = photoRef.current;
-    if (image?.complete && image.naturalWidth) analyzeImage(image, { x: 0.5, y: 0.5 });
+    if (!image?.complete || !image.naturalWidth) return;
+    const automaticRing = detectBestInnerCircle(image);
+    const point = automaticRing?.centre ?? { x: 0.5, y: 0.5 };
+    setCentre(point);
+    analyzeImage(image, point);
   };
 
   const diameterMm = radiusPx !== null && pixelsPerMm !== null && pixelsPerMm > 0 ? radiusPx * 2 / pixelsPerMm : null;

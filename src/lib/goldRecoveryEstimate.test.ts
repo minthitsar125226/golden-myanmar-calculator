@@ -18,6 +18,11 @@ describe('gold recovery estimate', () => {
     expect(result.recoveredFineGoldGrams).toBeCloseTo(75);
     expect(result.recoveredGoldMassGrams).toBeCloseTo(80);
   });
+  it('rejects an output purity that would make recovered gross mass exceed feedstock mass', () => {
+    expect(() => calculateGoldRecoveryEstimate({
+      inputMassGrams: 10, inputPurityPae: 12, recoveryRatePercent: 100, recoveredPurityPae: 10,
+    })).toThrow(RangeError);
+  });
   it('supports zero recovery but rejects invalid ranges', () => {
     expect(calculateGoldRecoveryEstimate({
       inputMassGrams: 10, inputPurityPae: 10, recoveryRatePercent: 0, recoveredPurityPae: 16,

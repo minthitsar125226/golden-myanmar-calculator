@@ -28,6 +28,25 @@ describe('CalculatorScreen purity pricing', () => {
 });
 
 describe('CalculatorScreen numeric input focus', () => {
+  it('shows the timestamp of an old market quote but never uses it as a current price', async () => {
+    const oldTimestamp = '2026-12-15T10:10:00.000Z';
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        result: 1,
+        data: [{
+          series: { kind: 'myanmar_gold', code: '16peye', quote_currency: 'MMK' },
+          quote: { recorded_at: oldTimestamp, buy: '10410000', sell: '10510000', source: 'SetLive' },
+          stale: false,
+        }],
+      }),
+    }));
+    render(<CalculatorScreen />);
+    expect(await screen.findByText(/ဈေးဟောင်း\/တွက်ချက်ရာတွင် အသုံးမပြု/)).toBeInTheDocument();
+    expect(screen.getByText(/လက်ရှိအသုံးပြုနိုင်သော ၁၆ ပဲရည် ရည်ညွှန်းဈေး မရရှိသေးပါ/)).toBeInTheDocument();
+    expect(screen.getAllByText(/မရရှိသေးပါ/).length).toBeGreaterThan(0);
+  });
+
   it('keeps the active manual price field focused after each keystroke', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
       ok: true,

@@ -7,23 +7,23 @@ afterEach(() => {
 });
 
 describe('CalculatorScreen purity pricing', () => {
-  it('uses a direct 15-pae quote and labels unsupported purities as proportional estimates', async () => {
+  it('uses the latest 16-pae base quote and scales every selected purity proportionally', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({
         result: 1,
-        data: [
+        data: { gold: [
           { series: { code: '16peye', quote_currency: 'MMK' }, quote: { recorded_at: new Date().toISOString(), buy: '10800000', sell: '10900000', source: 'SetLive' }, stale: false },
           { series: { code: '15peye', quote_currency: 'MMK' }, quote: { recorded_at: new Date().toISOString(), buy: '10100000', sell: '10200000', source: 'SetLive' }, stale: false },
-        ],
+        ] },
       }),
     }));
     render(<CalculatorScreen />);
     const puritySelects = screen.getAllByRole('combobox');
     fireEvent.change(puritySelects[0], { target: { value: '15' } });
-    expect(await screen.findAllByText('10,200,000 ကျပ်')).toHaveLength(2);
+    expect(await screen.findAllByText('10,218,750 ကျပ်')).toHaveLength(2);
     fireEvent.change(puritySelects[0], { target: { value: '14.2' } });
-    expect(await screen.findAllByText(/အချိုးကျတွက်ထားသော ခန့်မှန်းဈေး/)).toHaveLength(1);
+    expect(await screen.findAllByText(/၁၆ ပဲရည် အခြေခံဈေးမှ 14.2 ပဲရည်/)).toHaveLength(1);
   });
 });
 
@@ -76,6 +76,21 @@ describe('CalculatorScreen numeric input focus', () => {
     expect(buySideButton).toHaveAttribute('aria-pressed', 'true');
   });
 });
+
+  it('treats manual input as a 16-pae base and updates the selected grade price immediately', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ result: 1, data: { gold: [
+        { series: { code: '16peye', quote_currency: 'MMK' }, quote: { recorded_at: new Date().toISOString(), buy: '10800000', sell: '10900000' }, stale: false },
+      ] } }),
+    }));
+    render(<CalculatorScreen />);
+    fireEvent.click(screen.getByRole('button', { name: 'ကိုယ်တိုင်ဈေးထည့်မည်' }));
+    fireEvent.change(screen.getByPlaceholderText('10900000'), { target: { value: '12000000' } });
+    expect(screen.getByText('12,000,000 ကျပ်')).toBeInTheDocument();
+    fireEvent.change(screen.getAllByRole('combobox')[0], { target: { value: '15' } });
+    expect(screen.getByText('11,250,000 ကျပ်')).toBeInTheDocument();
+  });
 
 describe('CalculatorScreen menu scope', () => {
   it('does not include ring or bangle sizing tools', () => {

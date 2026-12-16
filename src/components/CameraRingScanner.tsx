@@ -64,8 +64,8 @@ function detectInnerCircle(image: HTMLImageElement, centre: Point): { radius: nu
 function detectBestInnerCircle(image: HTMLImageElement): { centre: Point; circle: { radius: number; confidence: number } } | null {
   let best: { centre: Point; circle: { radius: number; confidence: number } } | null = null;
   // Coarse image-space search keeps the automatic scan fast on mid-range Android phones.
-  for (const y of [0.3, 0.4, 0.5, 0.6, 0.7]) {
-    for (const x of [0.3, 0.4, 0.5, 0.6, 0.7]) {
+  for (const y of [0.4, 0.5, 0.6]) {
+    for (const x of [0.4, 0.5, 0.6]) {
       const centre = { x, y };
       const circle = detectInnerCircle(image, centre);
       if (circle && (!best || circle.confidence > best.circle.confidence)) best = { centre, circle };
@@ -289,7 +289,7 @@ export function CameraRingScanner({ onMeasure }: Props) {
 
       {photoUrl && (
         <div className="space-y-2">
-          <p className="text-xs font-semibold">ဓာတ်ပုံပေါ်တွင် လက်စွပ်အတွင်းဝိုင်းအလယ်ကို နှိပ်ပါ။ mm တိုင်းတာရန် Reference လိုပါက ဘဏ်ကတ် Calibration ကို ရွေးပါ။</p>
+          <p className="text-xs font-semibold">Auto Scan က ဘဏ်ကတ် Scale နဲ့ လက်စွပ်အတွင်းဝိုင်းကို အရင်ရှာပါမယ်။ မတွေ့ပါက အောက်ပါ Manual ခလုတ်များကို အသုံးပြုနိုင်ပါတယ်။</p>
           <div className="grid grid-cols-2 gap-2">
             <button type="button" aria-pressed={selectionMode === 'ring'} onClick={() => { setSelectionMode('ring'); setReferenceStart(null); setError('လက်စွပ်အတွင်းဝိုင်းအလယ်ကို နှိပ်ပါ။'); }} className={`min-h-12 touch-manipulation rounded-lg border px-2 py-3 text-xs font-semibold transition-colors ${selectionMode === 'ring' ? 'border-primary bg-primary/10 text-primary' : 'border-border'}`}>လက်စွပ်အဝိုင်းရွေးရန်</button>
             <button type="button" aria-pressed={selectionMode === 'reference'} onClick={() => { setSelectionMode('reference'); setReferenceStart(null); setError('Scale ချိန်ရန် ဘဏ်ကတ်၏ အရှည်ဘက်အစွန်းတစ်ဖက်ကို ပုံပေါ်တွင် နှိပ်ပါ။'); }} className={`min-h-12 touch-manipulation rounded-lg border px-2 py-3 text-xs font-semibold transition-colors ${selectionMode === 'reference' ? 'border-primary bg-primary/10 text-primary' : 'border-border'}`}>ဘဏ်ကတ် Scale ချိန်ရန်</button>
@@ -308,7 +308,7 @@ export function CameraRingScanner({ onMeasure }: Props) {
       {photoUrl && (
         <div className="space-y-3 rounded-lg bg-muted/40 p-3">
           {pixelsPerMm !== null ? (
-            <p className="text-xs text-emerald-700">{markerBounds ? 'ဘဏ်ကတ် / Calibration Marker ကို အလိုအလျောက်ဖတ်ပြီးပါပြီ' : 'Reference Scale ချိန်ပြီးပါပြီ'} · {pixelsPerMm.toFixed(2)} px/mm</p>
+            <p className="text-xs text-emerald-700">{markerBounds ? 'ဘဏ်ကတ် သို့မဟုတ် Calibration Marker ကို အလိုအလျောက်ဖတ်ပြီးပါပြီ' : 'Reference Scale ချိန်ပြီးပါပြီ'} · {pixelsPerMm.toFixed(2)} px/mm</p>
           ) : (
             <p className="text-xs text-amber-700">အဝိုင်းကို ရှာဖွေပြနိုင်သော်လည်း mm အရွယ်အစားတွက်ရန် ဘဏ်ကတ် Reference သို့မဟုတ် Calibration လိုအပ်ပါသည်။</p>
           )}

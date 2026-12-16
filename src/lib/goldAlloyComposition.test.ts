@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calculateGoldCopperSilverAlloy } from './goldAlloyComposition';
+import { calculateGoldCopperSilverAlloy, calculateRequiredCopperSilver } from './goldAlloyComposition';
 
 const oneKyat = { kyat: 1, pae: 0, yway: 0, point: 0 };
 describe('gold copper silver mass balance', () => {

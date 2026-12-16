@@ -28,7 +28,7 @@ type GoldMarketQuote = {
   quote: { recorded_at: string; buy: string; sell: string; source?: string };
   stale?: boolean;
 };
-type GoldMarketPayload = { result?: number; message?: string; data?: GoldMarketQuote[] | { data?: GoldMarketQuote[] } };
+type GoldMarketPayload = { result?: number; message?: string; data?: GoldMarketQuote[] | { data?: GoldMarketQuote[]; gold?: GoldMarketQuote[]; } };
 
 const GOLD_MARKET_API_URL = import.meta.env.VITE_GOLD_MARKET_API_URL || 'https://gold-market-api.minthitsaraung06.workers.dev/api/market-prices/gold';
 const GOLD_MARKET_CACHE_KEY = 'gold-market-quotes-v1';
@@ -54,24 +54,15 @@ function isFreshGoldQuote(quote: GoldMarketQuote | null | undefined): quote is G
     Number.isFinite(timestamp) && age >= -5 * 60_000 && age <= MAX_GOLD_QUOTE_AGE_MS;
 }
 
-function getPurityQuote(rows: GoldMarketQuote[], purity: number): { quote: GoldMarketQuote | null; estimated: boolean } {
-  const directCode = purity === 16 ? '16peye' : purity === 15 ? '15peye' : null;
-  if (directCode) {
-    const direct = rows.find(item => item.series?.code?.toLowerCase() === directCode);
-    if (isFreshGoldQuote(direct)) return { quote: direct, estimated: false };
-  }
+function getPurityQuote(rows: GoldMarketQuote[]): GoldMarketQuote | null {
   const base = rows.find(item => item.series?.code?.toLowerCase() === '16peye');
-  return isFreshGoldQuote(base) ? { quote: base, estimated: purity !== 16 } : { quote: null, estimated: purity !== 16 };
+  return isFreshGoldQuote(base) ? base : null;
 }
 
 function getPurityPrice(rows: GoldMarketQuote[], purity: number, side: 'buy' | 'sell'): { price: number; estimated: boolean } {
-  const selected = getPurityQuote(rows, purity);
-  if (!selected.quote) return { price: 0, estimated: selected.estimated };
-  const sourcePrice = Number(selected.quote.quote[side]);
-  return {
-    price: selected.estimated ? sourcePrice * purity / 16 : sourcePrice,
-    estimated: selected.estimated,
-  };
+  const base = getPurityQuote(rows);
+  if (!base) return { price: 0, estimated: purity !== 16 };
+  return { price: Number(base.quote[side]) * purity / 16, estimated: purity !== 16 };
 }
 
 interface GoldPricePanelProps {
@@ -96,7 +87,7 @@ function GoldPricePanel(props: GoldPricePanelProps) {
   const sellQuote = getPurityPrice(quotes, purity, 'sell');
   const buy = mode === 'market' ? (buyQuote.price > 0 ? String(buyQuote.price) : '') : manualBuy;
   const sell = mode === 'market' ? (sellQuote.price > 0 ? String(sellQuote.price) : '') : manualSell;
-  const selectedQuote = getPurityQuote(quotes, purity).quote;
+  const selectedQuote = getPurityQuote(quotes);
   const estimated = mode === 'market' && (side === 'buy' ? buyQuote.estimated : sellQuote.estimated);
   const active = side === 'buy' ? buy : sell;
   return (
@@ -130,15 +121,16 @@ function GoldPricePanel(props: GoldPricePanelProps) {
       </div>
       {mode === 'manual' && (
         <div className="grid grid-cols-2 gap-2">
-          <NumberInput value={manualBuy} onChange={onManualBuyChange} label="ကိုယ်တိုင် အဝယ်ဈေး" placeholder="10800000" />
-          <NumberInput value={manualSell} onChange={onManualSellChange} label="ကိုယ်တိုင် အရောင်းဈေး" placeholder="10900000" />
+          <NumberInput value={manualBuy} onChange={onManualBuyChange} label="၁၆ ပဲရည် အခြေခံ အဝယ်ဈေး" placeholder="10800000" />
+          <NumberInput value={manualSell} onChange={onManualSellChange} label="၁၆ ပဲရည် အခြေခံ အရောင်းဈေး" placeholder="10900000" />
+          <p className="col-span-2 text-[11px] text-muted-foreground">ထည့်သွင်းသောဈေးသည် ၁၆ ပဲရည် တစ်ကျပ်သားဈေးဖြစ်သည်။ ရွေးချယ်ထားသော ပဲရည်အလိုက် အောက်ပါဈေးနှုန်းကို အလိုအလျောက် အချိုးကျပြောင်းလဲပေးမည်။</p>
         </div>
       )}
       <div className="text-xs text-muted-foreground space-y-1">
         <p>အသုံးပြုမည့်ဈေး — <strong className="text-foreground">{active ? formatMMK(Number(active)) + ' ကျပ်' : 'မရရှိသေးပါ'}</strong></p>
         {mode === 'market' && selectedQuote && <p>ရင်းမြစ်အချိန် — {new Date(selectedQuote.quote.recorded_at).toLocaleString('my-MM')} · {selectedQuote.quote.source || 'SetLive'} · {isFreshGoldQuote(selectedQuote) ? 'လတ်ဆတ်' : 'ဟောင်း/အသုံးမပြုနိုင်'}</p>}
-        {mode === 'market' && estimated && <p className="text-amber-500">ဤပဲရည်အတွက် တိုက်ရိုက်ဈေးမရှိသဖြင့် ၁၆ ပဲရည်ဈေးမှ အချိုးကျတွက်ထားသော ခန့်မှန်းဈေးဖြစ်သည်။</p>}
-        {mode === 'market' && !selectedQuote && <p>ဈေးကွက်ဈေး မရရှိသေးပါ။ ကိုယ်တိုင်ဈေးထည့်နိုင်ပါသည်။</p>}
+        {estimated && <p className="text-amber-500">၁၆ ပဲရည် အခြေခံဈေးမှ {purity} ပဲရည်အတွက် အချိုးကျတွက်ထားသောဈေးဖြစ်သည်။</p>}
+        {mode === 'market' && !selectedQuote && <p>လတ်တလော ၁၆ ပဲရည် ရည်ညွှန်းဈေး မရရှိသေးပါ။ ဈေးဟောင်းကို အစားထိုးမပြဘဲ ကိုယ်တိုင်ဈေးထည့်နိုင်ပါသည်။</p>}
         {error && <p className="text-amber-500">{error}</p>}
         <p className="text-amber-500">သတိပြုရန် — SetLive သည် အများပြည်သူရင်းမြစ်များမှ စုစည်းထားသော ရည်ညွှန်းဈေးသာဖြစ်ပြီး အတည်ပြု Dealer ပေါက်ဈေး မဟုတ်ပါ။ အမှန်တကယ် အရောင်းအဝယ်ဈေးအတွက် ကိုယ်တိုင်ဈေးထည့်ပါ။</p>
       </div>
@@ -214,6 +206,7 @@ export function CalculatorScreen() {
   const [quoteError, setQuoteError] = useState('');
   const [priceMode, setPriceMode] = useState<'market' | 'manual'>('market');
   const [priceSide, setPriceSide] = useState<'buy' | 'sell'>('sell');
+  // Manual prices are always entered as a 16-pae base; all other grades derive from it.
   const [manualBuyPrice, setManualBuyPrice] = useState('');
   const [manualSellPrice, setManualSellPrice] = useState('');
   const [purity, setPurity] = useState('16');
@@ -221,7 +214,10 @@ export function CalculatorScreen() {
   const marketPriceResult = getPurityPrice(marketQuotes, selectedPurity, priceSide);
   const selectedGradePrice = priceMode === 'market'
     ? (marketPriceResult.price > 0 ? String(marketPriceResult.price) : '')
-    : (priceSide === 'buy' ? manualBuyPrice : manualSellPrice);
+    : (() => {
+        const base = Number(priceSide === 'buy' ? manualBuyPrice : manualSellPrice);
+        return Number.isFinite(base) && base > 0 ? String(base * selectedPurity / 16) : '';
+      })();
   // Existing calculation core expects a 16-pae reference price; convert the selected-grade quote back to that base.
   const marketPrice = selectedGradePrice && selectedPurity > 0
     ? String(Number(selectedGradePrice) * 16 / selectedPurity)
@@ -240,8 +236,10 @@ export function CalculatorScreen() {
       });
       const payload = await response.json() as GoldMarketPayload;
       if (!response.ok || payload.result === 0) throw new Error(payload.message || `ဈေးနှုန်း API HTTP ${response.status}`);
-      const rows = Array.isArray(payload.data) ? payload.data : payload.data?.data;
-      const validRows = (rows || []).filter(item => item?.series?.code && Number.isFinite(Number(item.quote?.buy)) && Number.isFinite(Number(item.quote?.sell)));
+      const rows = Array.isArray(payload.data)
+        ? payload.data
+        : (payload.data?.gold || payload.data?.data || []);
+      const validRows = rows.filter(item => item?.series?.code && item.series.quote_currency === 'MMK' && Number.isFinite(Number(item.quote?.buy)) && Number(item.quote.buy) > 0 && Number.isFinite(Number(item.quote?.sell)) && Number(item.quote.sell) >= Number(item.quote.buy));
       const baseQuote = validRows.find(item => item.series.code.toLowerCase() === '16peye');
       if (!baseQuote) throw new Error('၁၆ ပဲရည် အခြေခံဈေး မရရှိသေးပါ။');
       setMarketQuotes(validRows);

@@ -5,6 +5,7 @@ import { WorkshopInventoryPanel } from '@/components/WorkshopInventoryPanel';
 import { WorkshopBackupPanel } from '@/components/WorkshopBackupPanel';
 import { WorkshopJobOrderPanel } from '@/components/WorkshopJobOrderPanel';
 import { AlloyProcessPanel } from '@/components/AlloyProcessPanel';
+import { GoldAlloyRecipePanel } from '@/components/GoldAlloyRecipePanel';
 
 type WorkshopSection = 'purity' | 'alloy' | 'inventory' | 'jobs' | 'backup';
 const menu: Array<{ id: WorkshopSection; label: string; icon: typeof FlaskConical; description: string }> = [
@@ -31,7 +32,7 @@ export function AlloyWorkshopScreen() {
     </nav>
     <section aria-live="polite" className="space-y-3">
       <div><h2 className="text-sm font-bold">{active.label}</h2><p className="text-[10px] text-muted-foreground">{active.description}</p></div>
-      {section === 'purity' && <AlloyProcessPanel/>}
+      {section === 'purity' && <><GoldAlloyRecipePanel/><AlloyProcessPanel/></>}
       {section === 'alloy' && <AlloyWorkshopPanel/>}
       {section === 'inventory' && <WorkshopInventoryPanel/>}
       {section === 'jobs' && <WorkshopJobOrderPanel/>}

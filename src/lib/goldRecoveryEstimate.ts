@@ -29,7 +29,10 @@ export function calculateGoldRecoveryEstimate(input: GoldRecoveryEstimateInput):
   finiteRange("inputPurityPae", input.inputPurityPae, 0, 16, true);
   finiteRange("recoveryRatePercent", input.recoveryRatePercent, 0, 100);
   finiteRange("recoveredPurityPae", input.recoveredPurityPae, 0, 16, true);
-  if (input.recoveredPurityPae < input.inputPurityPae * input.recoveryRatePercent / 100) {\n    throw new RangeError("recovered purity would require more total mass than the input feedstock");\n  }\n  const inputFineGoldGrams = input.inputMassGrams * input.inputPurityPae / 16;
+  if (input.recoveredPurityPae < input.inputPurityPae * input.recoveryRatePercent / 100) {
+    throw new RangeError("recovered purity would require more total mass than the input feedstock");
+  }
+  const inputFineGoldGrams = input.inputMassGrams * input.inputPurityPae / 16;
   const recoveredFineGoldGrams = inputFineGoldGrams * input.recoveryRatePercent / 100;
   const estimatedFineGoldLossGrams = inputFineGoldGrams - recoveredFineGoldGrams;
   const recoveredGoldMassGrams = recoveredFineGoldGrams / (input.recoveredPurityPae / 16);

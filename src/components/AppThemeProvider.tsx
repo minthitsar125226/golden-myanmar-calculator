@@ -52,6 +52,15 @@ function applyTheme(themeId: AppThemeId) {
   const selected = APP_THEMES.find((item) => item.id === themeId) ?? APP_THEMES[0];
   const root = document.documentElement;
   Object.entries(selected.tokens).forEach(([key, value]) => root.style.setProperty(`--${key}`, value));
+  const themeShape: Record<AppThemeId, { radius: string; shadow: string }> = {
+    "royal-gold": { radius: "0.9rem", shadow: "0 10px 28px hsl(0 0% 0% / 0.24)" },
+    "minimal-light": { radius: "0.7rem", shadow: "0 2px 10px hsl(25 25% 20% / 0.05)" },
+    "midnight-blue": { radius: "1.1rem", shadow: "0 12px 32px hsl(220 70% 3% / 0.42)" },
+    "emerald-luxury": { radius: "1.25rem", shadow: "0 14px 34px hsl(165 65% 3% / 0.34)" },
+    "classic-myanmar": { radius: "0.45rem", shadow: "0 5px 16px hsl(20 45% 3% / 0.28)" },
+  };
+  root.style.setProperty("--radius", themeShape[selected.id].radius);
+  root.style.setProperty("--theme-card-shadow", themeShape[selected.id].shadow);
   root.dataset.theme = selected.id;
   root.style.colorScheme = selected.id === "minimal-light" ? "light" : "dark";
 }

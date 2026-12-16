@@ -105,7 +105,6 @@ export function CameraRingScanner({ onMeasure }: Props) {
   const [liveDiameterMm, setLiveDiameterMm] = useState<number | null>(null);
   const [liveRingGeometry, setLiveRingGeometry] = useState<{ x: number; y: number; diameterPercent: number } | null>(null);
   const [liveCardBounds, setLiveCardBounds] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
-  const [liveFrameHeight, setLiveFrameHeight] = useState(360);
   const [captureCompared, setCaptureCompared] = useState(false);
   const liveMeasurementRef = useRef<number | null>(null);
 
@@ -130,7 +129,7 @@ export function CameraRingScanner({ onMeasure }: Props) {
         try {
           // Preserve camera aspect ratio; stretching the frame corrupts circle geometry.
           const frameHeight = Math.max(1, Math.round(canvas.width * video.videoHeight / video.videoWidth));
-          if (canvas.height !== frameHeight) { canvas.height = frameHeight; setLiveFrameHeight(frameHeight); }
+          if (canvas.height !== frameHeight) canvas.height = frameHeight;
           context.drawImage(video, 0, 0, canvas.width, canvas.height);
           const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
           const card = detectBankCardCalibration(imageData);

@@ -109,6 +109,9 @@ export function CameraRingScanner({ onMeasure }: Props) {
   const [stableFrameCount, setStableFrameCount] = useState(0);
   const [autoCaptureStatus, setAutoCaptureStatus] = useState('လက်စွပ်နှင့် ဘဏ်ကတ်ကို ရှာဖွေနေသည်');
   const liveMeasurementRef = useRef<number | null>(null);
+  // Freeze the live estimate at shutter time so post-capture analysis never
+  // compares against a later frame or a previous scan session.
+  const captureLiveMeasurementRef = useRef<number | null>(null);
   const stableFramesRef = useRef(0);
   const previousStableSampleRef = useRef<{ ringX: number; ringY: number; ringDiameter: number; cardLeft: number; cardTop: number; cardWidth: number; cardHeight: number; diameterMm: number } | null>(null);
   const autoCaptureTriggeredRef = useRef(false);
@@ -191,6 +194,28 @@ export function CameraRingScanner({ onMeasure }: Props) {
 
   const startCamera = async () => {
     setError('');
+    // A new scan is a new measurement session: clear every result/ref that
+    // could otherwise leak into the next capture.
+    liveMeasurementRef.current = null;
+    captureLiveMeasurementRef.current = null;
+    stableFramesRef.current = 0;
+    previousStableSampleRef.current = null;
+    autoCaptureTriggeredRef.current = false;
+    setLiveCardFound(false);
+    setLiveRingFound(false);
+    setLiveDiameterMm(null);
+    setLiveRingGeometry(null);
+    setLiveCardBounds(null);
+    setCaptureCompared(false);
+    setStableFrameCount(0);
+    setAutoCaptureStatus('လက်စွပ်နှင့် ဘဏ်ကတ်ကို ရှာဖွေနေသည်');
+    setRadiusPx(null);
+    setPixelsPerMm(null);
+    setConfidence(0);
+    setManualRadius(false);
+    setMarkerBounds(null);
+    setReferenceStart(null);
+    setSelectionMode('ring');
     if (!navigator.mediaDevices?.getUserMedia) {
       setError('ဤဖုန်း/Browser တွင် Camera API မရနိုင်ပါ။ HTTPS ဖြင့်ဖွင့်ထားကြောင်း စစ်ဆေးပါ။');
       return;
@@ -218,6 +243,8 @@ export function CameraRingScanner({ onMeasure }: Props) {
       stableFramesRef.current = 0;
       previousStableSampleRef.current = null;
       autoCaptureTriggeredRef.current = false;
+      liveMeasurementRef.current = null;
+      captureLiveMeasurementRef.current = null;
       setStableFrameCount(0);
       setAutoCaptureStatus('လက်စွပ်နှင့် ဘဏ်ကတ်ကို ရှာဖွေနေသည်');
     } catch {
@@ -228,6 +255,7 @@ export function CameraRingScanner({ onMeasure }: Props) {
   const capture = () => {
     const video = videoRef.current;
     if (!video || !video.videoWidth || !video.videoHeight) return;
+    captureLiveMeasurementRef.current = liveMeasurementRef.current;
     const canvas = document.createElement('canvas');
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
@@ -289,9 +317,9 @@ export function CameraRingScanner({ onMeasure }: Props) {
       setConfidence(found.confidence * (calibration?.confidence ?? 0.75));
       setManualRadius(false);
       setError(calibration ? (markerCalibration ? 'Calibration Marker ကို အလိုအလျောက်သိရှိပြီး Scale ချိန်ပြီးပါပြီ။' : 'ဘဏ်ကတ်ကို အလိုအလျောက်သိရှိပြီး Scale ချိန်ပြီးပါပြီ။') : pixelsPerMm !== null ? '' : 'လက်စွပ်အဝိုင်းကို တွေ့ရှိပါပြီ။ ဘဏ်ကတ်ကို ပုံထဲတွင် အပြည့်မြင်ရအောင် လက်စွပ်နှင့် တစ်ပြင်တည်းထားပြီး ပြန် Scan လုပ်ပါ။');
-      if (calibration && liveMeasurementRef.current !== null) {
+      if (calibration && captureLiveMeasurementRef.current !== null) {
         const capturedMm = found.radius * 2 / (calibration.pixelsPerMm / scale);
-        const delta = Math.abs(capturedMm - liveMeasurementRef.current);
+        const delta = Math.abs(capturedMm - captureLiveMeasurementRef.current);
         setCaptureCompared(true);
         if (delta > 0.6) setError(`Live နှင့် ဓာတ်ပုံတိုင်းတာချက် ${delta.toFixed(2)} mm ကွာနေပါသည်။ တည့်တည့်ပြန်ရိုက်ပါ။`);
         else setError(`Live နှင့် ဓာတ်ပုံတိုင်းတာချက် ကိုက်ညီပါသည် (ကွာဟချက် ${delta.toFixed(2)} mm)။`);

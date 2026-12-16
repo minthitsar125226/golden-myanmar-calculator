@@ -1,25 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Activity, AlertCircle, Clock3, RefreshCw, TrendingDown, TrendingUp, WifiOff } from 'lucide-react';
 import { AppFooter } from '@/components/AppFooter';
+import { getGoldQuoteCurrency, normalizeGoldMarketQuotes, type GoldMarketQuote } from '@/lib/goldMarketQuotes';
 
-type GoldQuote = {
-  series: {
-    code: string;
-    name?: { my?: string; en?: string };
-    unit?: string;
-    quote_currency?: string;
-  };
-  quote: {
-    recorded_at: string;
-    date?: string;
-    buy: string;
-    buy_change?: string | null;
-    sell: string;
-    sell_change?: string | null;
-    source?: string;
-  };
-  stale?: boolean;
-};
+type GoldQuote = GoldMarketQuote;
 
 type GoldApiResponse = {
   result?: number;
@@ -36,12 +20,7 @@ const API_URL = import.meta.env.VITE_GOLD_MARKET_API_URL || 'https://gold-market
 function readQuotes(payload: GoldApiResponse): GoldQuote[] {
   const data = Array.isArray(payload.data) ? payload.data : payload.data?.data;
   if (!Array.isArray(data)) throw new Error('ဈေးနှုန်းဒေတာ ပုံစံမမှန်ပါ။');
-  return data.filter((item) =>
-    item?.series?.code &&
-    item?.quote?.recorded_at &&
-    Number.isFinite(Number(item.quote.buy)) &&
-    Number.isFinite(Number(item.quote.sell)),
-  );
+  return normalizeGoldMarketQuotes(data);
 }
 
 function formatPrice(value: string, currency: string): string {
@@ -80,7 +59,7 @@ function loadCachedQuotes(): GoldQuote[] {
     const raw = localStorage.getItem(CACHE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw) as unknown;
-    return Array.isArray(parsed) ? parsed as GoldQuote[] : [];
+    return normalizeGoldMarketQuotes(parsed);
   } catch {
     return [];
   }
@@ -223,7 +202,7 @@ export function GoldMarketScreen() {
       {hasQuotes && (
         <section className="space-y-3">
           {quotes.map((item) => {
-            const currency = item.series.quote_currency || 'MMK';
+            const currency = getGoldQuoteCurrency(item.series.code, item.series.quote_currency);
             const isInternational = item.series.code === 'XAU/USD';
             return (
               <article key={item.series.code} className="rounded-xl border border-primary/20 bg-card p-4 space-y-3">

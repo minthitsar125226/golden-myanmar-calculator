@@ -54,12 +54,15 @@ function isFreshGoldQuote(quote: GoldMarketQuote | null | undefined): quote is G
     Number.isFinite(timestamp) && age >= -5 * 60_000 && age <= MAX_GOLD_QUOTE_AGE_MS;
 }
 
-function getPurityQuote(rows: GoldMarketQuote[]): GoldMarketQuote | null {
-  // If the payload contains duplicates, evaluate only the newest 16-pae observation;
-  // never fall back to an older quote when the latest one is stale or invalid.
-  const latest = rows
+function getLatest16PaeQuote(rows: GoldMarketQuote[]): GoldMarketQuote | null {
+  return rows
     .filter(item => item.series?.code?.toLowerCase() === '16peye')
-    .sort((a, b) => Date.parse(b.quote?.recorded_at || '') - Date.parse(a.quote?.recorded_at || ''))[0];
+    .sort((a, b) => Date.parse(b.quote?.recorded_at || '') - Date.parse(a.quote?.recorded_at || ''))[0] || null;
+}
+
+function getPurityQuote(rows: GoldMarketQuote[]): GoldMarketQuote | null {
+  // Never fall back to an older observation if the newest 16-pae quote is stale or invalid.
+  const latest = getLatest16PaeQuote(rows);
   return isFreshGoldQuote(latest) ? latest : null;
 }
 
@@ -91,6 +94,7 @@ function GoldPricePanel(props: GoldPricePanelProps) {
   const sellQuote = getPurityPrice(quotes, purity, 'sell');
   const buy = mode === 'market' ? (buyQuote.price > 0 ? String(buyQuote.price) : '') : manualBuy;
   const sell = mode === 'market' ? (sellQuote.price > 0 ? String(sellQuote.price) : '') : manualSell;
+  const latestQuote = getLatest16PaeQuote(quotes);
   const selectedQuote = getPurityQuote(quotes);
   const estimated = mode === 'market' && (side === 'buy' ? buyQuote.estimated : sellQuote.estimated);
   const active = side === 'buy' ? buy : sell;
@@ -132,9 +136,9 @@ function GoldPricePanel(props: GoldPricePanelProps) {
       )}
       <div className="text-xs text-muted-foreground space-y-1">
         <p>အသုံးပြုမည့်ဈေး — <strong className="text-foreground">{active ? formatMMK(Number(active)) + ' ကျပ်' : 'မရရှိသေးပါ'}</strong></p>
-        {mode === 'market' && selectedQuote && <p>ရင်းမြစ်အချိန် — {new Date(selectedQuote.quote.recorded_at).toLocaleString('my-MM')} · {selectedQuote.quote.source || 'SetLive'} · {isFreshGoldQuote(selectedQuote) ? 'လတ်ဆတ်' : 'ဟောင်း/အသုံးမပြုနိုင်'}</p>}
+        {mode === 'market' && latestQuote && <p>နောက်ဆုံးရင်းမြစ်ဈေးအချိန် — {new Date(latestQuote.quote.recorded_at).toLocaleString('my-MM')} · {latestQuote.quote.source || 'SetLive'} · {isFreshGoldQuote(latestQuote) ? 'လတ်ဆတ်' : 'ဈေးဟောင်း/တွက်ချက်ရာတွင် အသုံးမပြု'}</p>}
         {estimated && <p className="text-amber-500">၁၆ ပဲရည် အခြေခံဈေးမှ {purity} ပဲရည်အတွက် အချိုးကျတွက်ထားသောဈေးဖြစ်သည်။</p>}
-        {mode === 'market' && !selectedQuote && <p>လတ်တလော ၁၆ ပဲရည် ရည်ညွှန်းဈေး မရရှိသေးပါ။ ဈေးဟောင်းကို အစားထိုးမပြဘဲ ကိုယ်တိုင်ဈေးထည့်နိုင်ပါသည်။</p>}
+        {mode === 'market' && !selectedQuote && <p>လက်ရှိအသုံးပြုနိုင်သော ၁၆ ပဲရည် ရည်ညွှန်းဈေး မရရှိသေးပါ။ နောက်ဆုံးရင်းမြစ်ဈေးသည် ၆ နာရီကျော်ပါက တွက်ချက်မှုတွင် မသုံးပါ။ ကိုယ်တိုင်ဈေးထည့်နိုင်ပါသည်။</p>}
         {error && <p className="text-amber-500">{error}</p>}
         <p className="text-amber-500">သတိပြုရန် — SetLive သည် အများပြည်သူရင်းမြစ်များမှ စုစည်းထားသော ရည်ညွှန်းဈေးသာဖြစ်ပြီး အတည်ပြု Dealer ပေါက်ဈေး မဟုတ်ပါ။ အမှန်တကယ် အရောင်းအဝယ်ဈေးအတွက် ကိုယ်တိုင်ဈေးထည့်ပါ။</p>
       </div>

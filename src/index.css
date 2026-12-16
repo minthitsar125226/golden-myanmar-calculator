@@ -275,3 +275,66 @@
 :root[data-theme] select {
   transition: border-radius .2s ease, border-color .2s ease, box-shadow .2s ease, background-color .2s ease;
 }
+
+
+/* Screen-level visual identities: each theme changes composition and surface treatment,
+   not only the color tokens. */
+:root[data-theme="royal-gold"] .home-screen {
+  background: radial-gradient(ellipse at 50% 0%, hsl(43 60% 24% / .18), transparent 48%);
+}
+:root[data-theme="royal-gold"] .home-hero { position: relative; }
+:root[data-theme="royal-gold"] .home-hero::before,
+:root[data-theme="royal-gold"] .home-hero::after {
+  content: ""; position: absolute; left: 14%; right: 14%; height: 1px;
+  background: linear-gradient(90deg, transparent, hsl(var(--primary) / .65), transparent);
+}
+:root[data-theme="royal-gold"] .home-hero::before { top: 0; }
+:root[data-theme="royal-gold"] .home-hero::after { bottom: 0; }
+
+:root[data-theme="minimal-light"] .home-screen {
+  background: linear-gradient(180deg, hsl(42 35% 93% / .75), transparent 42%);
+}
+:root[data-theme="minimal-light"] .home-hero { text-align: left; align-items: stretch; }
+:root[data-theme="minimal-light"] .home-brand { flex-direction: row; align-items: center; text-align: left; }
+:root[data-theme="minimal-light"] .home-logo-wrap { background: hsl(42 30% 92%); }
+:root[data-theme="minimal-light"] .home-measure-card { display: flex; flex-direction: column; align-items: flex-start; }
+:root[data-theme="minimal-light"] .home-measure-card svg { margin-left: 0; }
+
+:root[data-theme="midnight-blue"] .home-screen {
+  background:
+    radial-gradient(ellipse at 15% 0%, hsl(215 75% 35% / .2), transparent 38%),
+    radial-gradient(ellipse at 100% 48%, hsl(230 75% 30% / .14), transparent 42%);
+}
+:root[data-theme="midnight-blue"] .home-hero {
+  background-image: linear-gradient(155deg, hsl(220 42% 17% / .96), hsl(220 48% 9% / .98));
+}
+:root[data-theme="midnight-blue"] .home-video-frame { transform: perspective(900px) rotateX(1.5deg); }
+
+:root[data-theme="emerald-luxury"] .home-screen {
+  background:
+    radial-gradient(ellipse at 50% 0%, hsl(155 55% 28% / .22), transparent 44%),
+    linear-gradient(180deg, hsl(165 45% 8%), transparent 72%);
+}
+:root[data-theme="emerald-luxury"] .home-hero {
+  background-image: linear-gradient(145deg, hsl(165 42% 16%), hsl(165 55% 8%));
+}
+:root[data-theme="emerald-luxury"] .home-logo-wrap { box-shadow: 0 0 0 7px hsl(var(--primary) / .06), 0 0 28px hsl(var(--primary) / .12); }
+
+:root[data-theme="classic-myanmar"] .home-screen {
+  background-image: repeating-linear-gradient(0deg, transparent 0, transparent 27px, hsl(31 40% 43% / .055) 28px);
+}
+:root[data-theme="classic-myanmar"] .home-hero { background: hsl(27 38% 15% / .58); }
+:root[data-theme="classic-myanmar"] .home-brand { padding-bottom: 1rem; border-bottom: 1px double hsl(var(--primary) / .55); }
+:root[data-theme="classic-myanmar"] .home-measure-card { background-image: linear-gradient(145deg, hsl(27 38% 18%), hsl(27 42% 12%)); }
+
+/* The floating navigation styles must win over generic theme nav decoration. */
+:root[data-theme="minimal-light"] nav[aria-label="Main navigation"] {
+  border-top: 1px solid hsl(38 22% 84%) !important;
+}
+:root[data-theme="midnight-blue"] nav[aria-label="Main navigation"],
+:root[data-theme="emerald-luxury"] nav[aria-label="Main navigation"] {
+  border-top: 1px solid hsl(var(--primary) / .32) !important;
+}
+:root[data-theme="classic-myanmar"] nav[aria-label="Main navigation"] {
+  border-top: 4px double hsl(var(--primary) / .65) !important;
+}

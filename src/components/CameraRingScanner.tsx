@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { detectRingCalibration, RING_CALIBRATION_MARKER_SVG } from '@/lib/ringCalibration';
+import { detectBankCardCalibration } from '@/lib/bankCardCalibration';
 
 interface Props {
   onMeasure: (diameterMm: number) => void;
@@ -152,15 +153,19 @@ export function CameraRingScanner({ onMeasure }: Props) {
       return;
     }
     context.drawImage(image, 0, 0, width, height);
-    const calibration = detectRingCalibration(context.getImageData(0, 0, width, height));
+    const imageData = context.getImageData(0, 0, width, height);
+    const markerCalibration = detectRingCalibration(imageData);
+    const cardCalibration = markerCalibration ? null : detectBankCardCalibration(imageData);
+    const calibration = markerCalibration ?? cardCalibration;
     if (calibration) {
       const originalPixelsPerMm = calibration.pixelsPerMm / scale;
       setPixelsPerMm(originalPixelsPerMm);
+      const bounds = markerCalibration ? markerCalibration.markerBounds : cardCalibration!.cardBounds;
       setMarkerBounds({
-        left: calibration.markerBounds.left / width * 100,
-        top: calibration.markerBounds.top / height * 100,
-        right: calibration.markerBounds.right / width * 100,
-        bottom: calibration.markerBounds.bottom / height * 100,
+        left: bounds.left / width * 100,
+        top: bounds.top / height * 100,
+        right: bounds.right / width * 100,
+        bottom: bounds.bottom / height * 100,
       });
     } else {
       setMarkerBounds(null);
@@ -170,7 +175,7 @@ export function CameraRingScanner({ onMeasure }: Props) {
       setRadiusPx(found.radius);
       setConfidence(found.confidence * (calibration?.confidence ?? 0.75));
       setManualRadius(false);
-      setError(calibration || pixelsPerMm !== null ? '' : 'လက်စွပ်အဝိုင်းကို တွေ့ရှိပါပြီ။ တကယ့် mm ရလဒ်ရရန် ဘဏ်ကတ်အလျား 85.6 mm ကို Reference အဖြစ် ရွေးချိန်ပါ။');
+      setError(calibration ? (markerCalibration ? 'Calibration Marker ကို အလိုအလျောက်သိရှိပြီး Scale ချိန်ပြီးပါပြီ။' : 'ဘဏ်ကတ်ကို အလိုအလျောက်သိရှိပြီး Scale ချိန်ပြီးပါပြီ။') : pixelsPerMm !== null ? '' : 'လက်စွပ်အဝိုင်းကို တွေ့ရှိပါပြီ။ ဘဏ်ကတ်ကို ပုံထဲတွင် အပြည့်မြင်ရအောင် လက်စွပ်နှင့် တစ်ပြင်တည်းထားပြီး ပြန် Scan လုပ်ပါ။');
     } else {
       setRadiusPx(null);
       setConfidence(0);
@@ -221,7 +226,7 @@ export function CameraRingScanner({ onMeasure }: Props) {
     <section className="rounded-xl border border-primary/30 bg-card p-4 space-y-3">
       <div>
         <h2 className="font-semibold text-primary">Camera Scan — Marker မလိုသော Ring Scanner</h2>
-        <p className="mt-1 text-xs text-muted-foreground">ကင်မရာက လက်စွပ်အတွင်းဝိုင်းကို ရှာဖွေပါမည်။ mm အတိုင်းအတာတွက်ရန် ပရင့် Marker သို့မဟုတ် ဘဏ်ကတ်ကို Reference အဖြစ် သုံးနိုင်ပါသည်။</p>
+        <p className="mt-1 text-xs text-muted-foreground">ကင်မရာက လက်စွပ်အတွင်းဝိုင်း၊ ဘဏ်ကတ်နှင့် Calibration Marker ကို အလိုအလျောက်ရှာဖွေပါမည်။ ကတ်ကို ပုံထဲတွင် အပြည့်မြင်ရပြီး လက်စွပ်နှင့် တစ်ပြင်တည်းရှိရပါမည်။</p>
       </div>
 
       <details className="rounded-lg bg-muted/40 p-3">
@@ -286,7 +291,7 @@ export function CameraRingScanner({ onMeasure }: Props) {
       {photoUrl && (
         <div className="space-y-3 rounded-lg bg-muted/40 p-3">
           {pixelsPerMm !== null ? (
-            <p className="text-xs text-emerald-700">{markerBounds ? 'Calibration Marker အလိုအလျောက်ဖတ်ပြီးပါပြီ' : 'Reference Scale ချိန်ပြီးပါပြီ'} · {pixelsPerMm.toFixed(2)} px/mm</p>
+            <p className="text-xs text-emerald-700">{markerBounds ? 'ဘဏ်ကတ် / Calibration Marker ကို အလိုအလျောက်ဖတ်ပြီးပါပြီ' : 'Reference Scale ချိန်ပြီးပါပြီ'} · {pixelsPerMm.toFixed(2)} px/mm</p>
           ) : (
             <p className="text-xs text-amber-700">အဝိုင်းကို ရှာဖွေပြနိုင်သော်လည်း mm အရွယ်အစားတွက်ရန် ဘဏ်ကတ် Reference သို့မဟုတ် Calibration လိုအပ်ပါသည်။</p>
           )}

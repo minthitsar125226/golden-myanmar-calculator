@@ -87,9 +87,9 @@ describe('CalculatorScreen numeric input focus', () => {
     render(<CalculatorScreen />);
     fireEvent.click(screen.getByRole('button', { name: 'ကိုယ်တိုင်ဈေးထည့်မည်' }));
     fireEvent.change(screen.getByPlaceholderText('10900000'), { target: { value: '12000000' } });
-    expect(screen.getByText('12,000,000 ကျပ်')).toBeInTheDocument();
+    expect(screen.getAllByText('12,000,000 ကျပ်').length).toBeGreaterThanOrEqual(2);
     fireEvent.change(screen.getAllByRole('combobox')[0], { target: { value: '15' } });
-    expect(screen.getByText('11,250,000 ကျပ်')).toBeInTheDocument();
+    expect(screen.getAllByText('11,250,000 ကျပ်').length).toBeGreaterThanOrEqual(2);
   });
 
 describe('CalculatorScreen menu scope', () => {

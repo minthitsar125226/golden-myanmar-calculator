@@ -176,3 +176,102 @@
     transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, border-radius 180ms ease;
   }
 }
+
+
+/* Strong theme-specific component skins.
+   Kept outside Tailwind layers so these rules override utility classes such as rounded-xl. */
+:root[data-theme="royal-gold"] .bg-card,
+:root[data-theme="royal-gold"] article.bg-card,
+:root[data-theme="royal-gold"] section.bg-card {
+  border-radius: 18px !important;
+  border: 1px solid hsl(var(--primary) / .34) !important;
+  box-shadow: 0 10px 28px hsl(0 0% 0% / .28), inset 0 1px 0 hsl(var(--primary) / .08) !important;
+}
+:root[data-theme="royal-gold"] nav {
+  border-top: 1px solid hsl(var(--primary) / .45) !important;
+  box-shadow: 0 -8px 28px hsl(0 0% 0% / .25) !important;
+}
+:root[data-theme="royal-gold"] main h1 { text-shadow: 0 2px 14px hsl(var(--primary) / .18); }
+
+:root[data-theme="minimal-light"] .bg-card,
+:root[data-theme="minimal-light"] article.bg-card,
+:root[data-theme="minimal-light"] section.bg-card {
+  border-radius: 10px !important;
+  border: 1px solid hsl(38 22% 84%) !important;
+  box-shadow: 0 2px 8px hsl(25 25% 20% / .045) !important;
+}
+:root[data-theme="minimal-light"] nav {
+  border-top: 1px solid hsl(38 22% 84%) !important;
+  box-shadow: 0 -3px 14px hsl(25 25% 20% / .06) !important;
+}
+:root[data-theme="minimal-light"] input,
+:root[data-theme="minimal-light"] select {
+  border-radius: 7px !important;
+  box-shadow: inset 0 1px 2px hsl(25 25% 20% / .035) !important;
+}
+:root[data-theme="minimal-light"] button { text-shadow: none !important; filter: none !important; }
+
+:root[data-theme="midnight-blue"] .bg-card,
+:root[data-theme="midnight-blue"] article.bg-card,
+:root[data-theme="midnight-blue"] section.bg-card {
+  border-radius: 22px !important;
+  border: 1px solid hsl(215 48% 46% / .58) !important;
+  background-image: linear-gradient(145deg, hsl(220 42% 17%), hsl(220 48% 10%)) !important;
+  box-shadow: 0 14px 34px hsl(220 70% 3% / .48), inset 0 1px 0 hsl(215 60% 75% / .1) !important;
+}
+:root[data-theme="midnight-blue"] nav {
+  border-top: 1px solid hsl(215 48% 46% / .62) !important;
+  box-shadow: 0 -10px 30px hsl(220 70% 3% / .42) !important;
+}
+:root[data-theme="midnight-blue"] button[aria-pressed="true"] {
+  border-radius: 14px !important;
+  box-shadow: 0 0 0 1px hsl(var(--primary) / .25), 0 0 20px hsl(215 75% 50% / .2) !important;
+}
+:root[data-theme="midnight-blue"] input,
+:root[data-theme="midnight-blue"] select { border-radius: 12px !important; }
+
+:root[data-theme="emerald-luxury"] .bg-card,
+:root[data-theme="emerald-luxury"] article.bg-card,
+:root[data-theme="emerald-luxury"] section.bg-card {
+  border-radius: 26px !important;
+  border: 1px solid hsl(155 38% 42% / .7) !important;
+  background-image: linear-gradient(155deg, hsl(165 42% 16%), hsl(165 55% 9%)) !important;
+  box-shadow: 0 16px 36px hsl(165 65% 3% / .42), inset 0 1px 0 hsl(44 68% 75% / .12) !important;
+}
+:root[data-theme="emerald-luxury"] nav {
+  border-top: 2px solid hsl(155 38% 42% / .72) !important;
+  box-shadow: 0 -10px 30px hsl(165 65% 3% / .36) !important;
+}
+:root[data-theme="emerald-luxury"] button[aria-pressed="true"] {
+  border-radius: 18px !important;
+  box-shadow: 0 0 0 1px hsl(var(--primary) / .3), 0 7px 20px hsl(165 65% 3% / .35) !important;
+}
+:root[data-theme="emerald-luxury"] input,
+:root[data-theme="emerald-luxury"] select { border-radius: 15px !important; }
+
+:root[data-theme="classic-myanmar"] .bg-card,
+:root[data-theme="classic-myanmar"] article.bg-card,
+:root[data-theme="classic-myanmar"] section.bg-card {
+  border-radius: 5px !important;
+  border: 3px double hsl(31 40% 43% / .9) !important;
+  box-shadow: 0 6px 18px hsl(20 45% 3% / .3), inset 0 0 0 3px hsl(31 40% 43% / .08) !important;
+}
+:root[data-theme="classic-myanmar"] nav {
+  border-top: 3px double hsl(31 40% 43% / .9) !important;
+  box-shadow: 0 -6px 18px hsl(20 45% 3% / .25) !important;
+}
+:root[data-theme="classic-myanmar"] button,
+:root[data-theme="classic-myanmar"] input,
+:root[data-theme="classic-myanmar"] select { border-radius: 5px !important; }
+:root[data-theme="classic-myanmar"] h1,
+:root[data-theme="classic-myanmar"] h2 { letter-spacing: .025em; }
+
+:root[data-theme] .bg-card,
+:root[data-theme] article.bg-card,
+:root[data-theme] section.bg-card,
+:root[data-theme] nav,
+:root[data-theme] button,
+:root[data-theme] input,
+:root[data-theme] select {
+  transition: border-radius .2s ease, border-color .2s ease, box-shadow .2s ease, background-color .2s ease;
+}

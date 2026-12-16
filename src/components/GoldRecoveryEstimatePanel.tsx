@@ -20,6 +20,7 @@ export function GoldRecoveryEstimatePanel() {
   const [recoveryRate, setRecoveryRate] = useState('');
   const [recoveredPurity, setRecoveredPurity] = useState('16');
   const [actualRecoveredMass, setActualRecoveredMass] = useState('');
+  const [actualRecoveredPurity, setActualRecoveredPurity] = useState('');
   const [trials, setTrials] = useState<GoldRecoveryTrial[]>(readTrials);
   const [standard, setStandard] = useState<GramStandard>('old');
   const historicalRate = useMemo(() => getHistoricalRecoveryRate(trials), [trials]);
@@ -47,7 +48,7 @@ export function GoldRecoveryEstimatePanel() {
   };
   const saveMeasuredTrial = () => {
     const purity = numberOrNull(inputPurity);
-    const outputPurity = numberOrNull(recoveredPurity);
+    const outputPurity = numberOrNull(actualRecoveredPurity);
     const outputMass = numberOrNull(actualRecoveredMass);
     if (purity === null || outputPurity === null || outputMass === null || outputMass < 0) {
       window.alert('လက်တွေ့ပြန်ရရှိသော အလေးချိန်ကို မှန်ကန်စွာ ဖြည့်ပါ။');
@@ -62,6 +63,7 @@ export function GoldRecoveryEstimatePanel() {
       });
       persistTrials([trial, ...trials]);
       setActualRecoveredMass('');
+      setActualRecoveredPurity('');
     } catch (error) {
       window.alert(error instanceof Error ? error.message : 'မှတ်တမ်းမသိမ်းနိုင်ပါ။');
     }
@@ -132,6 +134,13 @@ export function GoldRecoveryEstimatePanel() {
         <label className="block space-y-1">
           <span className="text-[10px] text-muted-foreground">လက်တွေ့ပြန်ရရှိသော အခေါက်ရွှေအလေးချိန်</span>
           <input type="number" min="0" step="0.001" inputMode="decimal" placeholder="ဂရမ်ဖြင့် ထည့်ပါ" value={actualRecoveredMass} onChange={e => setActualRecoveredMass(e.target.value)} className="w-full rounded-lg bg-muted p-3 font-mono text-sm"/>
+        </label>
+        <label className="block space-y-1">
+          <span className="text-[10px] text-muted-foreground">လက်တွေ့တိုင်းတာထားသော ပြန်ရရွှေရည် (ပဲ)</span>
+          <select value={actualRecoveredPurity} onChange={e => setActualRecoveredPurity(e.target.value)} className="w-full rounded-lg bg-muted p-3 font-mono text-sm">
+            <option value="">Assay မတိုင်းရသေးပါ</option>
+            {purityOptions.map(value => <option key={value} value={String(value)}>{Number.isInteger(value) ? value : value.toFixed(2)} ပဲရည်</option>)}
+          </select>
         </label>
         <button type="button" onClick={saveMeasuredTrial} className="w-full rounded-lg bg-primary px-3 py-2.5 text-xs font-semibold text-primary-foreground">လက်တွေ့စမ်းသပ်မှတ်တမ်း သိမ်းပြီး ပြန်ရနှုန်းတွက်မည်</button>
         {trials.length > 0 && <div className="space-y-2">

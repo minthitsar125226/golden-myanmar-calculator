@@ -55,8 +55,12 @@ function isFreshGoldQuote(quote: GoldMarketQuote | null | undefined): quote is G
 }
 
 function getPurityQuote(rows: GoldMarketQuote[]): GoldMarketQuote | null {
-  const base = rows.find(item => item.series?.code?.toLowerCase() === '16peye');
-  return isFreshGoldQuote(base) ? base : null;
+  // If the payload contains duplicates, evaluate only the newest 16-pae observation;
+  // never fall back to an older quote when the latest one is stale or invalid.
+  const latest = rows
+    .filter(item => item.series?.code?.toLowerCase() === '16peye')
+    .sort((a, b) => Date.parse(b.quote?.recorded_at || '') - Date.parse(a.quote?.recorded_at || ''))[0];
+  return isFreshGoldQuote(latest) ? latest : null;
 }
 
 function getPurityPrice(rows: GoldMarketQuote[], purity: number, side: 'buy' | 'sell'): { price: number; estimated: boolean } {

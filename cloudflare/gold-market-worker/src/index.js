@@ -37,16 +37,19 @@ function isDomesticQuoteFresh(quote, now = Date.now()) {
 }
 
 function getDomesticQuotes(payload) {
-  const quotes = Array.isArray(payload.data) ? payload.data : payload.data?.data;
+  const quotes = Array.isArray(payload.data)
+    ? payload.data
+    : (payload.data?.gold || payload.data?.data || []);
   if (payload.result === 0 || !Array.isArray(quotes) || quotes.length === 0) {
     throw new Error(payload.message || "SetLive returned no domestic gold quotes.");
   }
 
   const valid = quotes.filter((item) =>
     Boolean(item?.series?.code) &&
+    item?.series?.quote_currency === "MMK" &&
     Boolean(item?.quote?.recorded_at) &&
-    Number.isFinite(Number(item.quote?.buy)) &&
-    Number.isFinite(Number(item.quote?.sell)),
+    Number.isFinite(Number(item.quote?.buy)) && Number(item.quote.buy) > 0 &&
+    Number.isFinite(Number(item.quote?.sell)) && Number(item.quote.sell) >= Number(item.quote.buy),
   );
 
   if (valid.length === 0) throw new Error("SetLive response contained no valid buy/sell quotes.");

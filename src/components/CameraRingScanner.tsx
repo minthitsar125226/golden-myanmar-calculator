@@ -106,7 +106,13 @@ export function CameraRingScanner({ onMeasure }: Props) {
   const [liveRingGeometry, setLiveRingGeometry] = useState<{ x: number; y: number; diameterPercent: number } | null>(null);
   const [liveCardBounds, setLiveCardBounds] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
   const [captureCompared, setCaptureCompared] = useState(false);
+  const [stableFrameCount, setStableFrameCount] = useState(0);
+  const [autoCaptureStatus, setAutoCaptureStatus] = useState('လက်စွပ်နှင့် ဘဏ်ကတ်ကို ရှာဖွေနေသည်');
   const liveMeasurementRef = useRef<number | null>(null);
+  const stableFramesRef = useRef(0);
+  const previousStableSampleRef = useRef<{ ringX: number; ringY: number; ringDiameter: number; cardLeft: number; cardTop: number; cardWidth: number; cardHeight: number; diameterMm: number } | null>(null);
+  const autoCaptureTriggeredRef = useRef(false);
+  const captureRef = useRef<() => void>(() => {});
 
   useEffect(() => () => {
     streamRef.current?.getTracks().forEach(track => track.stop());
@@ -136,11 +142,34 @@ export function CameraRingScanner({ onMeasure }: Props) {
           const ring = detectBestInnerCircle(canvas);
           setLiveCardFound(Boolean(card));
           setLiveRingFound(Boolean(ring));
-          setLiveCardBounds(card ? { left: card.cardBounds.left / canvas.width * 100, top: card.cardBounds.top / canvas.height * 100, width: (card.cardBounds.right - card.cardBounds.left) / canvas.width * 100, height: (card.cardBounds.bottom - card.cardBounds.top) / canvas.height * 100 } : null);
-          setLiveRingGeometry(ring ? { x: ring.centre.x * 100, y: ring.centre.y * 100, diameterPercent: ring.circle.radius * 2 / canvas.width * 100 } : null);
+          const cardBounds = card ? { left: card.cardBounds.left / canvas.width * 100, top: card.cardBounds.top / canvas.height * 100, width: (card.cardBounds.right - card.cardBounds.left) / canvas.width * 100, height: (card.cardBounds.bottom - card.cardBounds.top) / canvas.height * 100 } : null;
+          const ringGeometry = ring ? { x: ring.centre.x * 100, y: ring.centre.y * 100, diameterPercent: ring.circle.radius * 2 / canvas.width * 100 } : null;
+          setLiveCardBounds(cardBounds);
+          setLiveRingGeometry(ringGeometry);
           const liveMm = card && ring ? ring.circle.radius * 2 / card.pixelsPerMm : null;
           liveMeasurementRef.current = liveMm && liveMm >= 8 && liveMm <= 35 ? liveMm : null;
           setLiveDiameterMm(liveMeasurementRef.current);
+
+          // Require both targets to remain in a similar position/scale across
+          // consecutive frames. Small hand tremors are tolerated; large jumps reset.
+          if (card && ring && cardBounds && ringGeometry && liveMeasurementRef.current !== null && card.confidence >= 0.45 && ring.circle.confidence >= 0.28 && !autoCaptureTriggeredRef.current) {
+            const sample = { ringX: ringGeometry.x, ringY: ringGeometry.y, ringDiameter: ringGeometry.diameterPercent, cardLeft: cardBounds.left, cardTop: cardBounds.top, cardWidth: cardBounds.width, cardHeight: cardBounds.height, diameterMm: liveMeasurementRef.current };
+            const previous = previousStableSampleRef.current;
+            const stable = previous !== null && Math.abs(sample.ringX - previous.ringX) <= 4 && Math.abs(sample.ringY - previous.ringY) <= 4 && Math.abs(sample.ringDiameter - previous.ringDiameter) <= Math.max(1.5, previous.ringDiameter * 0.05) && Math.abs(sample.cardLeft - previous.cardLeft) <= 3 && Math.abs(sample.cardTop - previous.cardTop) <= 3 && Math.abs(sample.cardWidth - previous.cardWidth) <= Math.max(2, previous.cardWidth * 0.05) && Math.abs(sample.cardHeight - previous.cardHeight) <= Math.max(2, previous.cardHeight * 0.05) && Math.abs(sample.diameterMm - previous.diameterMm) <= 0.5;
+            stableFramesRef.current = stable ? stableFramesRef.current + 1 : 1;
+            previousStableSampleRef.current = sample;
+            setStableFrameCount(stableFramesRef.current);
+            setAutoCaptureStatus(stableFramesRef.current >= 5 ? 'တိုင်းတာချက် တည်ငြိမ်ပါပြီ။ အလိုအလျောက် ဓာတ်ပုံရိုက်နေသည်…' : `နှစ်ခုလုံးတွေ့ရှိပါပြီ · တည်ငြိမ်မှု ${stableFramesRef.current}/5`);
+            if (stableFramesRef.current >= 5) {
+              autoCaptureTriggeredRef.current = true;
+              captureRef.current();
+            }
+          } else {
+            stableFramesRef.current = 0;
+            previousStableSampleRef.current = null;
+            setStableFrameCount(0);
+            setAutoCaptureStatus(!card ? 'ဘဏ်ကတ်ကို အပြည့်မြင်ရအောင် ချိန်ပါ' : !ring ? 'လက်စွပ်အတွင်းဝိုင်းကို ရှာဖွေနေသည်' : 'အလင်းရောင်နှင့် တည့်မတ်မှုကို ချိန်နေသည်');
+          }
         } catch {
           setLiveCardFound(false);
           setLiveRingFound(false);
@@ -148,6 +177,10 @@ export function CameraRingScanner({ onMeasure }: Props) {
           setLiveRingGeometry(null);
           liveMeasurementRef.current = null;
           setLiveDiameterMm(null);
+          stableFramesRef.current = 0;
+          previousStableSampleRef.current = null;
+          setStableFrameCount(0);
+          setAutoCaptureStatus('ပုံရိပ်ကို ဖတ်မရပါ။ ပြန်ချိန်ပါ');
         }
       }
       frame = requestAnimationFrame(scan);
@@ -182,6 +215,11 @@ export function CameraRingScanner({ onMeasure }: Props) {
       setMarkerBounds(null);
       setReferenceStart(null);
       setSelectionMode('ring');
+      stableFramesRef.current = 0;
+      previousStableSampleRef.current = null;
+      autoCaptureTriggeredRef.current = false;
+      setStableFrameCount(0);
+      setAutoCaptureStatus('လက်စွပ်နှင့် ဘဏ်ကတ်ကို ရှာဖွေနေသည်');
     } catch {
       setError('Camera ဖွင့်မရပါ။ Camera Permission ကို ခွင့်ပြုပြီး အခြား Camera အသုံးပြုနေသော App များကို ပိတ်ပါ။');
     }
@@ -212,6 +250,8 @@ export function CameraRingScanner({ onMeasure }: Props) {
       setReferenceStart(null);
     }, 'image/jpeg', 0.96);
   };
+
+  captureRef.current = capture;
 
   const analyzeImage = (image: HTMLImageElement, point: Point) => {
     const scale = Math.min(1, 1000 / Math.max(image.naturalWidth, image.naturalHeight));
@@ -345,12 +385,12 @@ export function CameraRingScanner({ onMeasure }: Props) {
             )}
           </div>
           {!active && <div className="rounded-lg bg-muted p-5 text-center text-xs text-muted-foreground">လက်စွပ်အလယ်ဗဟိုကို Camera အလယ်တွင်ထားပါ။ Calibration Marker ကို ဘေးတွင် တစ်ပြင်တည်းထားပါ။</div>}
-          {active && <div className="space-y-2 rounded-lg border border-primary p-2"><p className="text-center text-[11px] text-primary">Live Auto Detection · 0.5 စက္ကန့်တိုင်း စစ်ဆေးနေသည်</p><div className="grid grid-cols-2 gap-2 text-center text-[10px]"><p className={liveCardFound ? 'rounded bg-emerald-500/10 p-2 text-emerald-700' : 'rounded bg-amber-500/10 p-2 text-amber-700'}>ဘဏ်ကတ် {liveCardFound ? 'တွေ့ရှိ' : 'ရှာဖွေနေ'}</p><p className={liveRingFound ? 'rounded bg-emerald-500/10 p-2 text-emerald-700' : 'rounded bg-amber-500/10 p-2 text-amber-700'}>လက်စွပ်ဝိုင်း {liveRingFound ? 'တွေ့ရှိ' : 'ရှာဖွေနေ'}</p></div>{liveDiameterMm !== null && <p className="text-center text-sm font-bold text-emerald-700">Live ခန့်မှန်းချက် · {liveDiameterMm.toFixed(2)} mm</p>}<p className="text-center text-[10px] text-muted-foreground">Live တန်ဖိုးသည် Preview သာဖြစ်ပြီး Capture ပြီးနောက် ထပ်မံတိုင်းတာအတည်ပြုမည်။</p><label className="block text-[10px] text-muted-foreground">Live Guide အရွယ်အစား · {guideDiameter}px<input aria-label="Live ring guide size" type="range" min="80" max="280" step="2" value={guideDiameter} onChange={event => setGuideDiameter(Number(event.target.value))} className="w-full" /></label></div>}
+          {active && <div className="space-y-2 rounded-lg border border-primary p-2"><p className="text-center text-[11px] text-primary">Live Auto Detection · 0.5 စက္ကန့်တိုင်း စစ်ဆေးနေသည်</p><p className="text-center text-xs font-semibold" role="status">{autoCaptureStatus}</p><div className="grid grid-cols-2 gap-2 text-center text-[10px]"><p className={liveCardFound ? 'rounded bg-emerald-500/10 p-2 text-emerald-700' : 'rounded bg-amber-500/10 p-2 text-amber-700'}>ဘဏ်ကတ် {liveCardFound ? 'တွေ့ရှိ' : 'ရှာဖွေနေ'}</p><p className={liveRingFound ? 'rounded bg-emerald-500/10 p-2 text-emerald-700' : 'rounded bg-amber-500/10 p-2 text-amber-700'}>လက်စွပ်ဝိုင်း {liveRingFound ? 'တွေ့ရှိ' : 'ရှာဖွေနေ'}</p></div>{liveDiameterMm !== null && <p className="text-center text-sm font-bold text-emerald-700">Live ခန့်မှန်းချက် · {liveDiameterMm.toFixed(2)} mm</p>}<p className="text-center text-[10px] text-muted-foreground">လက်တုန်မှုအနည်းငယ်ကို ခံနိုင်ရန် ဆက်တိုက် ၅ ကြိမ် တည်ငြိမ်မှ အလိုအလျောက်ပုံရိုက်ပါမည်။ {stableFrameCount}/5</p><label className="block text-[10px] text-muted-foreground">Live Guide အရွယ်အစား · {guideDiameter}px<input aria-label="Live ring guide size" type="range" min="80" max="280" step="2" value={guideDiameter} onChange={event => setGuideDiameter(Number(event.target.value))} className="w-full" /></label></div>}
           <div className="flex gap-2">
             {!active ? (
               <button type="button" onClick={startCamera} className="flex-1 rounded-lg bg-primary py-2.5 text-sm font-semibold text-primary-foreground">Camera ဖွင့်မည်</button>
             ) : (
-              <button type="button" onClick={capture} className="flex-1 rounded-lg bg-primary py-2.5 text-sm font-semibold text-primary-foreground">Scan ရိုက်မည်</button>
+              <button type="button" onClick={capture} className="flex-1 rounded-lg bg-primary py-2.5 text-sm font-semibold text-primary-foreground">ယခု ကိုယ်တိုင်ရိုက်မည်</button>
             )}
           </div>
         </div>

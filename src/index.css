@@ -338,3 +338,61 @@
 :root[data-theme="classic-myanmar"] nav[aria-label="Main navigation"] {
   border-top: 4px double hsl(var(--primary) / .65) !important;
 }
+
+
+/* Calculator screen composition variants */
+:root[data-theme] .calculator-screen { isolation: isolate; }
+:root[data-theme] .calculator-tabs {
+  position: sticky; top: 0; z-index: 20; padding: .55rem .1rem;
+  background: hsl(var(--background) / .94); backdrop-filter: blur(14px);
+}
+:root[data-theme] .calculator-tab { min-height: 2.8rem; white-space: nowrap; }
+:root[data-theme] .calculator-result-panel { border: 1px solid hsl(var(--primary) / .35); }
+:root[data-theme] .calculator-market-panel { position: relative; overflow: hidden; }
+:root[data-theme] .calculator-market-panel::before {
+  content: ""; position: absolute; inset: 0 auto 0 0; width: 4px;
+  background: hsl(var(--primary) / .75);
+}
+:root[data-theme="royal-gold"] .calculator-tabs { border-bottom: 1px solid hsl(var(--primary) / .22); }
+:root[data-theme="royal-gold"] .calculator-result-panel { border-radius: 1.1rem; }
+:root[data-theme="minimal-light"] .calculator-tabs { border-bottom: 1px solid hsl(38 22% 84%); }
+:root[data-theme="minimal-light"] .calculator-tab { border-radius: .45rem !important; }
+:root[data-theme="minimal-light"] .calculator-result-panel { border-radius: .55rem; box-shadow: 0 3px 12px hsl(25 25% 20% / .07); }
+:root[data-theme="minimal-light"] .calculator-market-panel::before { width: 3px; }
+:root[data-theme="midnight-blue"] .calculator-tabs { border: 1px solid hsl(215 48% 42% / .4); border-radius: 1rem; }
+:root[data-theme="midnight-blue"] .calculator-tab { border-radius: 999px !important; }
+:root[data-theme="midnight-blue"] .calculator-result-panel { border-radius: 1.4rem; background-image: linear-gradient(120deg, hsl(220 42% 18%), hsl(220 48% 10%)); }
+:root[data-theme="emerald-luxury"] .calculator-tabs { border: 1px solid hsl(155 38% 39% / .5); border-radius: 1.35rem; padding: .7rem; }
+:root[data-theme="emerald-luxury"] .calculator-tab { border-radius: 1rem !important; }
+:root[data-theme="emerald-luxury"] .calculator-result-panel { border-radius: 1.6rem; border-width: 2px; }
+:root[data-theme="classic-myanmar"] .calculator-tabs { border-block: 3px double hsl(31 40% 43% / .7); }
+:root[data-theme="classic-myanmar"] .calculator-tab { border-radius: 2px !important; border: 1px solid hsl(31 40% 43% / .35); }
+:root[data-theme="classic-myanmar"] .calculator-result-panel { border: 4px double hsl(31 40% 43% / .8); border-radius: 3px; }
+
+/* Market dashboard layouts: domestic and international quote cards get distinct visual hierarchy. */
+:root[data-theme] .market-dashboard-header { padding: .25rem 0 .8rem; }
+:root[data-theme] .market-status-panel { display: grid; gap: .55rem; }
+:root[data-theme] .market-quote-card { position: relative; overflow: hidden; }
+:root[data-theme] .market-price-grid > div { padding: .65rem; border-radius: calc(var(--radius) * .65); background: hsl(var(--muted) / .32); }
+:root[data-theme="royal-gold"] .market-dashboard-header { border-bottom: 1px solid hsl(var(--primary) / .24); }
+:root[data-theme="royal-gold"] .market-quote-domestic { border-left: 4px solid hsl(var(--primary) / .8) !important; }
+:root[data-theme="royal-gold"] .market-quote-international { border-left: 4px solid hsl(205 65% 55% / .85) !important; }
+:root[data-theme="minimal-light"] .market-dashboard-header { align-items: end; }
+:root[data-theme="minimal-light"] .market-status-panel { grid-template-columns: 1fr 1fr; align-items: center; }
+:root[data-theme="minimal-light"] .market-quote-card { display: grid; grid-template-columns: 1fr; border-radius: .55rem !important; }
+:root[data-theme="minimal-light"] .market-price-grid > div { background: hsl(42 30% 94%); border-radius: .35rem; }
+:root[data-theme="midnight-blue"] .market-dashboard-header { padding: .8rem; border: 1px solid hsl(215 48% 42% / .45); border-radius: 1.1rem; background: linear-gradient(110deg, hsl(220 42% 16%), transparent); }
+:root[data-theme="midnight-blue"] .market-status-panel { grid-template-columns: 1fr 1fr; border-radius: 1.2rem !important; }
+:root[data-theme="midnight-blue"] .market-quote-card { border-radius: 1.35rem !important; }
+:root[data-theme="midnight-blue"] .market-price-grid > div { background: linear-gradient(145deg, hsl(215 35% 22%), hsl(220 42% 13%)); border: 1px solid hsl(215 48% 42% / .3); }
+:root[data-theme="emerald-luxury"] .market-dashboard-header { padding: .8rem 1rem; border-radius: 1.4rem; background: linear-gradient(120deg, hsl(165 42% 16%), hsl(165 55% 8%)); border: 1px solid hsl(155 38% 39% / .6); }
+:root[data-theme="emerald-luxury"] .market-status-panel { border-radius: 1.5rem !important; padding: 1rem; }
+:root[data-theme="emerald-luxury"] .market-quote-card { border-radius: 1.6rem !important; padding: 1.15rem !important; }
+:root[data-theme="emerald-luxury"] .market-price-grid > div { border: 1px solid hsl(155 38% 39% / .38); background: hsl(165 55% 7% / .48); border-radius: 1rem; }
+:root[data-theme="classic-myanmar"] .market-dashboard-header { border-block: 4px double hsl(31 40% 43% / .7); padding: .8rem .3rem; }
+:root[data-theme="classic-myanmar"] .market-status-panel { border: 4px double hsl(31 40% 43% / .7) !important; border-radius: 3px !important; }
+:root[data-theme="classic-myanmar"] .market-quote-card { border: 4px double hsl(31 40% 43% / .7) !important; border-radius: 3px !important; }
+:root[data-theme="classic-myanmar"] .market-price-grid > div { border: 1px solid hsl(31 40% 43% / .35); border-radius: 2px; }
+@media (min-width: 640px) {
+  :root[data-theme="minimal-light"] .gold-market-screen > section:has(.market-quote-card) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+}

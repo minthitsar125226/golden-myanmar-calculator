@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
-import { Settings, Eye, EyeOff, Check, ExternalLink, Sun, Moon, Globe } from 'lucide-react';
+import { Settings, Eye, EyeOff, Check, ExternalLink, Globe, Palette } from 'lucide-react';
 import { AppFooter } from '@/components/AppFooter';
+import { APP_THEMES, useAppTheme, type AppThemeId } from '@/components/AppThemeProvider';
 
 const API_KEY_STORAGE_KEY = 'gemini_api_key';
-const THEME_STORAGE_KEY = 'app_theme';
 const LANG_STORAGE_KEY = 'app_language';
 
 export function getGeminiApiKey(): string | null {
@@ -11,7 +11,7 @@ export function getGeminiApiKey(): string | null {
 }
 
 export function getAppTheme(): 'dark' | 'light' {
-  return (localStorage.getItem(THEME_STORAGE_KEY) as 'dark' | 'light') || 'dark';
+  return localStorage.getItem('goldsmith-app-theme-v1') === 'minimal-light' ? 'light' : 'dark';
 }
 
 export function getAppLanguage(): 'my' | 'en' {
@@ -23,8 +23,8 @@ export function SettingsScreen() {
   const [showKey, setShowKey] = useState(false);
   const [saved, setSaved] = useState(false);
   const [hasExisting, setHasExisting] = useState(false);
-  const [theme, setTheme] = useState<'dark' | 'light'>(getAppTheme());
   const [language, setLanguage] = useState<'my' | 'en'>(getAppLanguage());
+  const { theme, setTheme } = useAppTheme();
 
   useEffect(() => {
     const stored = localStorage.getItem(API_KEY_STORAGE_KEY);
@@ -55,15 +55,7 @@ export function SettingsScreen() {
     setTimeout(() => setSaved(false), 2000);
   };
 
-  const toggleTheme = () => {
-    const next = theme === 'dark' ? 'light' : 'dark';
-    setTheme(next);
-    localStorage.setItem(THEME_STORAGE_KEY, next);
-    // For now just store preference - full theme switching would need CSS variable changes
-  };
-
-  const toggleLanguage = () => {
-    const next = language === 'my' ? 'en' : 'my';
+  const toggleLanguage = (next: 'my' | 'en') => {
     setLanguage(next);
     localStorage.setItem(LANG_STORAGE_KEY, next);
   };
@@ -80,9 +72,8 @@ export function SettingsScreen() {
     howTo: language === 'my' ? 'API Key ရယူနည်း' : 'How to get API Key',
     goTo: language === 'my' ? 'Google AI Studio သို့ သွားမည်' : 'Go to Google AI Studio',
     privacy: language === 'my' ? '🛡️ သင့် API Key ကို ဤစက်ပေါ်တွင်သာ သိမ်းဆည်းထားပြီး မည်သည့်နေရာသို့မျှ မပို့ပါ။' : '🛡️ Your API Key is stored only on this device and never sent anywhere.',
-    appearance: language === 'my' ? 'အသွင်အပြင်' : 'Appearance',
-    darkMode: language === 'my' ? 'အမှောင်မုဒ်' : 'Dark Mode',
-    lightMode: language === 'my' ? 'အလင်းမုဒ်' : 'Light Mode',
+    appearance: language === 'my' ? 'အသွင်အပြင်ပုံစံ' : 'App Style',
+    appearanceDesc: language === 'my' ? 'ကြိုက်နှစ်သက်ရာ ဒီဇိုင်းကို ရွေးချယ်ပါ။ ချက်ချင်းပြောင်းလဲပါမည်။' : 'Choose a design. Changes apply instantly.',
     lang: language === 'my' ? 'ဘာသာစကား' : 'Language',
   };
 
@@ -98,25 +89,38 @@ export function SettingsScreen() {
         </div>
       </div>
 
-      {/* Appearance Toggle */}
-      <div className="bg-card rounded-2xl p-4 border border-border space-y-3">
-        <h2 className="text-sm font-semibold text-foreground">{t.appearance}</h2>
-        <button
-          onClick={toggleTheme}
-          className="w-full flex items-center justify-between py-3 px-4 bg-input rounded-xl"
-        >
-          <div className="flex items-center gap-3">
-            {theme === 'dark' ? <Moon size={18} className="text-primary" /> : <Sun size={18} className="text-primary" />}
-            <span className="text-sm text-foreground">{theme === 'dark' ? t.darkMode : t.lightMode}</span>
-          </div>
-          <div className={`w-10 h-6 rounded-full transition-colors relative ${theme === 'dark' ? 'bg-primary' : 'bg-muted'}`}>
-            <div className={`absolute top-1 w-4 h-4 rounded-full bg-primary-foreground transition-transform ${theme === 'dark' ? 'left-5' : 'left-1'}`} />
-          </div>
-        </button>
-      </div>
+      <section className="bg-card rounded-2xl p-4 border border-border space-y-3">
+        <div className="flex items-center gap-2">
+          <Palette size={17} className="text-primary" />
+          <h2 className="text-sm font-semibold text-foreground">{t.appearance}</h2>
+        </div>
+        <p className="text-xs text-muted-foreground">{t.appearanceDesc}</p>
+        <div className="grid grid-cols-1 gap-2">
+          {APP_THEMES.map((item) => {
+            const selected = theme === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => setTheme(item.id as AppThemeId)}
+                className={`w-full flex items-center gap-3 rounded-xl border p-3 text-left transition-colors ${selected ? 'border-primary bg-primary/10 ring-1 ring-primary/30' : 'border-border bg-background hover:bg-muted/60'}`}
+              >
+                <span className="flex shrink-0 overflow-hidden rounded-lg border border-border">
+                  {item.swatches.map((color) => <span key={color} className="h-10 w-4" style={{ backgroundColor: color }} />)}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold text-foreground">{item.name}</span>
+                  <span className="block text-[11px] text-muted-foreground">{item.description}</span>
+                </span>
+                {selected && <Check size={18} className="shrink-0 text-primary" />}
+              </button>
+            );
+          })}
+        </div>
+      </section>
 
-      {/* Language Switcher */}
-      <div className="bg-card rounded-2xl p-4 border border-border space-y-3">
+      <section className="bg-card rounded-2xl p-4 border border-border space-y-3">
         <h2 className="text-sm font-semibold text-foreground">{t.lang}</h2>
         <div className="flex gap-2">
           {[
@@ -125,21 +129,18 @@ export function SettingsScreen() {
           ].map((l) => (
             <button
               key={l.id}
-              onClick={() => { setLanguage(l.id); localStorage.setItem(LANG_STORAGE_KEY, l.id); }}
-              className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-medium transition-all ${
-                language === l.id
-                  ? 'bg-primary text-primary-foreground'
-                  : 'bg-input text-muted-foreground gold-ring'
-              }`}
+              type="button"
+              onClick={() => toggleLanguage(l.id)}
+              aria-pressed={language === l.id}
+              className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-medium transition-all ${language === l.id ? 'bg-primary text-primary-foreground' : 'bg-input text-muted-foreground'}`}
             >
               <span>{l.flag}</span> {l.label}
             </button>
           ))}
         </div>
-      </div>
+      </section>
 
-      {/* API Key */}
-      <div className="bg-card rounded-2xl p-5 space-y-4 border border-border">
+      <section className="bg-card rounded-2xl p-5 space-y-4 border border-border">
         <div className="space-y-1">
           <h2 className="text-sm font-semibold text-foreground">{t.apiTitle}</h2>
           <p className="text-xs text-muted-foreground">{t.apiDesc}</p>
@@ -151,9 +152,12 @@ export function SettingsScreen() {
             value={apiKey}
             onChange={(e) => setApiKey(e.target.value)}
             placeholder="AIzaSy..."
+            autoComplete="off"
             className="w-full bg-background rounded-xl px-4 py-3 pr-12 text-sm text-foreground border border-border outline-none focus:ring-2 focus:ring-primary/50 font-mono"
           />
           <button
+            type="button"
+            aria-label={showKey ? 'Hide API key' : 'Show API key'}
             onClick={() => setShowKey(!showKey)}
             className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
           >
@@ -163,6 +167,7 @@ export function SettingsScreen() {
 
         <div className="flex gap-2">
           <button
+            type="button"
             onClick={handleSave}
             className="flex-1 bg-primary text-primary-foreground py-2.5 rounded-xl text-sm font-medium hover:opacity-90 transition-opacity flex items-center justify-center gap-2"
           >
@@ -171,6 +176,7 @@ export function SettingsScreen() {
           </button>
           {hasExisting && (
             <button
+              type="button"
               onClick={handleClear}
               className="px-4 py-2.5 rounded-xl text-sm text-destructive border border-destructive/30 hover:bg-destructive/10 transition-colors"
             >
@@ -185,9 +191,9 @@ export function SettingsScreen() {
             {t.connected}
           </div>
         )}
-      </div>
+      </section>
 
-      <div className="bg-card rounded-2xl p-5 space-y-3 border border-border">
+      <section className="bg-card rounded-2xl p-5 space-y-3 border border-border">
         <h2 className="text-sm font-semibold text-foreground">{t.howTo}</h2>
         <ol className="text-xs text-muted-foreground space-y-2 list-decimal list-inside">
           <li>Google AI Studio သို့ သွားပါ</li>
@@ -203,10 +209,9 @@ export function SettingsScreen() {
         >
           {t.goTo} <ExternalLink size={12} />
         </a>
-      </div>
+      </section>
 
       <p className="text-[10px] text-muted-foreground text-center px-4">{t.privacy}</p>
-
       <AppFooter />
     </div>
   );

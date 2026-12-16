@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Activity, AlertCircle, Clock3, RefreshCw, TrendingDown, TrendingUp, WifiOff } from 'lucide-react';
 import { AppFooter } from '@/components/AppFooter';
+import { useAppTheme } from '@/components/AppThemeProvider';
 import { getGoldQuoteCurrency, normalizeGoldMarketQuotes, type GoldMarketQuote } from '@/lib/goldMarketQuotes';
 
 type GoldQuote = GoldMarketQuote;
@@ -66,6 +67,7 @@ function loadCachedQuotes(): GoldQuote[] {
 }
 
 export function GoldMarketScreen() {
+  const { theme } = useAppTheme();
   const [quotes, setQuotes] = useState<GoldQuote[]>(loadCachedQuotes);
   const [loading, setLoading] = useState(quotes.length === 0);
   const [error, setError] = useState('');
@@ -135,8 +137,8 @@ export function GoldMarketScreen() {
   const providerStale = quotes.some((item) => item.stale);
 
   return (
-    <main className="px-4 pb-28 pt-3 space-y-4">
-      <header className="flex items-center justify-between gap-3">
+    <main className={`gold-market-screen theme-${theme} px-4 pb-28 pt-3 space-y-4`} data-market-theme={theme}>
+      <header className="market-dashboard-header flex items-center justify-between gap-3">
         <div>
           <p className="text-xs text-muted-foreground">ပြည်တွင်း / ကမ္ဘာ့ဈေးကွက်</p>
           <h1 className="text-xl font-bold text-primary">ရွှေဈေးနှုန်း Dashboard</h1>
@@ -153,7 +155,7 @@ export function GoldMarketScreen() {
         </button>
       </header>
 
-      <section className="rounded-xl border border-primary/20 bg-card p-3 space-y-2" aria-live="polite">
+      <section className="market-status-panel rounded-xl border border-primary/20 bg-card p-3 space-y-2" aria-live="polite">
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs text-muted-foreground">ဈေးကွက်ဒေတာ အခြေအနေ</span>
           <span className={`text-xs font-medium ${error ? 'text-amber-500' : 'text-emerald-500'}`}>
@@ -205,7 +207,7 @@ export function GoldMarketScreen() {
             const currency = getGoldQuoteCurrency(item.series.code, item.series.quote_currency);
             const isInternational = item.series.code === 'XAU/USD';
             return (
-              <article key={item.series.code} className="rounded-xl border border-primary/20 bg-card p-4 space-y-3">
+              <article key={item.series.code} className={`market-quote-card market-quote-${isInternational ? "international" : "domestic"} rounded-xl border border-primary/20 bg-card p-4 space-y-3`}>
                 <div className="flex items-center justify-between gap-2">
                   <div>
                     <h2 className="font-semibold text-foreground">{item.series.name?.my || item.series.name?.en || item.series.code}</h2>
@@ -215,7 +217,7 @@ export function GoldMarketScreen() {
                     {isInternational ? 'Troy Ounce' : 'တစ်ကျပ်သား'}
                   </span>
                 </div>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="market-price-grid grid grid-cols-2 gap-3">
                   <div className="min-w-0">
                     <p className="text-xs text-muted-foreground mb-1">{isInternational ? 'Bid · အဝယ်ဈေး' : 'အဝယ်ဈေး'}</p>
                     <p className="text-lg font-bold font-mono text-emerald-500 break-all">{formatPrice(item.quote.buy, currency)}</p>

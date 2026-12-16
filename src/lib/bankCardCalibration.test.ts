@@ -29,6 +29,24 @@ describe('detectBankCardCalibration', () => {
     expect(result?.confidence).toBeGreaterThan(0.45);
   });
 
+  it('detects a dark-coloured card against a light background', () => {
+    const width = 400;
+    const height = 300;
+    const data = new Uint8ClampedArray(width * height * 4);
+    for (let i = 0; i < data.length; i += 4) {
+      data[i] = 238; data[i + 1] = 238; data[i + 2] = 238; data[i + 3] = 255;
+    }
+    for (let y = 70; y < 240; y += 1) {
+      for (let x = 45; x < 315; x += 1) {
+        const offset = (y * width + x) * 4;
+        data[offset] = 42; data[offset + 1] = 48; data[offset + 2] = 58;
+      }
+    }
+    const result = detectBankCardCalibration({ width, height, data } as unknown as ImageData);
+    expect(result).not.toBeNull();
+    expect(result?.pixelsPerMm).toBeCloseTo(270 / 85.6, 1);
+  });
+
   it('rejects a clipped card instead of reporting an unsafe measurement', () => {
     expect(detectBankCardCalibration(cardImage(true))).toBeNull();
   });

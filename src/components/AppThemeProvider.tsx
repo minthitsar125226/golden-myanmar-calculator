@@ -1,0 +1,77 @@
+import { createContext, useContext, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
+
+export type AppThemeId = "royal-gold" | "minimal-light" | "midnight-blue" | "emerald-luxury" | "classic-myanmar";
+
+type ThemeTokens = Record<string, string>;
+
+export const APP_THEMES: { id: AppThemeId; name: string; description: string; swatches: string[]; tokens: ThemeTokens }[] = [
+  {
+    id: "royal-gold", name: "Royal Gold", description: "လက်ရှိ မူလအပြင်အဆင်",
+    swatches: ["#1f100a", "#d9a928", "#3b2517"],
+    tokens: { background:"24 60% 10%", foreground:"43 76% 52%", card:"24 50% 13%", "card-foreground":"43 76% 52%", popover:"24 50% 13%", "popover-foreground":"43 76% 52%", primary:"43 76% 52%", "primary-foreground":"0 0% 0%", secondary:"24 40% 18%", "secondary-foreground":"43 76% 52%", muted:"24 30% 18%", "muted-foreground":"43 40% 45%", accent:"43 30% 30%", "accent-foreground":"43 76% 52%", destructive:"0 84% 60%", "destructive-foreground":"0 0% 95%", border:"43 50% 25%", input:"24 45% 15%", ring:"43 76% 52%", gold:"43 76% 52%", "gold-muted":"43 30% 30%", "surface-1":"24 50% 13%", "surface-2":"24 40% 18%" }
+  },
+  {
+    id: "minimal-light", name: "Minimal Light", description: "အဖြူနဲ့ Cream ရောင် သန့်ရှင်းတဲ့ပုံစံ",
+    swatches: ["#faf8f2", "#b88725", "#eee8da"],
+    tokens: { background:"45 33% 97%", foreground:"25 25% 16%", card:"0 0% 100%", "card-foreground":"25 25% 16%", popover:"0 0% 100%", "popover-foreground":"25 25% 16%", primary:"40 67% 42%", "primary-foreground":"0 0% 100%", secondary:"42 30% 91%", "secondary-foreground":"25 25% 20%", muted:"40 20% 92%", "muted-foreground":"25 10% 42%", accent:"42 38% 88%", "accent-foreground":"25 25% 20%", destructive:"0 72% 50%", "destructive-foreground":"0 0% 100%", border:"38 22% 84%", input:"40 25% 94%", ring:"40 67% 42%", gold:"40 67% 42%", "gold-muted":"40 30% 72%", "surface-1":"0 0% 100%", "surface-2":"42 30% 94%" }
+  },
+  {
+    id: "midnight-blue", name: "Midnight Blue", description: "နက်ပြာရောင်နဲ့ ရွှေရောင်",
+    swatches: ["#0b1426", "#e0b84d", "#172641"],
+    tokens: { background:"220 48% 9%", foreground:"43 72% 66%", card:"220 42% 13%", "card-foreground":"43 65% 72%", popover:"220 42% 13%", "popover-foreground":"43 65% 72%", primary:"43 72% 58%", "primary-foreground":"220 48% 9%", secondary:"218 35% 20%", "secondary-foreground":"43 65% 72%", muted:"218 30% 18%", "muted-foreground":"215 18% 62%", accent:"215 38% 27%", "accent-foreground":"43 65% 72%", destructive:"0 68% 55%", "destructive-foreground":"0 0% 100%", border:"215 32% 28%", input:"220 36% 16%", ring:"43 72% 58%", gold:"43 72% 58%", "gold-muted":"215 38% 34%", "surface-1":"220 42% 13%", "surface-2":"218 35% 20%" }
+  },
+  {
+    id: "emerald-luxury", name: "Emerald Luxury", description: "မြစိမ်းနဲ့ ရွှေရောင် ဇိမ်ခံပုံစံ",
+    swatches: ["#09251f", "#dfbd55", "#123b31"],
+    tokens: { background:"165 55% 9%", foreground:"44 68% 65%", card:"165 42% 13%", "card-foreground":"44 62% 72%", popover:"165 42% 13%", "popover-foreground":"44 62% 72%", primary:"44 68% 57%", "primary-foreground":"165 55% 8%", secondary:"164 35% 20%", "secondary-foreground":"44 62% 72%", muted:"164 28% 18%", "muted-foreground":"150 16% 62%", accent:"160 35% 27%", "accent-foreground":"44 62% 72%", destructive:"0 68% 55%", "destructive-foreground":"0 0% 100%", border:"155 30% 27%", input:"165 35% 16%", ring:"44 68% 57%", gold:"44 68% 57%", "gold-muted":"160 30% 34%", "surface-1":"165 42% 13%", "surface-2":"164 35% 20%" }
+  },
+  {
+    id: "classic-myanmar", name: "Classic Myanmar", description: "ရိုးရာအညိုနဲ့ ကြေးဝါရောင်",
+    swatches: ["#26180f", "#c58b48", "#49301d"],
+    tokens: { background:"27 42% 11%", foreground:"34 55% 68%", card:"27 38% 15%", "card-foreground":"34 52% 72%", popover:"27 38% 15%", "popover-foreground":"34 52% 72%", primary:"34 55% 56%", "primary-foreground":"27 42% 10%", secondary:"27 32% 23%", "secondary-foreground":"34 52% 72%", muted:"27 25% 20%", "muted-foreground":"30 20% 58%", accent:"30 35% 31%", "accent-foreground":"34 52% 72%", destructive:"0 68% 55%", "destructive-foreground":"0 0% 100%", border:"31 32% 31%", input:"27 32% 18%", ring:"34 55% 56%", gold:"34 55% 56%", "gold-muted":"30 35% 38%", "surface-1":"27 38% 15%", "surface-2":"27 32% 23%" }
+  }
+];
+
+const STORAGE_KEY = "goldsmith-app-theme-v1";
+const ThemeContext = createContext<{ theme: AppThemeId; setTheme: (theme: AppThemeId) => void }>({
+  theme: "royal-gold",
+  setTheme: () => undefined,
+});
+
+export function readSavedTheme(): AppThemeId {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    return APP_THEMES.some((item) => item.id === saved) ? (saved as AppThemeId) : "royal-gold";
+  } catch {
+    return "royal-gold";
+  }
+}
+
+function applyTheme(themeId: AppThemeId) {
+  if (typeof document === "undefined") return;
+  const selected = APP_THEMES.find((item) => item.id === themeId) ?? APP_THEMES[0];
+  const root = document.documentElement;
+  Object.entries(selected.tokens).forEach(([key, value]) => root.style.setProperty(`--${key}`, value));
+  root.dataset.theme = selected.id;
+  root.style.colorScheme = selected.id === "minimal-light" ? "light" : "dark";
+}
+
+export function AppThemeProvider({ children }: { children: ReactNode }) {
+  const [theme, setThemeState] = useState<AppThemeId>(readSavedTheme);
+
+  useLayoutEffect(() => {
+    applyTheme(theme);
+    try { localStorage.setItem(STORAGE_KEY, theme); } catch { /* Storage may be unavailable in private mode. */ }
+  }, [theme]);
+
+  const value = useMemo(() => ({
+    theme,
+    setTheme: (next: AppThemeId) => setThemeState(APP_THEMES.some((item) => item.id === next) ? next : "royal-gold"),
+  }), [theme]);
+
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+}
+
+export function useAppTheme() {
+  return useContext(ThemeContext);
+}

@@ -24,9 +24,11 @@ function sourceSize(source: ScanSource) {
 
 function detectInnerCircle(image: ScanSource, centre: Point): { radius: number; confidence: number } | null {
   const canvas = document.createElement('canvas');
-  const scale = Math.min(1, 1200 / Math.max(image.naturalWidth, image.naturalHeight));
-  const width = Math.max(1, Math.round(image.naturalWidth * scale));
-  const height = Math.max(1, Math.round(image.naturalHeight * scale));
+  const dimensions = sourceSize(image);
+  if (!dimensions.width || !dimensions.height) return null;
+  const scale = Math.min(1, 1200 / Math.max(dimensions.width, dimensions.height));
+  const width = Math.max(1, Math.round(dimensions.width * scale));
+  const height = Math.max(1, Math.round(dimensions.height * scale));
   canvas.width = width;
   canvas.height = height;
   const context = canvas.getContext('2d', { willReadFrequently: true });
@@ -101,6 +103,9 @@ export function CameraRingScanner({ onMeasure }: Props) {
   const [liveCardFound, setLiveCardFound] = useState(false);
   const [liveRingFound, setLiveRingFound] = useState(false);
   const [liveDiameterMm, setLiveDiameterMm] = useState<number | null>(null);
+  const [liveRingGeometry, setLiveRingGeometry] = useState<{ x: number; y: number; diameterPercent: number } | null>(null);
+  const [liveCardBounds, setLiveCardBounds] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
+  const [liveFrameHeight, setLiveFrameHeight] = useState(360);
   const [captureCompared, setCaptureCompared] = useState(false);
   const liveMeasurementRef = useRef<number | null>(null);
 
@@ -116,7 +121,6 @@ export function CameraRingScanner({ onMeasure }: Props) {
     let cancelled = false;
     const canvas = document.createElement('canvas');
     canvas.width = 480;
-    canvas.height = 360;
     const context = canvas.getContext('2d', { willReadFrequently: true });
     const scan = (time: number) => {
       if (cancelled) return;
@@ -124,18 +128,25 @@ export function CameraRingScanner({ onMeasure }: Props) {
       if (time - lastScan >= 500 && video && video.readyState >= 2 && context) {
         lastScan = time;
         try {
+          // Preserve camera aspect ratio; stretching the frame corrupts circle geometry.
+          const frameHeight = Math.max(1, Math.round(canvas.width * video.videoHeight / video.videoWidth));
+          if (canvas.height !== frameHeight) { canvas.height = frameHeight; setLiveFrameHeight(frameHeight); }
           context.drawImage(video, 0, 0, canvas.width, canvas.height);
           const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
           const card = detectBankCardCalibration(imageData);
           const ring = detectBestInnerCircle(canvas);
           setLiveCardFound(Boolean(card));
           setLiveRingFound(Boolean(ring));
+          setLiveCardBounds(card ? { left: card.cardBounds.left / canvas.width * 100, top: card.cardBounds.top / canvas.height * 100, width: (card.cardBounds.right - card.cardBounds.left) / canvas.width * 100, height: (card.cardBounds.bottom - card.cardBounds.top) / canvas.height * 100 } : null);
+          setLiveRingGeometry(ring ? { x: ring.centre.x * 100, y: ring.centre.y * 100, diameterPercent: ring.circle.radius * 2 / canvas.width * 100 } : null);
           const liveMm = card && ring ? ring.circle.radius * 2 / card.pixelsPerMm : null;
           liveMeasurementRef.current = liveMm && liveMm >= 8 && liveMm <= 35 ? liveMm : null;
           setLiveDiameterMm(liveMeasurementRef.current);
         } catch {
           setLiveCardFound(false);
           setLiveRingFound(false);
+          setLiveCardBounds(null);
+          setLiveRingGeometry(null);
           liveMeasurementRef.current = null;
           setLiveDiameterMm(null);
         }
@@ -323,12 +334,14 @@ export function CameraRingScanner({ onMeasure }: Props) {
           <div className={`relative ${active ? 'block' : 'hidden'}`}>
             <video ref={videoRef} playsInline muted className="w-full rounded-lg bg-black" />
             {active && (
-              <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                <div className="relative rounded-full border-2 border-emerald-400/90 shadow-[0_0_0_999px_rgba(0,0,0,0.12)]" style={{ width: guideDiameter, height: guideDiameter }}>
-                  <span className="absolute left-1/2 top-0 h-full w-px -translate-x-1/2 bg-emerald-400/60" />
-                  <span className="absolute left-0 top-1/2 h-px w-full -translate-y-1/2 bg-emerald-400/60" />
-                </div>
-                <span className="absolute bottom-2 rounded bg-black/70 px-2 py-1 text-[10px] text-white">လက်စွပ်နှင့် ကတ်ကို တစ်ပြင်တည်းထားပါ</span>
+              <div className="pointer-events-none absolute inset-0">
+                {liveCardBounds && <div className="absolute border-2 border-sky-400" style={{ left: liveCardBounds.left + "%", top: liveCardBounds.top + "%", width: liveCardBounds.width + "%", height: liveCardBounds.height + "%" }} />}
+                {liveRingGeometry ? (
+                  <div className="absolute aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-emerald-400 shadow-[0_0_0_2px_rgba(0,0,0,0.35)]" style={{ left: liveRingGeometry.x + "%", top: (liveRingGeometry.y * 360 / liveFrameHeight) + "%", width: liveRingGeometry.diameterPercent + "%" }} />
+                ) : (
+                  <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-dashed border-amber-300/90" style={{ width: guideDiameter, height: guideDiameter }} />
+                )}
+                <span className="absolute bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/70 px-2 py-1 text-[10px] text-white">{liveRingGeometry ? "လက်စွပ်အတွင်းဝိုင်းကို တွေ့ရှိပြီး လိုက်ချိန်ထားသည်" : "လက်စွပ်နှင့် ကတ်ကို တစ်ပြင်တည်းထားပါ"}</span>
               </div>
             )}
           </div>

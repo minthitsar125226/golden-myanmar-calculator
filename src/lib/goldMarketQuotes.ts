@@ -26,7 +26,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function validChange(value: unknown): boolean {
-  return value == null || (typeof value === 'string' && Number.isFinite(Number(value)));
+  return value == null || ((typeof value === 'string' || typeof value === 'number') && Number.isFinite(Number(value)));
 }
 
 export function normalizeGoldMarketQuotes(data: unknown, now = Date.now()): GoldMarketQuote[] {

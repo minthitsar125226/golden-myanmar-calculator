@@ -36,10 +36,7 @@ public final class RingDetector implements AutoCloseable {
     public static RingDetector create(Context context) throws Exception {
         File model = modelFile(context);
         if (!model.isFile()) throw new IllegalStateException("Ring model is not installed: " + model.getAbsolutePath());
-        if (model.length() != EXPECTED_MODEL_BYTES) throw new IllegalStateException("Ring model size mismatch.");
-        if (!EXPECTED_SHA256.equalsIgnoreCase(sha256(model))) {
-            throw new IllegalStateException("Ring model SHA-256 mismatch; refusing to load.");
-        }
+        verifyModelFile(model);
         MappedByteBuffer mapped;
         try (FileInputStream stream = new FileInputStream(model); FileChannel channel = stream.getChannel()) {
             mapped = channel.map(FileChannel.MapMode.READ_ONLY, 0, channel.size());
@@ -113,6 +110,15 @@ public final class RingDetector implements AutoCloseable {
         float union = a.width * a.height + b.width * b.height - intersection;
         return union <= 0f ? 0f : intersection / union;
     }
+    public static void verifyModelFile(File file) throws Exception {
+        if (!file.isFile() || file.length() != EXPECTED_MODEL_BYTES) {
+            throw new IllegalStateException("Invalid model file size; expected " + EXPECTED_MODEL_BYTES + " bytes.");
+        }
+        if (!EXPECTED_SHA256.equalsIgnoreCase(sha256(file))) {
+            throw new IllegalStateException("Model SHA-256 mismatch; refusing to install this file.");
+        }
+    }
+
     private static String sha256(File file) throws Exception {
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
         byte[] buffer = new byte[1024 * 1024];

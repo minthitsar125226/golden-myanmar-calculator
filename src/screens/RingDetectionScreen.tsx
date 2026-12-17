@@ -48,7 +48,7 @@ export function RingDetectionScreen() {
   const [status, setStatus] = useState<RingStatus | null>(null);
   const [detections, setDetections] = useState<DisplayBox[]>([]);
   const [busy, setBusy] = useState(false);
-  const [confidence, setConfidence] = useState(0.65);
+  const [confidence, setConfidence] = useState(0.50);
   const [message, setMessage] = useState("");
   const isAndroid = Capacitor.getPlatform() === "android";
 
@@ -196,7 +196,7 @@ export function RingDetectionScreen() {
           </div>
           <input
             type="range"
-            min="0.40"
+            min="0.30"
             max="0.90"
             step="0.05"
             value={confidence}
@@ -205,7 +205,7 @@ export function RingDetectionScreen() {
             aria-label="AI confidence threshold"
           />
           <p className="text-[11px] text-muted-foreground">
-            65% ကို စတင်သတ်မှတ်ထားသည်။ မှားဖမ်းမှုများပါက 75–85% သို့ တင်ပြီး၊ လက်စွပ်မဖမ်းနိုင်ပါက 50–60% သို့ လျှော့စမ်းပါ။
+            50% ကို Roboflow နှင့် နှိုင်းယှဉ်စမ်းသပ်ရန် စတင်သတ်မှတ်ထားသည်။ မဖမ်းမိပါက 30–45% သို့ လျှော့စမ်းပြီး၊ မှားဖမ်းမှုများပါက 60–80% သို့ တိုးပါ။
           </p>
         </div>
 

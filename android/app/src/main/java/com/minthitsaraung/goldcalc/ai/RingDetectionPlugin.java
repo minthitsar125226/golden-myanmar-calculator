@@ -1,6 +1,14 @@
 package com.minthitsaraung.goldcalc.ai;
 
+import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
 import android.util.Base64;
+import com.getcapacitor.ActivityResult;
+import com.getcapacitor.annotation.ActivityCallback;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -26,6 +34,61 @@ public class RingDetectionPlugin extends Plugin {
         result.put("modelBytes", model.isFile() ? model.length() : 0);
         result.put("loaded", detector != null);
         call.resolve(result);
+    }
+
+
+    @PluginMethod
+    public void chooseAndInstallModel(PluginCall call) {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        startActivityForResult(call, intent, "handleModelFile");
+    }
+
+    @ActivityCallback
+    private void handleModelFile(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null
+            || result.getData().getData() == null) {
+            call.reject("Model file selection was cancelled.");
+            return;
+        }
+        Uri uri = result.getData().getData();
+        File target = RingDetector.modelFile(getContext());
+        File directory = target.getParentFile();
+        File temporary = new File(directory, RingDetector.MODEL_FILE + ".part");
+        try {
+            if (!directory.exists() && !directory.mkdirs()) {
+                throw new IllegalStateException("Could not create private model directory.");
+            }
+            try (InputStream input = getContext().getContentResolver().openInputStream(uri);
+                 FileOutputStream output = new FileOutputStream(temporary)) {
+                if (input == null) throw new IllegalStateException("Could not open selected model file.");
+                byte[] buffer = new byte[1024 * 1024];
+                int count;
+                while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+                output.getFD().sync();
+            }
+            RingDetector.verifyModelFile(temporary);
+            if (detector != null) {
+                detector.close();
+                detector = null;
+            }
+            if (target.exists() && !target.delete()) {
+                throw new IllegalStateException("Could not replace the previous model file.");
+            }
+            if (!temporary.renameTo(target)) {
+                throw new IllegalStateException("Could not move the verified model into app storage.");
+            }
+            JSObject response = new JSObject();
+            response.put("installed", true);
+            response.put("modelBytes", target.length());
+            response.put("sha256Verified", true);
+            call.resolve(response);
+        } catch (Exception error) {
+            temporary.delete();
+            call.reject("Model installation failed: " + error.getMessage(), error);
+        }
     }
 
     @PluginMethod

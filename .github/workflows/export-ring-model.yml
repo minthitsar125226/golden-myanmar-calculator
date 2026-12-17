@@ -2,6 +2,12 @@ name: Export Ring Detection Model
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feature/ring-detection-hybrid-ai
+    paths:
+      - .github/workflows/export-ring-model.yml
+      - scripts/export_ring_model.py
 
 permissions:
   contents: read

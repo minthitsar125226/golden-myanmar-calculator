@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { Capacitor } from "@capacitor/core";
 import { Camera, ScanSearch, RefreshCw } from "lucide-react";
 import { RingDetection, type RingDetectionBox } from "@/lib/ringDetection";
@@ -66,7 +66,7 @@ export function RingDetectionScreen() {
     };
   }, [previewUrl]);
 
-  const handleImage = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImage = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith("image/")) {

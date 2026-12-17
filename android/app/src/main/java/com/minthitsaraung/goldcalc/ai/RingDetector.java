@@ -20,7 +20,7 @@ public final class RingDetector implements AutoCloseable {
     public static final String MODEL_FILE = "rfdetr-small_gs_patched_fp16.tflite";
     public static final int INPUT_SIZE = 512;
     public static final int INPUT_FLOATS = INPUT_SIZE * INPUT_SIZE * 3;
-    public static final float DEFAULT_CONFIDENCE = 0.39f;
+    public static final float DEFAULT_CONFIDENCE = 0.50f;
     private static final long EXPECTED_MODEL_BYTES = 58515100L;
     private static final String EXPECTED_SHA256 = "e4b7551050591d3fdda285a916db62c83295114e8c1d5f52632e488e8e00f3b7";
     private static final int MAX_DETECTIONS = 300;

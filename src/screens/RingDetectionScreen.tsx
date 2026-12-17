@@ -154,7 +154,6 @@ export function RingDetectionScreen() {
           <input
             type="file"
             accept="image/*"
-            capture="environment"
             className="sr-only"
             onChange={handleImage}
           />

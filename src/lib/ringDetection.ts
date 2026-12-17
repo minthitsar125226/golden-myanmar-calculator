@@ -39,6 +39,8 @@ interface RingDetectionNativePlugin {
     detections: RingDetectionBox[];
     count: number;
     confidenceThreshold: number;
+    maxConfidence: number;
+    candidatesAboveThreshold: number;
   }>;
 }
 
@@ -101,7 +103,7 @@ export const RingDetection = {
   loadModel: () => NativeRingDetection.loadModel(),
   async detectImage(
     image: HTMLImageElement | HTMLCanvasElement,
-    confidence = 0.65,
+    confidence = 0.50,
   ): Promise<{ detections: RingDetectionBox[]; count: number; confidenceThreshold: number; maxConfidence: number; candidatesAboveThreshold: number }> {
     const tensor = prepareRingTensor(image);
     return NativeRingDetection.detectTensor({

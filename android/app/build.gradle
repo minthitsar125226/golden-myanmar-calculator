@@ -40,6 +40,8 @@ dependencies {
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
     implementation project(':capacitor-cordova-android-plugins')
+    // CPU LiteRT runtime for the RF-DETR FP16 TFLite model.
+    implementation 'org.tensorflow:tensorflow-lite:2.17.0'
 }
 
 apply from: 'capacitor.build.gradle'

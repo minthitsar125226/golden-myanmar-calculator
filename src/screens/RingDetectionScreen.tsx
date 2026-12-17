@@ -107,7 +107,7 @@ export function RingDetectionScreen() {
       setMessage(
         result.count > 0
           ? `လက်စွပ် ${result.count} ခု တွေ့ရှိသည်။ ရလဒ်ကို ပုံပေါ်တွင် ပြထားသည်။`
-          : "လက်စွပ် မတွေ့ရှိပါ။ ပိုမိုရှင်းလင်းသော ပုံဖြင့် ထပ်စမ်းကြည့်ပါ။",
+          : `လက်စွပ် မတွေ့ရှိပါ။ Model အမြင့်ဆုံး confidence ${(result.maxConfidence * 100).toFixed(1)}%၊ threshold အထက် candidate ${result.candidatesAboveThreshold} ခု။ ပိုမိုရှင်းလင်းသောပုံ သို့မဟုတ် confidence နိမ့်၍ ထပ်စမ်းပါ။`,
       );
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "AI စစ်ဆေးမှု မအောင်မြင်ပါ။");

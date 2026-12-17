@@ -25,7 +25,7 @@ public final class RingDetector implements AutoCloseable {
     private static final String EXPECTED_SHA256 = "e4b7551050591d3fdda285a916db62c83295114e8c1d5f52632e488e8e00f3b7";
     private static final int MAX_DETECTIONS = 300;
     private static final float NMS_IOU_THRESHOLD = 0.50f;
-    private final Interpreter interpreter;
+    private final Interpreter interpreter;\n    private volatile float lastMaxConfidence = 0f;\n    private volatile int lastCandidatesAboveThreshold = 0;\n    public float getLastMaxConfidence() { return lastMaxConfidence; }\n    public int getLastCandidatesAboveThreshold() { return lastCandidatesAboveThreshold; }
 
     private RingDetector(Interpreter interpreter) { this.interpreter = interpreter; }
 
@@ -74,10 +74,10 @@ public final class RingDetector implements AutoCloseable {
         outputs.put(1, boxes);
         interpreter.runForMultipleInputsOutputs(new Object[]{inputBuffer}, outputs);
 
-        List<Detection> candidates = new ArrayList<>();
+        List<Detection> candidates = new ArrayList<>();\n        float maxScore = 0f;\n        int aboveThreshold = 0;
         for (int i = 0; i < MAX_DETECTIONS; i++) {
             float score = softmax(logits[0][i][0], logits[0][i][1]);
-            if (!Float.isFinite(score) || score < threshold) continue;
+            if (!Float.isFinite(score)) continue;\n            maxScore = Math.max(maxScore, score);\n            if (score >= threshold) aboveThreshold++;\n            if (score < threshold) continue;
             float cx = boxes[0][i][0], cy = boxes[0][i][1];
             float width = boxes[0][i][2], height = boxes[0][i][3];
             if (!Float.isFinite(cx) || !Float.isFinite(cy) || !Float.isFinite(width)
@@ -86,7 +86,7 @@ public final class RingDetector implements AutoCloseable {
             float right = clamp(cx + width / 2f), bottom = clamp(cy + height / 2f);
             if (right > left && bottom > top) candidates.add(new Detection(score, left, top, right - left, bottom - top));
         }
-        Collections.sort(candidates, Comparator.comparingDouble(d -> -d.score));
+        lastMaxConfidence = maxScore;\n        lastCandidatesAboveThreshold = aboveThreshold;\n        Collections.sort(candidates, Comparator.comparingDouble(d -> -d.score));
         List<Detection> selected = new ArrayList<>();
         for (Detection candidate : candidates) {
             boolean overlap = false;

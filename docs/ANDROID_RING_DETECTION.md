@@ -7,12 +7,14 @@ TensorFlow Lite 2.17.0. The model weights are intentionally not committed.
 
 ## Install the model on an Android test device
 
-Copy the verified file
-`rfdetr-small_gs_patched_fp16.tflite` into:
-
-`<Context.getFilesDir()>/ring-detector/rfdetr-small_gs_patched_fp16.tflite`
+1. Extract `rfdetr-small_gs_patched_fp16.tflite` from the downloaded model ZIP.
+2. In the app, call `RingDetection.chooseAndInstallModel()`. Android's file
+   picker opens; select the extracted TFLite file.
+3. The native plugin copies it into app-private storage and checks the exact
+   file size and SHA-256 before accepting it.
 
 The native runtime rejects a missing file, incorrect size, or SHA-256 mismatch.
+The archive itself is not installed; choose the extracted `.tflite` file.
 
 - Expected size: `58,515,100` bytes
 - Expected SHA-256:
@@ -24,6 +26,7 @@ The native runtime rejects a missing file, incorrect size, or SHA-256 mismatch.
 import { RingDetection } from "@/lib/ringDetection";
 
 const status = await RingDetection.getStatus();
+await RingDetection.chooseAndInstallModel();
 await RingDetection.loadModel();
 const result = await RingDetection.detectImage(imageElement, 0.39);
 ```

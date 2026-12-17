@@ -31,8 +31,8 @@ from rfdetr import RFDETRSmall
 
 WORKSPACE = "goldsmithsmyanmar"
 PROJECT = "ring-detection-qv7w2-kowhc"
-VERSION = 1
-MODEL_SLUG = "ring-detection-qv7w2-kowhc-1-rfdetr-small-t1"
+VERSION = 2
+MODEL_SLUG = "ring-detection-qv7w2-kowhc-2-rfdetr-small-t1"
 CONFIDENCE_THRESHOLD = 0.39
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -238,14 +238,12 @@ def main() -> None:
         "model_id": str(trained.model_id),
         "model_type": "rfdetr-small",
         "confidence_threshold": CONFIDENCE_THRESHOLD,
-        "test_evaluation": {
-            "images": 49,
-            "map50": 0.988278,
-            "map50_95": 0.970691,
-            "precision": 0.964,
-            "recall": 0.981,
-            "f1": 0.972,
-            "median_latency_ms": 16.98,
+        "roboflow_training_metrics": {
+            "map50": 0.9734,
+            "precision": 0.984,
+            "recall": 0.955,
+            "f1": 0.969,
+            "source": "Roboflow trained model metadata for version 2; not an independent Android-device evaluation.",
         },
         "artifacts": [
             {

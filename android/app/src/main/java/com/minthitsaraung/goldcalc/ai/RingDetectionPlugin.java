@@ -147,7 +147,9 @@ public class RingDetectionPlugin extends Plugin {
             JSObject result = new JSObject();
             result.put("detections", array);
             result.put("count", detections.size());
-            result.put("confidenceThreshold", threshold);\n            result.put("maxConfidence", detector.getLastMaxConfidence());\n            result.put("candidatesAboveThreshold", detector.getLastCandidatesAboveThreshold());
+            result.put("confidenceThreshold", threshold);
+            result.put("maxConfidence", detector.getLastMaxConfidence());
+            result.put("candidatesAboveThreshold", detector.getLastCandidatesAboveThreshold());
             call.resolve(result);
         } catch (Exception error) {
             call.reject("Ring detection failed: " + error.getMessage(), error);

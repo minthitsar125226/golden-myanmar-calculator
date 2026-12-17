@@ -101,7 +101,7 @@ export const RingDetection = {
   loadModel: () => NativeRingDetection.loadModel(),
   async detectImage(
     image: HTMLImageElement | HTMLCanvasElement,
-    confidence = 0.39,
+    confidence = 0.65,
   ): Promise<{ detections: RingDetectionBox[]; count: number; confidenceThreshold: number }> {
     const tensor = prepareRingTensor(image);
     return NativeRingDetection.detectTensor({

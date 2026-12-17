@@ -22,7 +22,7 @@ public final class RingDetector implements AutoCloseable {
     public static final int INPUT_FLOATS = INPUT_SIZE * INPUT_SIZE * 3;
     public static final float DEFAULT_CONFIDENCE = 0.50f;
     private static final long EXPECTED_MODEL_BYTES = 58515100L;
-    private static final String EXPECTED_SHA256 = "e4b7551050591d3fdda285a916db62c83295114e8c1d5f52632e488e8e00f3b7";
+    private static final String EXPECTED_SHA256 = "b8a7cfdee95ed719497610544efcdb95a8c088f2768522589fc07322d882b3b6";
     private static final int MAX_DETECTIONS = 300;
     private static final float NMS_IOU_THRESHOLD = 0.50f;
     private final Interpreter interpreter;

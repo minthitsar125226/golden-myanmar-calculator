@@ -57,7 +57,8 @@ public class RingDetectionPlugin extends Plugin {
             call.reject("tensorBase64 is required.");
             return;
         }
-        float threshold = call.getFloat("confidence", RingDetector.DEFAULT_CONFIDENCE);
+        Float requestedThreshold = call.getFloat("confidence");
+        float threshold = requestedThreshold == null ? RingDetector.DEFAULT_CONFIDENCE : requestedThreshold;
         try {
             byte[] bytes = Base64.decode(encoded, Base64.DEFAULT);
             if (bytes.length != RingDetector.INPUT_FLOATS * 4) {

@@ -48,6 +48,7 @@ export function RingDetectionScreen() {
   const [status, setStatus] = useState<RingStatus | null>(null);
   const [detections, setDetections] = useState<DisplayBox[]>([]);
   const [busy, setBusy] = useState(false);
+  const [confidence, setConfidence] = useState(0.65);
   const [message, setMessage] = useState("");
   const isAndroid = Capacitor.getPlatform() === "android";
 
@@ -98,7 +99,7 @@ export function RingDetectionScreen() {
     setMessage("");
     setDetections([]);
     try {
-      const result = await RingDetection.detectImage(image, 0.39);
+      const result = await RingDetection.detectImage(image, confidence);
       const mapped = result.detections.map((item) =>
         mapToOriginalImage(item, image.naturalWidth, image.naturalHeight),
       );
@@ -187,6 +188,26 @@ export function RingDetectionScreen() {
             ))}
           </div>
         )}
+
+        <div className="space-y-2 rounded-xl bg-muted/40 p-3">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-medium text-foreground">AI ယုံကြည်မှုအဆင့် (Confidence)</span>
+            <span className="font-semibold tabular-nums text-primary">{Math.round(confidence * 100)}%</span>
+          </div>
+          <input
+            type="range"
+            min="0.40"
+            max="0.90"
+            step="0.05"
+            value={confidence}
+            onChange={(event) => setConfidence(Number(event.target.value))}
+            className="w-full accent-primary"
+            aria-label="AI confidence threshold"
+          />
+          <p className="text-[11px] text-muted-foreground">
+            65% ကို စတင်သတ်မှတ်ထားသည်။ မှားဖမ်းမှုများပါက 75–85% သို့ တင်ပြီး၊ လက်စွပ်မဖမ်းနိုင်ပါက 50–60% သို့ လျှော့စမ်းပါ။
+          </p>
+        </div>
 
         <button
           onClick={handleDetect}

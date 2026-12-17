@@ -1,4 +1,6 @@
 import { useState, useEffect } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { RingDetection } from '@/lib/ringDetection';
 import { Settings, Eye, EyeOff, Check, ExternalLink, Sun, Moon, Globe } from 'lucide-react';
 import { AppFooter } from '@/components/AppFooter';
 
@@ -25,6 +27,10 @@ export function SettingsScreen() {
   const [hasExisting, setHasExisting] = useState(false);
   const [theme, setTheme] = useState<'dark' | 'light'>(getAppTheme());
   const [language, setLanguage] = useState<'my' | 'en'>(getAppLanguage());
+  const [ringStatus, setRingStatus] = useState<{ modelInstalled: boolean; modelBytes: number; loaded: boolean } | null>(null);
+  const [ringBusy, setRingBusy] = useState(false);
+  const [ringMessage, setRingMessage] = useState('');
+  const isAndroid = Capacitor.getPlatform() === 'android';
 
   useEffect(() => {
     const stored = localStorage.getItem(API_KEY_STORAGE_KEY);
@@ -33,6 +39,36 @@ export function SettingsScreen() {
       setHasExisting(true);
     }
   }, []);
+
+  useEffect(() => {
+    if (!isAndroid) return;
+    let active = true;
+    RingDetection.getStatus().then((status) => { if (active) setRingStatus(status); })
+      .catch(() => { if (active) setRingMessage('AI model status ကို မဖတ်နိုင်ပါ။'); });
+    return () => { active = false; };
+  }, [isAndroid]);
+
+  const handleInstallRingModel = async () => {
+    setRingBusy(true); setRingMessage('');
+    try {
+      await RingDetection.chooseAndInstallModel();
+      setRingStatus(await RingDetection.getStatus());
+      setRingMessage('Model ဖိုင်ကို စစ်ဆေးပြီး ထည့်သွင်းပြီးပါပြီ။');
+    } catch (error) {
+      setRingMessage(error instanceof Error ? error.message : 'Model ထည့်သွင်းမှု မအောင်မြင်ပါ။');
+    } finally { setRingBusy(false); }
+  };
+
+  const handleLoadRingModel = async () => {
+    setRingBusy(true); setRingMessage('');
+    try {
+      await RingDetection.loadModel();
+      setRingStatus(await RingDetection.getStatus());
+      setRingMessage('AI model ကို စတင်အသုံးပြုနိုင်ပါပြီ။');
+    } catch (error) {
+      setRingMessage(error instanceof Error ? error.message : 'Model ကို load မလုပ်နိုင်ပါ။');
+    } finally { setRingBusy(false); }
+  };
 
   const handleSave = () => {
     const trimmed = apiKey.trim();
@@ -136,6 +172,33 @@ export function SettingsScreen() {
             </button>
           ))}
         </div>
+      </div>
+
+      {/* Native Ring AI Model */}
+      <div className="bg-card rounded-2xl p-5 space-y-3 border border-border">
+        <div className="space-y-1">
+          <h2 className="text-sm font-semibold text-foreground">AI လက်စွပ်ရှာဖွေမှု</h2>
+          <p className="text-xs text-muted-foreground">Android ပေါ်တွင် Ring Detection model ကို စက်တွင်းသိမ်းပြီး offline inference အတွက် ပြင်ဆင်ပါ။</p>
+        </div>
+        {isAndroid ? (
+          <>
+            <div className="text-xs text-muted-foreground">
+              Model: {ringStatus?.modelInstalled ? 'ထည့်သွင်းပြီး' : 'မထည့်သွင်းရသေး'}
+              {ringStatus?.modelInstalled ? ` · ${(ringStatus.modelBytes / (1024 * 1024)).toFixed(1)} MB` : ''}
+              {ringStatus?.loaded ? ' · အသင့်ဖြစ်နေပြီ' : ''}
+            </div>
+            <button onClick={handleInstallRingModel} disabled={ringBusy} className="w-full bg-primary text-primary-foreground py-2.5 rounded-xl text-sm font-medium disabled:opacity-50">
+              {ringBusy ? 'လုပ်ဆောင်နေသည်…' : 'TFLite Model ဖိုင်ရွေးပြီး ထည့်သွင်းမည်'}
+            </button>
+            <button onClick={handleLoadRingModel} disabled={ringBusy || !ringStatus?.modelInstalled} className="w-full bg-input text-foreground py-2.5 rounded-xl text-sm font-medium disabled:opacity-50">
+              Model ကို Load လုပ်မည်
+            </button>
+            <p className="text-[11px] text-muted-foreground">ZIP ကို အရင်ဖြည်ပြီး rfdetr-small_gs_patched_fp16.tflite ဖိုင်ကို ရွေးပါ။</p>
+            {ringMessage && <p role="status" className="text-xs text-muted-foreground">{ringMessage}</p>}
+          </>
+        ) : (
+          <p className="text-xs text-muted-foreground">Native Ring AI model ကို Android APK မှတစ်ဆင့်သာ ထည့်သွင်းအသုံးပြုနိုင်ပါသည်။</p>
+        )}
       </div>
 
       {/* API Key */}

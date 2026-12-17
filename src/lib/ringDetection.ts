@@ -20,6 +20,11 @@ interface RingDetectionNativePlugin {
     modelBytes: number;
     loaded: boolean;
   }>;
+  chooseAndInstallModel(): Promise<{
+    installed: boolean;
+    modelBytes: number;
+    sha256Verified: boolean;
+  }>;
   loadModel(): Promise<{
     loaded: boolean;
     inputSize: number;
@@ -92,6 +97,7 @@ function floatTensorToBase64(tensor: Float32Array): string {
 
 export const RingDetection = {
   getStatus: () => NativeRingDetection.getStatus(),
+  chooseAndInstallModel: () => NativeRingDetection.chooseAndInstallModel(),
   loadModel: () => NativeRingDetection.loadModel(),
   async detectImage(
     image: HTMLImageElement | HTMLCanvasElement,

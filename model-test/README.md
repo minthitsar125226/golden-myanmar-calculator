@@ -1,0 +1,1 @@
+Standalone ring model browser tester. Served directly from this folder on Cloudflare Pages.

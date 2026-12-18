@@ -58,8 +58,16 @@ export async function detectRingCloud(
   });
   const result = await response.json().catch(() => null) as RingCloudResult | { error?: string } | null;
   if (!response.ok) {
-    const message = result && "error" in result && result.error
-      ? result.error
+    const details = result && "error" in result
+      ? result as { error?: string; providerStatus?: number; providerMessage?: string; hint?: string }
+      : null;
+    const message = details
+      ? [
+          details.error || "Cloud inference မအောင်မြင်ပါ။",
+          details.providerStatus ? `Roboflow HTTP ${details.providerStatus}` : `Worker HTTP ${response.status}`,
+          details.providerMessage,
+          details.hint,
+        ].filter(Boolean).join("\\n")
       : `Cloud inference မအောင်မြင်ပါ (HTTP ${response.status})။`;
     throw new Error(message);
   }

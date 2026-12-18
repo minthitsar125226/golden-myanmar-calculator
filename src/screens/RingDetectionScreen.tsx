@@ -1,19 +1,26 @@
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
-import { Camera, ScanSearch, RefreshCw, Cloud, WifiOff } from "lucide-react";
-import { detectRingCloud, type RingCloudPrediction } from "@/lib/ringDetectionCloud";
+import { useEffect, useRef, useState, type ChangeEvent, type MouseEvent } from "react";
+import { Camera, ScanSearch, RefreshCw, Cloud, WifiOff, Ruler, RotateCcw } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
+import { detectRingCloud, type RingCloudPrediction } from "@/lib/ringDetectionCloud";
 import { ArCoreDiagnostics, type ArCoreDiagnosticResult } from "@/lib/arCoreDiagnostics";
+import { getClosestMyanmarRingSize, getMyanmarRingSizeTable } from "@/lib/ringSizing";
 
 type DisplayBox = RingCloudPrediction & { imageX: number; imageY: number; imageWidth: number; imageHeight: number };
+type ImagePoint = { x: number; y: number };
+type MeasureMode = "calibration" | "inner" | "";
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
+const DEFAULT_REFERENCE_MM = 85.6;
 
 function mapToOriginalImage(p: RingCloudPrediction, imageWidth: number, imageHeight: number): DisplayBox {
-  // Roboflow returns center-x/y and width/height in original-image pixels.
   const left = clamp((p.x - p.width / 2) / imageWidth);
   const top = clamp((p.y - p.height / 2) / imageHeight);
   const right = clamp((p.x + p.width / 2) / imageWidth);
   const bottom = clamp((p.y + p.height / 2) / imageHeight);
   return { ...p, imageX: left, imageY: top, imageWidth: Math.max(0, right - left), imageHeight: Math.max(0, bottom - top) };
+}
+
+function distance(a: ImagePoint, b: ImagePoint): number {
+  return Math.hypot(b.x - a.x, b.y - a.y);
 }
 
 export function RingDetectionScreen() {
@@ -23,14 +30,32 @@ export function RingDetectionScreen() {
   const [imageReady, setImageReady] = useState(false);
   const [detections, setDetections] = useState<DisplayBox[]>([]);
   const [busy, setBusy] = useState(false);
-  const [confidence, setConfidence] = useState(0.50);
+  const [confidence, setConfidence] = useState(0.5);
   const [message, setMessage] = useState("");
+  const [inferenceMs, setInferenceMs] = useState<number | null>(null);
   const [depthCheck, setDepthCheck] = useState<ArCoreDiagnosticResult | null>(null);
   const [depthBusy, setDepthBusy] = useState(false);
   const [depthMessage, setDepthMessage] = useState("");
-  const apiConfigured = Boolean(import.meta.env.VITE_RING_DETECTION_API_URL?.trim() || "https://ring-detection-api.minthitsaraung06.workers.dev/detect");
+  const [referenceMm, setReferenceMm] = useState(String(DEFAULT_REFERENCE_MM));
+  const [measureMode, setMeasureMode] = useState<MeasureMode>("");
+  const [calibrationPoints, setCalibrationPoints] = useState<ImagePoint[]>([]);
+  const [innerPoints, setInnerPoints] = useState<ImagePoint[]>([]);
+  const [pixelsPerMm, setPixelsPerMm] = useState(0);
+  const [diameterMm, setDiameterMm] = useState<number | null>(null);
+  const apiUrl = import.meta.env.VITE_RING_DETECTION_API_URL?.trim() || "https://ring-detection-api.minthitsaraung06.workers.dev/detect";
+  const apiConfigured = Boolean(apiUrl);
+  const sizeTable = getMyanmarRingSizeTable();
+  const closestSize = diameterMm === null ? null : getClosestMyanmarRingSize(diameterMm);
 
   useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
+
+  const resetMeasurement = () => {
+    setMeasureMode("");
+    setCalibrationPoints([]);
+    setInnerPoints([]);
+    setPixelsPerMm(0);
+    setDiameterMm(null);
+  };
 
   const handleImage = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -41,7 +66,10 @@ export function RingDetectionScreen() {
     setPreviewUrl(URL.createObjectURL(file));
     setImageReady(false);
     setDetections([]);
+    setInferenceMs(null);
+    resetMeasurement();
     setMessage("");
+    event.target.value = "";
   };
 
   const checkArCoreDepth = async () => {
@@ -58,9 +86,7 @@ export function RingDetectionScreen() {
     } catch (error) {
       setDepthCheck(null);
       setDepthMessage(error instanceof Error ? error.message : "ARCore စစ်ဆေးမှု မအောင်မြင်ပါ။");
-    } finally {
-      setDepthBusy(false);
-    }
+    } finally { setDepthBusy(false); }
   };
 
   const requestArCoreInstall = async () => {
@@ -72,37 +98,83 @@ export function RingDetectionScreen() {
       setDepthMessage(result.message);
     } catch (error) {
       setDepthMessage(error instanceof Error ? error.message : "ARCore Install/Update မအောင်မြင်ပါ။");
-    } finally {
-      setDepthBusy(false);
-    }
+    } finally { setDepthBusy(false); }
   };
 
   const handleDetect = async () => {
-    if (!apiConfigured) { setMessage("Cloud API URL မသတ်မှတ်ရသေးပါ။ Build environment တွင် VITE_RING_DETECTION_API_URL ကို Worker URL ဖြင့် ထည့်ပါ။"); return; }
+    if (!apiConfigured) { setMessage("Cloud API URL မသတ်မှတ်ရသေးပါ။"); return; }
     if (!selectedFile || !imageReady) { setMessage("ဓာတ်ပုံကို အရင်ရွေးချယ်ပါ။"); return; }
     const image = imageRef.current;
-    if (!image) { setMessage("ဓာတ်ပုံကို ဖွင့်မရပါ။"); return; }
-    setBusy(true); setMessage(""); setDetections([]);
+    if (!image || !image.naturalWidth || !image.naturalHeight) { setMessage("ဓာတ်ပုံကို ဖွင့်မရပါ။"); return; }
+    setBusy(true);
+    setMessage("");
+    setDetections([]);
+    setInferenceMs(null);
+    resetMeasurement();
     try {
       const result = await detectRingCloud(selectedFile, confidence);
       const mapped = result.predictions
         .filter((item) => (item.class || "Ring").toLowerCase() === "ring")
         .map((item) => mapToOriginalImage(item, image.naturalWidth, image.naturalHeight));
       setDetections(mapped);
+      if (typeof result.time === "number" && Number.isFinite(result.time)) setInferenceMs(result.time * 1000);
       setMessage(mapped.length > 0
-        ? "Cloud AI က လက်စွပ် " + mapped.length + " ခု တွေ့ရှိသည်။ ရလဒ်ကို ပုံပေါ်တွင် ပြထားသည်။"
+        ? "Cloud AI က လက်စွပ် " + mapped.length + " ခု တွေ့ရှိသည်။ အောက်တွင် Reference ဖြင့် အရွယ်အစားကို ကိုယ်တိုင်တိုင်းတာနိုင်သည်။"
         : "Cloud AI က လက်စွပ် မတွေ့ရှိပါ။ Confidence " + Math.round(confidence * 100) + "% ဖြင့် ထပ်စမ်းပါ သို့မဟုတ် ပိုမိုရှင်းလင်းသောပုံကို ရွေးပါ။");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Cloud AI စစ်ဆေးမှု မအောင်မြင်ပါ။");
     } finally { setBusy(false); }
   };
 
+  const handleOverlayClick = (event: MouseEvent<SVGSVGElement>) => {
+    if (!measureMode || !imageRef.current) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const point = {
+      x: ((event.clientX - rect.left) / rect.width) * imageRef.current.naturalWidth,
+      y: ((event.clientY - rect.top) / rect.height) * imageRef.current.naturalHeight,
+    };
+
+    if (measureMode === "calibration") {
+      const next = [...calibrationPoints, point];
+      if (next.length < 2) { setCalibrationPoints(next); return; }
+      const mm = Number(referenceMm);
+      const px = distance(next[0], next[1]);
+      if (!Number.isFinite(mm) || mm < 10 || mm > 500 || px < 30) {
+        setCalibrationPoints([]);
+        setMeasureMode("");
+        setMessage("Calibration မအောင်မြင်ပါ။ Reference အလျား 10–500 mm ဖြစ်ရမည်၊ ပုံပေါ်ရှိ အမှတ်နှစ်ခု အနည်းဆုံး 30 pixels ခြားရမည်။");
+        return;
+      }
+      setCalibrationPoints(next);
+      setPixelsPerMm(px / mm);
+      setMeasureMode("");
+      setMessage("Calibration ပြီးပါပြီ။ " + (px / mm).toFixed(2) + " pixels/mm ရရှိသည်။ အတွင်းအချင်းကို ဆက်တိုင်းပါ။");
+      return;
+    }
+
+    const next = [...innerPoints, point];
+    if (next.length < 2) { setInnerPoints(next); return; }
+    const measured = distance(next[0], next[1]) / pixelsPerMm;
+    setInnerPoints(next);
+    setMeasureMode("");
+    if (!Number.isFinite(measured) || measured < 10 || measured > 30) {
+      setInnerPoints([]);
+      setDiameterMm(null);
+      setMessage("တိုင်းတာမှု " + measured.toFixed(2) + " mm သည် လက်စွပ်အတွင်းအချင်း 10–30 mm စစ်ဆေးကန့်သတ်ချက်အတွင်း မရှိပါ။ အမှတ်များနှင့် Calibration ကို ပြန်စစ်ပါ။");
+      return;
+    }
+    setDiameterMm(measured);
+    setMessage("တိုင်းတာပြီးပါပြီ။ အမှတ်နှစ်ခုကို လက်စွပ်အတွင်းအစွန်းပေါ် တိကျစွာ ရွေးထားကြောင်း စစ်ဆေးပါ။");
+  };
+
   return (
     <div className="h-[calc(100vh-80px)] overflow-y-auto px-4 py-6 pb-24 space-y-4">
       <div className="flex items-center gap-3">
         <div className="w-10 h-10 rounded-xl bg-primary/20 flex items-center justify-center"><ScanSearch size={20} className="text-primary" /></div>
-        <div><h1 className="text-lg font-bold text-foreground">AI လက်စွပ်ရှာဖွေမှု</h1><p className="text-xs text-muted-foreground">Roboflow Cloud · V2 RF-DETR Small</p></div>
+        <div><h1 className="text-lg font-bold text-foreground">AI လက်စွပ်ရှာဖွေမှု</h1><p className="text-xs text-muted-foreground">Roboflow Cloud · RF-DETR Small V2</p></div>
       </div>
+
       <div className="rounded-2xl border border-border bg-card p-4 space-y-2">
         <div className="flex items-center justify-between gap-2">
           <span className="text-sm font-semibold text-foreground">Cloud Model အခြေအနေ</span>
@@ -110,25 +182,19 @@ export function RingDetectionScreen() {
             {apiConfigured ? <Cloud size={14} /> : <WifiOff size={14} />}{apiConfigured ? "API URL သတ်မှတ်ပြီး" : "API URL မသတ်မှတ်ရသေး"}
           </span>
         </div>
-        <p className="text-xs text-muted-foreground">Roboflow V2 ကို Cloud Server မှာ inference လုပ်ပါမည်။ Internet connection လိုအပ်ပြီး ဓာတ်ပုံကို server သို့ ပို့မည်ဖြစ်သည်။</p>
+        <p className="text-xs text-muted-foreground">Roboflow V2 ကို Cloud Server မှာ inference လုပ်ပါမည်။ Internet လိုအပ်ပြီး ဓာတ်ပုံကို server သို့ ပို့မည်ဖြစ်သည်။</p>
       </div>
+
       <div className="rounded-2xl border border-border bg-card p-4 space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <div>
-            <h2 className="text-sm font-semibold text-foreground">ARCore Depth API စစ်ဆေးမှု</h2>
-            <p className="text-xs text-muted-foreground">Live Camera · Android native diagnostic</p>
-          </div>
+          <div><h2 className="text-sm font-semibold text-foreground">ARCore Depth API စစ်ဆေးမှု</h2><p className="text-xs text-muted-foreground">Android native capability diagnostic</p></div>
           <span className={`rounded-full px-2 py-1 text-[10px] font-semibold ${depthCheck?.depthSupported ? "bg-emerald-500/15 text-emerald-600" : "bg-muted text-muted-foreground"}`}>
-            {depthCheck ? (depthCheck.depthSupported ? "Depth ရနိုင်" : "မအတည်ပြုရသေး") : "မစစ်ဆေးရသေး"}
+            {depthCheck ? (depthCheck.depthSupported ? "Depth Support ရှိ" : "Depth မရ / မသေချာ") : "မစစ်ဆေးရသေး"}
           </span>
         </div>
         <div className="grid grid-cols-2 gap-2">
-          <button type="button" onClick={checkArCoreDepth} disabled={depthBusy} className="rounded-xl bg-primary px-3 py-2.5 text-xs font-semibold text-primary-foreground disabled:opacity-50">
-            {depthBusy ? "စစ်ဆေးနေသည်…" : "ဖုန်းကို စစ်ဆေးမည်"}
-          </button>
-          <button type="button" onClick={requestArCoreInstall} disabled={depthBusy || !Capacitor.isNativePlatform()} className="rounded-xl border border-border px-3 py-2.5 text-xs font-semibold text-foreground disabled:opacity-50">
-            ARCore Install / Update
-          </button>
+          <button type="button" onClick={checkArCoreDepth} disabled={depthBusy} className="rounded-xl bg-primary px-3 py-2.5 text-xs font-semibold text-primary-foreground disabled:opacity-50">{depthBusy ? "စစ်ဆေးနေသည်…" : "ဖုန်းကို စစ်ဆေးမည်"}</button>
+          <button type="button" onClick={requestArCoreInstall} disabled={depthBusy || !Capacitor.isNativePlatform()} className="rounded-xl border border-border px-3 py-2.5 text-xs font-semibold text-foreground disabled:opacity-50">ARCore Install / Update</button>
         </div>
         {depthMessage && <p role="status" className="text-xs leading-relaxed text-muted-foreground">{depthMessage}</p>}
         {depthCheck && <div className="space-y-1 rounded-lg bg-muted/40 p-3 text-[11px] text-muted-foreground">
@@ -137,32 +203,73 @@ export function RingDetectionScreen() {
           <p>DepthMode.AUTOMATIC: <span className="font-medium text-foreground">{depthCheck.depthSupported ? "Supported" : "Not supported / unavailable"}</span></p>
           <p>Diagnostic status: <span className="font-medium text-foreground">{depthCheck.status}</span></p>
         </div>}
-        <p className="text-[11px] leading-relaxed text-muted-foreground">မှတ်ချက် — ဤစစ်ဆေးမှုသည် ARCore Depth feature ရရှိနိုင်မှုကိုသာ စစ်သည်။ လက်စွပ်ပေါ်တွင် တိကျသော mm တိုင်းတာနိုင်ကြောင်း အာမခံခြင်း မဟုတ်ပါ။</p>
+        <p className="text-[11px] leading-relaxed text-muted-foreground">ဤအဆင့်သည် ARCore Depth feature ရနိုင်မှုကိုသာ စစ်ဆေးသည်။ တကယ့် Depth frame သို့မဟုတ် mm တိုင်းတာမှုကို မစစ်ဆေးသေးပါ။</p>
       </div>
+
       <div className="rounded-2xl border border-border bg-card p-4 space-y-3">
         <label className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-primary/50 bg-primary/5 px-4 py-5 text-sm font-medium text-primary cursor-pointer">
           <Camera size={18} />ဓာတ်ပုံရိုက်ရန် / ပုံရွေးရန်
-          <input type="file" accept="image/*" className="sr-only" onChange={handleImage} />
+          <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={handleImage} />
         </label>
         {previewUrl && <div className="relative overflow-hidden rounded-xl bg-black">
-          <img ref={imageRef} src={previewUrl} alt="Ring detection input" className="block h-auto w-full"
-            onLoad={() => setImageReady(true)} onError={() => { setImageReady(false); setMessage("ဓာတ်ပုံကို ဖွင့်မရပါ။"); }} />
-          {detections.map((box, index) => <div key={String(index) + "-" + box.x + "-" + box.y} className="absolute border-2 border-emerald-400"
-            style={{ left: (box.imageX * 100) + "%", top: (box.imageY * 100) + "%", width: (box.imageWidth * 100) + "%", height: (box.imageHeight * 100) + "%" }}>
-            <span className="absolute -top-6 left-0 whitespace-nowrap rounded bg-emerald-500 px-1.5 py-0.5 text-[10px] font-semibold text-black">Ring {(box.confidence * 100).toFixed(1)}%</span>
-          </div>)}
+          <img ref={imageRef} src={previewUrl} alt="Ring detection input" className="block h-auto w-full" onLoad={() => setImageReady(true)} onError={() => { setImageReady(false); setMessage("ဓာတ်ပုံကို ဖွင့်မရပါ။"); }} />
+          {imageReady && <div className="absolute inset-0">
+            {detections.map((box, index) => <div key={String(index) + "-" + box.x + "-" + box.y} className="absolute border-2 border-emerald-400 pointer-events-none" style={{ left: (box.imageX * 100) + "%", top: (box.imageY * 100) + "%", width: (box.imageWidth * 100) + "%", height: (box.imageHeight * 100) + "%" }}>
+              <span className="absolute -top-6 left-0 whitespace-nowrap rounded bg-emerald-500 px-1.5 py-0.5 text-[10px] font-semibold text-black">Ring {(box.confidence * 100).toFixed(1)}%</span>
+            </div>)}
+            <svg viewBox={`0 0 ${imageRef.current?.naturalWidth || 1} ${imageRef.current?.naturalHeight || 1}`} preserveAspectRatio="none" className={`absolute inset-0 h-full w-full ${measureMode ? "cursor-crosshair" : "pointer-events-none"}`} onClick={handleOverlayClick}>
+              {[{ points: calibrationPoints, color: "#ffd166" }, { points: innerPoints, color: "#42e89a" }].map((group, groupIndex) => <g key={groupIndex}>
+                {group.points.length === 2 && <line x1={group.points[0].x} y1={group.points[0].y} x2={group.points[1].x} y2={group.points[1].y} stroke={group.color} strokeWidth={Math.max(4, (imageRef.current?.naturalWidth || 600) * 0.006)} strokeDasharray="12 8" />}
+                {group.points.map((point, index) => <g key={index}>
+                  <circle cx={point.x} cy={point.y} r={Math.max(7, (imageRef.current?.naturalWidth || 600) * 0.012)} fill={group.color} stroke="#fff" strokeWidth="2" />
+                  <text x={point.x + 10} y={point.y - 10} fill={group.color} fontSize={Math.max(20, (imageRef.current?.naturalWidth || 600) * 0.04)} fontWeight="700">{index + 1}</text>
+                </g>)}
+              </g>)}
+            </svg>
+          </div>}
         </div>}
+
         <div className="space-y-2 rounded-xl bg-muted/40 p-3">
           <div className="flex items-center justify-between text-xs"><span className="font-medium text-foreground">AI ယုံကြည်မှုအဆင့် (Confidence)</span><span className="font-semibold tabular-nums text-primary">{Math.round(confidence * 100)}%</span></div>
           <input type="range" min="0.10" max="0.95" step="0.05" value={confidence} onChange={(event) => setConfidence(Number(event.target.value))} className="w-full accent-primary" aria-label="AI confidence threshold" />
-          <p className="text-[11px] text-muted-foreground">50% ကို စတင်သတ်မှတ်ထားသည်။ မဖမ်းမိပါက 30–45% သို့ လျှော့စမ်းပြီး၊ မှားဖမ်းမှုများပါက 60–80% သို့ တိုးပါ။</p>
+          <p className="text-[11px] text-muted-foreground">မဖမ်းမိပါက 30–45% သို့ လျှော့စမ်းပြီး၊ မှားဖမ်းမှုများပါက 60–80% သို့ တိုးပါ။</p>
         </div>
         <button onClick={handleDetect} disabled={!imageReady || busy} className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-semibold text-primary-foreground disabled:opacity-50">
           {busy ? <RefreshCw size={16} className="animate-spin" /> : <ScanSearch size={16} />}{busy ? "Cloud AI စစ်ဆေးနေသည်…" : "လက်စွပ် ရှာဖွေမည်"}
         </button>
+        {inferenceMs !== null && <p className="text-[11px] text-muted-foreground">Server inference time: {inferenceMs.toFixed(0)} ms</p>}
         {message && <p role="status" className="text-xs leading-relaxed text-muted-foreground">{message}</p>}
       </div>
-      <p className="px-2 text-[11px] leading-relaxed text-muted-foreground">မှတ်ချက် — Detection box သည် AI ၏ ခန့်မှန်းရလဒ်သာဖြစ်ပြီး လက်စွပ်အရွယ်အစား၊ အလေးချိန် သို့မဟုတ် ရွှေသန့်စင်မှုကို တိုက်ရိုက်တိုင်းတာပေးခြင်း မဟုတ်ပါ။ Cloud inference အတွက် internet လိုအပ်ပြီး API usage အလိုက် ကုန်ကျစရိတ်ရှိနိုင်ပါသည်။</p>
+
+      {detections.length > 0 && <div className="rounded-2xl border border-border bg-card p-4 space-y-3">
+        <div className="flex items-center gap-2"><Ruler size={17} className="text-primary" /><h2 className="text-sm font-semibold">လက်စွပ်အတွင်းအချင်း တိုင်းတာရန်</h2></div>
+        <p className="text-xs leading-relaxed text-muted-foreground">Test Page နည်းလမ်းအတိုင်း Reference အလျားနှင့် ပုံပေါ်ရှိ လက်စွပ်အတွင်းအစွန်းကို ကိုယ်တိုင်ရွေးပြီး mm တွက်ချက်ပါမည်။ AI Bounding Box သည် တိုင်းတာမှုကို အလိုအလျောက် မလုပ်ပေးပါ။</p>
+        <label className="block space-y-1 text-xs"><span className="font-medium">Reference အလျား (mm)</span><input type="number" inputMode="decimal" min="10" max="500" step="0.01" value={referenceMm} onChange={(event) => setReferenceMm(event.target.value)} className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground" /></label>
+        <p className="text-[11px] text-muted-foreground">ID-1 ဘဏ်ကတ်၏ အလျားကို အသုံးပြုပါက 85.60 mm ဖြစ်သည်။ Reference နှင့် လက်စွပ်သည် တစ်ပြင်တည်းရှိပြီး ကင်မရာကို မျက်နှာပြင်နှင့် တတ်နိုင်သမျှ ထောင့်မှန်ထားပါ။</p>
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" onClick={() => { setCalibrationPoints([]); setInnerPoints([]); setPixelsPerMm(0); setDiameterMm(null); setMeasureMode("calibration"); setMessage("Reference ပစ္စည်း၏ အစွန်းနှစ်ဖက်ကို ပုံပေါ်တွင် တစ်ချက်စီနှိပ်ပါ။"); }} className={`rounded-xl px-3 py-2.5 text-xs font-semibold ${measureMode === "calibration" ? "bg-primary text-primary-foreground" : "border border-border"}`}>① Reference အမှတ်ပေးရန်</button>
+          <button type="button" disabled={!pixelsPerMm} onClick={() => { setInnerPoints([]); setDiameterMm(null); setMeasureMode("inner"); setMessage("လက်စွပ်အပေါက်၏ ဘယ်/ညာ အတွင်းအစွန်းကို တစ်ချက်စီနှိပ်ပါ။"); }} className={`rounded-xl px-3 py-2.5 text-xs font-semibold disabled:opacity-40 ${measureMode === "inner" ? "bg-primary text-primary-foreground" : "border border-border"}`}>② အတွင်းအချင်းရွေးရန်</button>
+        </div>
+        {pixelsPerMm > 0 && <p className="text-xs text-emerald-500">Calibration: {pixelsPerMm.toFixed(2)} pixels/mm</p>}
+        <button type="button" onClick={() => { resetMeasurement(); setMessage("တိုင်းတာမှုကို ပြန်စပါ။"); }} className="flex items-center gap-2 text-xs text-muted-foreground"><RotateCcw size={13} /> တိုင်းတာမှု ပြန်စရန်</button>
+        {diameterMm !== null && closestSize && <div className="rounded-xl border border-primary/30 bg-primary/5 p-3 space-y-1">
+          <p className="text-xs text-muted-foreground">ခန့်မှန်း အတွင်းအချင်း</p>
+          <p className="text-2xl font-bold text-primary tabular-nums">{diameterMm.toFixed(2)} mm</p>
+          <p className="text-sm font-semibold text-emerald-500">အနီးစပ်ဆုံး မြန်မာ Size {closestSize.size}</p>
+          <p className="text-[11px] text-muted-foreground">Size {closestSize.size} သတ်မှတ်အချင်း {closestSize.diameterMm.toFixed(2)} mm · ကွာခြားချက် {Math.abs(closestSize.diameterMm - diameterMm).toFixed(2)} mm</p>
+        </div>}
+        <div className="overflow-hidden rounded-xl border border-border">
+          <div className="bg-muted/40 px-3 py-2 text-xs font-semibold">မြန်မာ Size ဇယား (စမ်းသပ်ဆဲ)</div>
+          <p className="px-3 py-2 text-[10px] leading-relaxed text-muted-foreground">Size 15 = 17.89 mm ကို အခြေခံ၍ တစ်ဆင့်လျှင် ⅓ mm ခန့်မှန်းထားသော Project ဇယားဖြစ်သည်။ တရားဝင်/ဆိုင်တိုင်းသုံး စံနှုန်းဟု မယူဆပါနှင့်။</p>
+          <div className="max-h-52 overflow-y-auto">
+            <table className="w-full text-xs tabular-nums"><thead className="sticky top-0 bg-card"><tr className="text-muted-foreground"><th className="px-3 py-2 text-left">Size</th><th className="px-3 py-2 text-right">အချင်း mm</th><th className="px-3 py-2 text-right">စက်ဝန်း mm</th></tr></thead>
+              <tbody>{sizeTable.map((item) => <tr key={item.size} className={closestSize?.size === item.size ? "bg-primary/15 text-primary font-semibold" : "border-t border-border/50"}><td className="px-3 py-1.5"> {item.size}</td><td className="px-3 py-1.5 text-right">{item.diameterMm.toFixed(2)}</td><td className="px-3 py-1.5 text-right">{item.circumferenceMm.toFixed(2)}</td></tr>)}</tbody>
+            </table>
+          </div>
+        </div>
+      </div>}
+
+      <p className="px-2 text-[11px] leading-relaxed text-muted-foreground">သတိပြုရန် — ဤနည်းသည် ဓာတ်ပုံအခြေပြု assisted measurement ဖြစ်ပြီး ARCore Depth တိုင်းတာမှု မဟုတ်ပါ။ အလင်းပြန်သောရွှေမျက်နှာပြင်၊ ကင်မရာထောင့်၊ Reference နှင့် လက်စွပ် မျက်နှာပြင်တစ်ပြင်တည်း မရှိခြင်းတို့ကြောင့် အမှားရှိနိုင်သည်။ လက်တွေ့အရွယ်အစားကို Caliper သို့မဟုတ် Ring Mandrel ဖြင့် အတည်ပြုပါ။</p>
     </div>
   );
 }

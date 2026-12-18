@@ -32,7 +32,7 @@ export async function detectRingCloud(
   file: File,
   confidence: number,
 ): Promise<RingCloudResult> {
-  const apiUrl = import.meta.env.VITE_RING_DETECTION_API_URL?.trim();
+  const apiUrl = import.meta.env.VITE_RING_DETECTION_API_URL?.trim() || "https://ring-detection-api.minthitsaraung06.workers.dev/detect";
   if (!apiUrl) {
     throw new Error("Cloud API မသတ်မှတ်ရသေးပါ။ VITE_RING_DETECTION_API_URL ကို Worker URL ဖြင့် configure လုပ်ပါ။");
   }

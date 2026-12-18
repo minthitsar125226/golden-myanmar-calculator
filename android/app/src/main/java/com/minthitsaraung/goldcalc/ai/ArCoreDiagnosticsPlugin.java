@@ -5,6 +5,7 @@ import android.content.pm.PackageManager;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
@@ -63,6 +64,7 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
             try {
                 session = new Session(getContext());
                 Config config = new Config(session);
+                config.setDepthMode(Config.DepthMode.AUTOMATIC);
                 boolean depthSupported = session.isDepthModeSupported(Config.DepthMode.AUTOMATIC);
                 result.put("depthSupported", depthSupported);
                 result.put("status", depthSupported ? "DEPTH_SUPPORTED" : "DEPTH_UNSUPPORTED");

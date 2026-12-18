@@ -23,7 +23,7 @@ export function RingDetectionScreen() {
   const [busy, setBusy] = useState(false);
   const [confidence, setConfidence] = useState(0.50);
   const [message, setMessage] = useState("");
-  const apiConfigured = Boolean(import.meta.env.VITE_RING_DETECTION_API_URL?.trim());
+  const apiConfigured = Boolean(import.meta.env.VITE_RING_DETECTION_API_URL?.trim() || "https://ring-detection-api.minthitsaraung06.workers.dev/detect");
 
   useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
 

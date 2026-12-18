@@ -3,7 +3,7 @@ export interface Env {
   ALLOWED_ORIGINS?: string;
 }
 
-const MODEL_ENDPOINT = "https://serverless.roboflow.com/goldsmithsmyanmar/ring-detection-qv7w2-kowhc/2";
+const MODEL_ENDPOINT = "https://serverless.roboflow.com/ring-detection-qv7w2-kowhc/2";
 const MAX_IMAGE_BASE64_CHARS = 12 * 1024 * 1024;
 const DEFAULT_ORIGINS = ["https://localhost", "capacitor://localhost", "http://localhost"];
 

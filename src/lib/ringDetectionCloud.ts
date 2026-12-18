@@ -14,18 +14,32 @@ export interface RingCloudResult {
   time?: number;
 }
 
-function fileToBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const value = typeof reader.result === "string" ? reader.result : "";
-      const comma = value.indexOf(",");
-      if (comma < 0) reject(new Error("ပုံကို Base64 ပြောင်းမရပါ။"));
-      else resolve(value.slice(comma + 1));
-    };
-    reader.onerror = () => reject(new Error("ပုံဖိုင်ကို ဖတ်မရပါ။"));
-    reader.readAsDataURL(file);
-  });
+async function fileToBase64(file: File): Promise<string> {
+  if (!file || file.size <= 0) throw new Error("ရွေးထားသော ပုံဖိုင်မှာ အချက်အလက်မရှိပါ။");
+  try {
+    // Android WebView/Capacitor selected Files can fail FileReader; use Blob.arrayBuffer first.
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    let binary = "";
+    const chunkSize = 0x8000;
+    for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+      binary += String.fromCharCode(...bytes.subarray(offset, Math.min(offset + chunkSize, bytes.length)));
+    }
+    return btoa(binary);
+  } catch (arrayBufferError) {
+    // Compatibility fallback for WebViews without File.arrayBuffer().
+    return await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const value = typeof reader.result === "string" ? reader.result : "";
+        const comma = value.indexOf(",");
+        if (comma < 0) reject(new Error("ပုံဖိုင်ကို Base64 ပြောင်းမရပါ။"));
+        else resolve(value.slice(comma + 1));
+      };
+      reader.onerror = () => reject(new Error("ဖုန်းထဲမှ ပုံဖိုင်ကို ဖတ်မရပါ။ File access ကို စစ်ပြီး ပုံအသစ်ရွေးပါ။"));
+      reader.onabort = () => reject(new Error("ပုံဖိုင်ဖတ်ခြင်းကို ဖုန်းက ရပ်တန့်လိုက်သည်။ ပုံအသစ်ရွေးပါ။"));
+      reader.readAsDataURL(file);
+    });
+  }
 }
 
 export async function detectRingCloud(

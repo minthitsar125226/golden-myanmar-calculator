@@ -17,7 +17,12 @@ function corsHeaders(request: Request, env: Env): Headers {
   const origin = request.headers.get("Origin");
   const allowed = (env.ALLOWED_ORIGINS || DEFAULT_ORIGINS.join(","))
     .split(",").map((value) => value.trim()).filter(Boolean);
-  if (origin && allowed.includes(origin)) headers.set("Access-Control-Allow-Origin", origin);
+  // Allow the production Pages site and its unique preview deployments.
+  const isModelTestPagesOrigin = !!origin &&
+    /^https:\/\/([a-z0-9-]+\.)?goldsmith-ring-model-test\.pages\.dev$/i.test(origin);
+  if (origin && (allowed.includes(origin) || isModelTestPagesOrigin)) {
+    headers.set("Access-Control-Allow-Origin", origin);
+  }
   return headers;
 }
 

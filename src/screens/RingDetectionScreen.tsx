@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { Camera, ScanSearch, RefreshCw, Cloud, WifiOff } from "lucide-react";
 import { detectRingCloud, type RingCloudPrediction } from "@/lib/ringDetectionCloud";
+import { Capacitor } from "@capacitor/core";
+import { ArCoreDiagnostics, type ArCoreDiagnosticResult } from "@/lib/arCoreDiagnostics";
 
 type DisplayBox = RingCloudPrediction & { imageX: number; imageY: number; imageWidth: number; imageHeight: number };
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
@@ -23,6 +25,9 @@ export function RingDetectionScreen() {
   const [busy, setBusy] = useState(false);
   const [confidence, setConfidence] = useState(0.50);
   const [message, setMessage] = useState("");
+  const [depthCheck, setDepthCheck] = useState<ArCoreDiagnosticResult | null>(null);
+  const [depthBusy, setDepthBusy] = useState(false);
+  const [depthMessage, setDepthMessage] = useState("");
   const apiConfigured = Boolean(import.meta.env.VITE_RING_DETECTION_API_URL?.trim() || "https://ring-detection-api.minthitsaraung06.workers.dev/detect");
 
   useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
@@ -37,6 +42,39 @@ export function RingDetectionScreen() {
     setImageReady(false);
     setDetections([]);
     setMessage("");
+  };
+
+  const checkArCoreDepth = async () => {
+    if (!Capacitor.isNativePlatform()) {
+      setDepthMessage("ARCore စစ်ဆေးမှုကို Android APK ပေါ်တွင်သာ လုပ်ဆောင်နိုင်သည်။");
+      return;
+    }
+    setDepthBusy(true);
+    setDepthMessage("");
+    try {
+      const result = await ArCoreDiagnostics.checkDepthSupport();
+      setDepthCheck(result);
+      setDepthMessage(result.message);
+    } catch (error) {
+      setDepthCheck(null);
+      setDepthMessage(error instanceof Error ? error.message : "ARCore စစ်ဆေးမှု မအောင်မြင်ပါ။");
+    } finally {
+      setDepthBusy(false);
+    }
+  };
+
+  const requestArCoreInstall = async () => {
+    if (!Capacitor.isNativePlatform()) return;
+    setDepthBusy(true);
+    setDepthMessage("");
+    try {
+      const result = await ArCoreDiagnostics.requestInstallOrUpdate();
+      setDepthMessage(result.message);
+    } catch (error) {
+      setDepthMessage(error instanceof Error ? error.message : "ARCore Install/Update မအောင်မြင်ပါ။");
+    } finally {
+      setDepthBusy(false);
+    }
   };
 
   const handleDetect = async () => {
@@ -73,6 +111,33 @@ export function RingDetectionScreen() {
           </span>
         </div>
         <p className="text-xs text-muted-foreground">Roboflow V2 ကို Cloud Server မှာ inference လုပ်ပါမည်။ Internet connection လိုအပ်ပြီး ဓာတ်ပုံကို server သို့ ပို့မည်ဖြစ်သည်။</p>
+      </div>
+      <div className="rounded-2xl border border-border bg-card p-4 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-semibold text-foreground">ARCore Depth API စစ်ဆေးမှု</h2>
+            <p className="text-xs text-muted-foreground">Live Camera · Android native diagnostic</p>
+          </div>
+          <span className={`rounded-full px-2 py-1 text-[10px] font-semibold ${depthCheck?.depthSupported ? "bg-emerald-500/15 text-emerald-600" : "bg-muted text-muted-foreground"}`}>
+            {depthCheck ? (depthCheck.depthSupported ? "Depth ရနိုင်" : "မအတည်ပြုရသေး") : "မစစ်ဆေးရသေး"}
+          </span>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" onClick={checkArCoreDepth} disabled={depthBusy} className="rounded-xl bg-primary px-3 py-2.5 text-xs font-semibold text-primary-foreground disabled:opacity-50">
+            {depthBusy ? "စစ်ဆေးနေသည်…" : "ဖုန်းကို စစ်ဆေးမည်"}
+          </button>
+          <button type="button" onClick={requestArCoreInstall} disabled={depthBusy || !Capacitor.isNativePlatform()} className="rounded-xl border border-border px-3 py-2.5 text-xs font-semibold text-foreground disabled:opacity-50">
+            ARCore Install / Update
+          </button>
+        </div>
+        {depthMessage && <p role="status" className="text-xs leading-relaxed text-muted-foreground">{depthMessage}</p>}
+        {depthCheck && <div className="space-y-1 rounded-lg bg-muted/40 p-3 text-[11px] text-muted-foreground">
+          <p>ARCore Availability: <span className="font-medium text-foreground">{depthCheck.availability ?? "N/A"}</span></p>
+          <p>ARCore Supported: <span className="font-medium text-foreground">{depthCheck.supported ? "Yes" : "No"}</span></p>
+          <p>DepthMode.AUTOMATIC: <span className="font-medium text-foreground">{depthCheck.depthSupported ? "Supported" : "Not supported / unavailable"}</span></p>
+          <p>Diagnostic status: <span className="font-medium text-foreground">{depthCheck.status}</span></p>
+        </div>}
+        <p className="text-[11px] leading-relaxed text-muted-foreground">မှတ်ချက် — ဤစစ်ဆေးမှုသည် ARCore Depth feature ရရှိနိုင်မှုကိုသာ စစ်သည်။ လက်စွပ်ပေါ်တွင် တိကျသော mm တိုင်းတာနိုင်ကြောင်း အာမခံခြင်း မဟုတ်ပါ။</p>
       </div>
       <div className="rounded-2xl border border-border bg-card p-4 space-y-3">
         <label className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-primary/50 bg-primary/5 px-4 py-5 text-sm font-medium text-primary cursor-pointer">

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ChangeEvent, type MouseEvent } from "
 import { Camera, ScanSearch, RefreshCw, Cloud, WifiOff, Ruler, RotateCcw } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
 import { detectRingCloud, type RingCloudPrediction } from "@/lib/ringDetectionCloud";
-import { ArCoreDiagnostics, type ArCoreDiagnosticResult } from "@/lib/arCoreDiagnostics";
+import { ArCoreDiagnostics, type ArCoreDiagnosticResult, type ArCoreDepthFrameEvent } from "@/lib/arCoreDiagnostics";
 import { getClosestMyanmarRingSize, getMyanmarRingSizeTable } from "@/lib/ringSizing";
 
 type DisplayBox = RingCloudPrediction & { imageX: number; imageY: number; imageWidth: number; imageHeight: number };
@@ -36,6 +36,9 @@ export function RingDetectionScreen() {
   const [depthCheck, setDepthCheck] = useState<ArCoreDiagnosticResult | null>(null);
   const [depthBusy, setDepthBusy] = useState(false);
   const [depthMessage, setDepthMessage] = useState("");
+  const [liveDepthBusy, setLiveDepthBusy] = useState(false);
+  const [liveDepthRunning, setLiveDepthRunning] = useState(false);
+  const [liveDepthFrame, setLiveDepthFrame] = useState<ArCoreDepthFrameEvent | null>(null);
   const [referenceMm, setReferenceMm] = useState(String(DEFAULT_REFERENCE_MM));
   const [measureMode, setMeasureMode] = useState<MeasureMode>("");
   const [calibrationPoints, setCalibrationPoints] = useState<ImagePoint[]>([]);
@@ -48,6 +51,19 @@ export function RingDetectionScreen() {
   const closestSize = diameterMm === null ? null : getClosestMyanmarRingSize(diameterMm);
 
   useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    let handle: { remove: () => Promise<void> } | null = null;
+    let active = true;
+    ArCoreDiagnostics.addDepthFrameListener((event) => {
+      if (!active) return;
+      setLiveDepthFrame(event);
+      if (event.status === "SESSION_ERROR" || event.status === "STOPPED") setLiveDepthRunning(false);
+      if (event.status === "DEPTH_FRAME_AVAILABLE") setLiveDepthRunning(true);
+    }).then((listener) => { handle = listener; }).catch(() => undefined);
+    return () => { active = false; if (handle) void handle.remove(); };
+  }, []);
 
   const resetMeasurement = () => {
     setMeasureMode("");
@@ -87,6 +103,26 @@ export function RingDetectionScreen() {
       setDepthCheck(null);
       setDepthMessage(error instanceof Error ? error.message : "ARCore စစ်ဆေးမှု မအောင်မြင်ပါ။");
     } finally { setDepthBusy(false); }
+  };
+
+  const startLiveDepthTest = async () => {
+    if (!Capacitor.isNativePlatform()) { setDepthMessage("Live AR စမ်းသပ်မှုကို Android APK ပေါ်တွင်သာ အသုံးပြုနိုင်သည်။"); return; }
+    setLiveDepthBusy(true);
+    setLiveDepthFrame(null);
+    try {
+      const result = await ArCoreDiagnostics.startLiveDepthTest();
+      setLiveDepthRunning(true);
+      setDepthMessage(result.message);
+    } catch (error) {
+      setLiveDepthRunning(false);
+      setDepthMessage(error instanceof Error ? error.message : "Live AR စတင်မရပါ။");
+    } finally { setLiveDepthBusy(false); }
+  };
+
+  const stopLiveDepthTest = async () => {
+    try { await ArCoreDiagnostics.stopLiveDepthTest(); } catch { /* Native close button may already have stopped it. */ }
+    setLiveDepthRunning(false);
+    setLiveDepthFrame(null);
   };
 
   const requestArCoreInstall = async () => {
@@ -203,7 +239,26 @@ export function RingDetectionScreen() {
           <p>DepthMode.AUTOMATIC: <span className="font-medium text-foreground">{depthCheck.depthSupported ? "Supported" : "Not supported / unavailable"}</span></p>
           <p>Diagnostic status: <span className="font-medium text-foreground">{depthCheck.status}</span></p>
         </div>}
-        <p className="text-[11px] leading-relaxed text-muted-foreground">ဤအဆင့်သည် ARCore Depth feature ရနိုင်မှုကိုသာ စစ်ဆေးသည်။ တကယ့် Depth frame သို့မဟုတ် mm တိုင်းတာမှုကို မစစ်ဆေးသေးပါ။</p>
+        <div className="border-t border-border pt-3 space-y-2">
+          <div>
+            <h3 className="text-sm font-semibold text-foreground">Live AR Camera + Depth စမ်းသပ်မှု</h3>
+            <p className="text-xs leading-relaxed text-muted-foreground">Camera ကို native ARCore Session ဖြင့်ဖွင့်ပြီး Depth frame အမှန်တကယ်ရရှိ/မရရှိ စမ်းသပ်ပါမည်။ စမ်းသပ်နေစဉ် Camera preview သည် မျက်နှာပြင်အပြည့်ပေါ်မည်။</p>
+          </div>
+          <button type="button" onClick={startLiveDepthTest} disabled={liveDepthBusy || liveDepthRunning || !Capacitor.isNativePlatform()} className="w-full rounded-xl bg-primary px-3 py-3 text-xs font-semibold text-primary-foreground disabled:opacity-50">
+            {liveDepthBusy ? "AR Camera စတင်နေသည်…" : liveDepthRunning ? "AR Camera စမ်းသပ်နေသည်" : "Live AR Camera ဖွင့်ပြီး Depth စမ်းမည်"}
+          </button>
+          {liveDepthFrame && <div className="rounded-lg bg-muted/40 p-3 space-y-1 text-[11px]">
+            <p className="font-semibold text-foreground">Live Depth အခြေအနေ: {liveDepthFrame.status}</p>
+            {liveDepthFrame.width && <p>Depth Resolution: {liveDepthFrame.width} × {liveDepthFrame.height}</p>}
+            {typeof liveDepthFrame.frameCount === "number" && <p>AR Frame: {liveDepthFrame.frameCount}</p>}
+            {typeof liveDepthFrame.validSamplePercent === "number" && <p>Valid Depth Samples: {liveDepthFrame.validSamplePercent.toFixed(1)}%</p>}
+            {typeof liveDepthFrame.averageDepthMm === "number" && <p>ပျမ်းမျှ Depth: {liveDepthFrame.averageDepthMm.toFixed(0)} mm</p>}
+            {typeof liveDepthFrame.centerDepthMm === "number" && <p>အလယ်ဗဟို Depth: {liveDepthFrame.centerDepthMm > 0 ? liveDepthFrame.centerDepthMm + " mm" : "မရရှိသေး"}</p>}
+            {liveDepthFrame.message && <p className="text-muted-foreground">{liveDepthFrame.message}</p>}
+          </div>}
+          {liveDepthRunning && <p className="text-[11px] text-emerald-600">Native AR Camera ဖွင့်ထားသည်။ ပိတ်ရန် Camera Preview အပေါ်ညာဘက်ရှိ “ပိတ်မည်” ကိုနှိပ်ပါ။</p>}
+        </div>
+        <p className="text-[11px] leading-relaxed text-muted-foreground">မှတ်ချက် — Live Depth စမ်းသပ်မှုသည် Depth frame ရရှိမှုနှင့် အကြမ်းဖျင်း sample များကိုသာ ပြသသည်။ လက်စွပ်အရွယ်အစား mm တိုင်းတာမှုကို မလုပ်သေးပါ။</p>
       </div>
 
       <div className="rounded-2xl border border-border bg-card p-4 space-y-3">

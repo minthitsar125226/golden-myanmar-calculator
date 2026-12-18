@@ -76,7 +76,27 @@ export default {
       const body = await response.text();
       headers.set("X-Model-Version", "2");
       if (!response.ok) {
-        return json({ error: "Roboflow inference request failed.", providerStatus: response.status }, response.status >= 500 ? 502 : response.status, headers);
+        // Return a sanitized, bounded provider message for diagnosis.
+        let providerMessage = body;
+        try {
+          const parsed = JSON.parse(body);
+          providerMessage = typeof parsed.error === "string" ? parsed.error
+            : typeof parsed.message === "string" ? parsed.message
+            : JSON.stringify(parsed);
+        } catch { /* keep plain-text response */ }
+        providerMessage = providerMessage.replace(/[\\r\\n\\t]+/g, " ").slice(0, 500);
+        return json({
+          error: "Roboflow inference request failed.",
+          providerStatus: response.status,
+          providerMessage,
+          hint: response.status === 401 || response.status === 403
+            ? "Check Roboflow Private API Key and model access."
+            : response.status === 404
+            ? "Check Roboflow project/version endpoint."
+            : response.status === 413
+            ? "Image payload is too large."
+            : undefined,
+        }, response.status >= 500 ? 502 : response.status, headers);
       }
       return new Response(body, { status: 200, headers: new Headers([...headers, ["Content-Type", "application/json; charset=utf-8"], ["Cache-Control", "no-store"]]) });
     } catch {

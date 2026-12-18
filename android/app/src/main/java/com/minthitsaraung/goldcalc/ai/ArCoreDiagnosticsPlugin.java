@@ -182,7 +182,7 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
                     Gravity.TOP | Gravity.END);
                 closeParams.setMargins(0, 48, 20, 0);
                 liveContainer.addView(closeButton, closeParams);
-                closeButton.setOnClickListener(v -> stopLiveSessionInternal());
+                closeButton.setOnClickListener(v -> { stopLiveSessionInternal(); emitStopped(); });
                 getActivity().addContentView(liveContainer, new FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
                 JSObject result = new JSObject();
@@ -200,11 +200,19 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
     public void stopLiveDepthTest(PluginCall call) {
         getActivity().runOnUiThread(() -> {
             stopLiveSessionInternal();
+            emitStopped();
             JSObject result = new JSObject();
             result.put("status", "STOPPED");
             result.put("message", "AR Camera စမ်းသပ်မှု ပိတ်ပြီးပါပြီ။");
             call.resolve(result);
         });
+    }
+
+    private void emitStopped() {
+        JSObject data = new JSObject();
+        data.put("status", "STOPPED");
+        data.put("message", "AR Camera စမ်းသပ်မှု ပိတ်ပြီးပါပြီ။");
+        notifyListeners("depthFrame", data);
     }
 
     private void stopLiveSessionInternal() {
@@ -223,12 +231,18 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
 
     @Override
     protected void handleOnPause() {
-        if (liveSurface != null) liveSurface.onPause();
+        if (liveSurface != null) {
+            if (renderer != null) liveSurface.queueEvent(() -> renderer.pauseSession());
+            liveSurface.onPause();
+        }
     }
 
     @Override
     protected void handleOnResume() {
-        if (liveSurface != null) liveSurface.onResume();
+        if (liveSurface != null) {
+            liveSurface.onResume();
+            if (renderer != null) liveSurface.queueEvent(() -> renderer.resumeSession());
+        }
     }
 
     @Override
@@ -346,6 +360,9 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
                 }
             } catch (Exception e) { emitError(e.getMessage()); }
         }
+
+        void pauseSession() { try { session.pause(); } catch (Exception ignored) {} }
+        void resumeSession() { try { session.resume(); } catch (Exception e) { emitError(e.getMessage()); } }
 
         void closeSession() {
             if (closed.compareAndSet(false, true)) {

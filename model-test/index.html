@@ -19,7 +19,9 @@ button.primary{width:100%;border:0;border-radius:13px;padding:14px;background:li
 .resultGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:13px}.metric{background:#1d120b;border:1px solid #51391d;border-radius:12px;padding:10px 7px;text-align:center}.metric strong{display:block;color:var(--gold2);font-size:19px;font-variant-numeric:tabular-nums}.metric span{font-size:10px;color:var(--muted)}
 .resultList{margin-top:12px;display:grid;gap:7px}.prediction{display:flex;justify-content:space-between;gap:8px;padding:9px 11px;border-radius:10px;background:#1d120b;font-size:12px}.prediction b{color:var(--green)}
 .note{font-size:10px;color:#9f8865;line-height:1.7;padding:5px 4px 20px}.spinner{display:inline-block;width:15px;height:15px;border:2px solid #3d2b13;border-top-color:#241605;border-radius:50%;animation:spin .8s linear infinite;vertical-align:middle}@keyframes spin{to{transform:rotate(360deg)}}
-@media(min-width:600px){main{padding-top:24px}.card{padding:19px}}
+
+.measureSteps{display:grid;gap:10px;margin-top:12px}.measureStep{padding:12px;border:1px solid #59401f;border-radius:12px;background:#1d120b}.measureStep strong{display:block;color:var(--gold2);font-size:12px;margin-bottom:5px}.measureStep p{margin:0;color:var(--muted);font-size:11px;line-height:1.6}.measureControls{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.measureControls button{flex:1;min-width:125px;border:1px solid #8a6428;border-radius:10px;padding:10px;background:#3a2814;color:var(--gold2);font:600 11px 'Noto Sans Myanmar',sans-serif;cursor:pointer}.measureControls button.active{background:#d9a928;color:#201305;border-color:#f1cf72}.measureControls button:disabled{opacity:.4;cursor:not-allowed}.measureInput{width:100%;margin-top:8px;padding:10px;border-radius:9px;border:1px solid #735324;background:#130d08;color:#f8edda;font:13px inherit}.measureResult{margin-top:12px;padding:13px;border:1px solid #6b5127;border-radius:12px;background:#281b0e}.measureResult strong{display:block;font-size:23px;color:var(--gold2);font-variant-numeric:tabular-nums}.measureResult small{color:var(--muted);font-size:10px}.measureHelp{font-size:11px;color:#e6c77d;line-height:1.7;margin-top:8px}
+\n@media(min-width:600px){main{padding-top:24px}.card{padding:19px}}
 </style>
 </head>
 <body><main>
@@ -47,13 +49,26 @@ button.primary{width:100%;border:0;border-radius:13px;padding:14px;background:li
  <div class="resultGrid"><div class="metric"><strong id="count">0</strong><span>လက်စွပ် တွေ့ရှိမှု</span></div><div class="metric"><strong id="best">—</strong><span>အမြင့်ဆုံး ယုံကြည်မှု</span></div><div class="metric"><strong id="latency">—</strong><span>စစ်ဆေးချိန်</span></div></div>
  <div class="resultList" id="predictions"></div>
 </section>
-<p class="note">မှတ်ချက် — အစိမ်းရောင်ဘောင်သည် AI က ခန့်မှန်းဖမ်းယူထားသော လက်စွပ်နေရာဖြစ်သည်။ Confidence သည် AI ၏ ယုံကြည်မှုရမှတ်သာဖြစ်ပြီး လက်တွေ့တိကျမှုအာမခံချက် မဟုတ်ပါ။ လက်တစ်ဖက်လုံးကို ဝိုင်းပြခြင်းမဟုတ်ဘဲ လက်ရှိ Model သင်ယူထားသည့် Ring အရာဝတ္ထုကိုသာ ရှာဖွေပါသည်။</p>
+
+<section class="card" id="measureCard" hidden>
+ <div class="row"><span class="sectionTitle">လက်စွပ် အရွယ်အစားတိုင်းတာရန်</span><span class="status">Assisted Measurement</span></div>
+ <p class="muted">AI က လက်စွပ်နေရာကို ရှာပေးပြီးနောက် Reference အကွာအဝေးနှင့် လက်စွပ်အတွင်းအချင်းကို ပုံပေါ်တွင် ကိုယ်တိုင်အမှတ်ပေး၍ mm တွက်ချက်ပါမည်။</p>
+ <div class="measureSteps">
+  <div class="measureStep"><strong>အဆင့် ၁ — Calibration Reference</strong><p>လက်စွပ်နှင့် တစ်ပြင်တည်းရှိသော အရွယ်အစားသိပြီးသား ပစ္စည်း၏ အစွန်းနှစ်ဖက်ကို ရွေးပါ။ ID-1 ဘဏ်ကတ်၏ အလျားကို အသုံးပြုပါက 85.60 mm ဖြစ်သည်။</p><input class="measureInput" id="referenceMm" type="number" min="1" max="500" step="0.01" value="85.60" aria-label="Reference အလျား mm"></div>
+  <div class="measureStep"><strong>အဆင့် ၂ — Reference အစွန်းနှစ်ဖက်ကို ပုံပေါ်တွင် နှိပ်ပါ</strong><p>အောက်က ခလုတ်ကိုနှိပ်ပြီး ဓာတ်ပုံပေါ်ရှိ Reference အစွန်းနှစ်ဖက်ကို တစ်ချက်စီနှိပ်ပါ။</p><div class="measureControls"><button id="calibrateBtn" type="button">① Reference အမှတ်ပေးရန်</button></div></div>
+  <div class="measureStep"><strong>အဆင့် ၃ — လက်စွပ်အတွင်းအချင်း</strong><p>Calibration ပြီးပါက လက်စွပ်အပေါက်၏ ဘယ်/ညာ အတွင်းအစွန်းကို တစ်ချက်စီနှိပ်ပါ။ စက်ဝိုင်း၏ အကျယ်ဆုံးအချင်းတစ်လျှောက် ရွေးပါ။</p><div class="measureControls"><button id="innerBtn" type="button" disabled>② အတွင်းအချင်း အမှတ်ပေးရန်</button><button id="resetMeasure" type="button">ပြန်စရန်</button></div></div>
+ </div>
+ <p id="measureStatus" class="measureHelp" aria-live="polite">AI စစ်ဆေးမှု အောင်မြင်ပြီးနောက် တိုင်းတာမှုကို စတင်နိုင်ပါသည်။</p>
+ <div class="measureResult" id="measureResult" hidden><small>ခန့်မှန်း အတွင်းအချင်း</small><strong id="diameterValue">—</strong><small id="sizeValue">Ring size ဇယားနှင့် နောက်တစ်ဆင့် ချိတ်ဆက်ရန်</small></div>
+ <p class="hint">တိကျမှုက ဓာတ်ပုံထောင့်၊ Reference နှင့် လက်စွပ်တစ်ပြင်တည်းရှိမှု၊ အစွန်းအမှတ်ပေးမှုအပေါ် မူတည်သည်။ ဘဏ်ကတ်ကို AI က Ring ဟု မှားဖမ်းနိုင်သော်လည်း Calibration အတွက် သုံးမည်ဆိုပါက ကတ်အစွန်းကိုသာ ရွေးပါ။ ဖုန်းကင်မရာသည် မျက်နှာပြင်နှင့် တတ်နိုင်သမျှ ထောင့်မှန်ဖြစ်ရပါမည်။</p>
+</section>
+\n<p class="note">မှတ်ချက် — အစိမ်းရောင်ဘောင်သည် AI က ခန့်မှန်းဖမ်းယူထားသော လက်စွပ်နေရာဖြစ်သည်။ Confidence သည် AI ၏ ယုံကြည်မှုရမှတ်သာဖြစ်ပြီး လက်တွေ့တိကျမှုအာမခံချက် မဟုတ်ပါ။ လက်တစ်ဖက်လုံးကို ဝိုင်းပြခြင်းမဟုတ်ဘဲ လက်ရှိ Model သင်ယူထားသည့် Ring အရာဝတ္ထုကိုသာ ရှာဖွေပါသည်။</p>
 </main>
 <script>
 const WORKER="https://ring-detection-api.minthitsaraung06.workers.dev";
 const fileInputs=[document.querySelector("#file"),document.querySelector("#camera")];
 const preview=document.querySelector("#preview"),empty=document.querySelector("#empty"),overlay=document.querySelector("#overlay"),run=document.querySelector("#run"),status=document.querySelector("#status"),resultCard=document.querySelector("#resultCard"),confidence=document.querySelector("#confidence");
-let selectedFile=null,previewUrl="";
+let selectedFile=null,previewUrl="",measurementMode="",calibrationPoints=[],innerPoints=[],pixelsPerMm=0;
 confidence.addEventListener("input",()=>document.querySelector("#val").textContent=confidence.value+"%");
 function setFile(f){if(!f)return;if(!f.type.startsWith("image/")){status.textContent="ဓာတ်ပုံဖိုင်ကိုသာ ရွေးချယ်ပါ။";status.className="message error";return}
  selectedFile=f;if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=URL.createObjectURL(f);preview.src=previewUrl;preview.hidden=false;empty.hidden=true;overlay.hidden=true;overlay.innerHTML="";run.disabled=false;resultCard.hidden=true;status.textContent="ဓာတ်ပုံရွေးပြီးပါပြီ။ AI စစ်ဆေးနိုင်ပါပြီ။";status.className="message";
@@ -66,9 +81,9 @@ function drawPredictions(data){const w=data.image?.width||preview.naturalWidth,h
 }
 run.addEventListener("click",async()=>{if(!selectedFile)return;run.disabled=true;run.innerHTML='<span class="spinner"></span> &nbsp; Cloud AI စစ်ဆေးနေသည်…';status.textContent="ဓာတ်ပုံကို AI သို့ ပို့ပြီး စစ်ဆေးနေပါသည်။";status.className="message";resultCard.hidden=true;
  try{const bytes=new Uint8Array(await selectedFile.arrayBuffer());let binary="";for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768));const imageBase64=btoa(binary);
- const response=await fetch(WORKER+"/detect",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({imageBase64,confidence:Number(confidence.value)})});
+ const response=await fetch(WORKER+"/detect",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({imageBase64,confidence:Number(confidence.value)/100})});
  const data=await response.json();if(!response.ok)throw new Error(data.error||data.providerMessage||("Server error HTTP "+response.status));
- const preds=(data.predictions||[]).filter(p=>(p.class||"Ring").toLowerCase()==="ring");drawPredictions({...data,predictions:preds});
+ const preds=(data.predictions||[]).filter(p=>(p.class||"Ring").toLowerCase()==="ring");drawPredictions({...data,predictions:preds});document.querySelector("#measureCard").hidden=preds.length===0;resetMeasurement();document.querySelector("#measureStatus").textContent=preds.length?"တိုင်းတာရန် Reference ကို ဓာတ်ပုံထဲတွင် မြင်ရအောင်ထားပါ။":"လက်စွပ် မတွေ့ရှိသဖြင့် တိုင်းတာမှု မရနိုင်ပါ။";
  document.querySelector("#count").textContent=preds.length;document.querySelector("#best").textContent=preds.length?Math.max(...preds.map(p=>p.confidence*100)).toFixed(1)+"%":"—";document.querySelector("#latency").textContent=typeof data.time==="number"?(data.time*1000).toFixed(0)+" ms":"—";
  const list=document.querySelector("#predictions");list.innerHTML="";preds.forEach((p,i)=>{const item=document.createElement("div");item.className="prediction";const name=document.createElement("span");name.textContent="လက်စွပ် #"+(i+1);const score=document.createElement("b");score.textContent=(p.confidence*100).toFixed(1)+"%";item.append(name,score);list.appendChild(item)});
  resultCard.hidden=false;status.textContent=preds.length?"ပြီးပါပြီ — လက်စွပ် "+preds.length+" ကွင်း တွေ့ရှိသည်။ ပုံပေါ်ရှိ အစိမ်းရောင်ဘောင်ကို ကြည့်ပါ။":"ပြီးပါပြီ — လက်စွပ် မတွေ့ရှိပါ။ Confidence ကို လျှော့ပြီး ထပ်စမ်းကြည့်ပါ။";status.className="message";

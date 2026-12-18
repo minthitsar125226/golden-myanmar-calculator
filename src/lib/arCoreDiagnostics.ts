@@ -1,4 +1,4 @@
-import { registerPlugin } from "@capacitor/core";
+import { registerPlugin, type PluginListenerHandle } from "@capacitor/core";
 
 export interface ArCoreDiagnosticResult {
   availability?: string;
@@ -8,9 +8,26 @@ export interface ArCoreDiagnosticResult {
   message: string;
 }
 
+export interface ArCoreDepthFrameEvent {
+  status: string;
+  frameCount?: number;
+  width?: number;
+  height?: number;
+  validSamplePercent?: number;
+  averageDepthMm?: number;
+  centerDepthMm?: number;
+  message?: string;
+}
+
 interface ArCoreDiagnosticsNativePlugin {
   checkDepthSupport(): Promise<ArCoreDiagnosticResult>;
   requestInstallOrUpdate(): Promise<{ status: string; message: string }>;
+  startLiveDepthTest(): Promise<{ status: string; message: string }>;
+  stopLiveDepthTest(): Promise<{ status: string; message: string }>;
+  addListener(
+    eventName: "depthFrame",
+    listenerFunc: (event: ArCoreDepthFrameEvent) => void,
+  ): Promise<PluginListenerHandle>;
 }
 
 const NativeArCoreDiagnostics = registerPlugin<ArCoreDiagnosticsNativePlugin>("ArCoreDiagnostics");
@@ -18,4 +35,8 @@ const NativeArCoreDiagnostics = registerPlugin<ArCoreDiagnosticsNativePlugin>("A
 export const ArCoreDiagnostics = {
   checkDepthSupport: () => NativeArCoreDiagnostics.checkDepthSupport(),
   requestInstallOrUpdate: () => NativeArCoreDiagnostics.requestInstallOrUpdate(),
+  startLiveDepthTest: () => NativeArCoreDiagnostics.startLiveDepthTest(),
+  stopLiveDepthTest: () => NativeArCoreDiagnostics.stopLiveDepthTest(),
+  addDepthFrameListener: (listener: (event: ArCoreDepthFrameEvent) => void) =>
+    NativeArCoreDiagnostics.addListener("depthFrame", listener),
 };

@@ -1,7 +1,16 @@
 package com.minthitsaraung.goldcalc.ai;
 
 import android.Manifest;
-import android.content.pm.PackageManager;
+import android.content.Context;
+import android.graphics.Color;
+import android.opengl.GLES11Ext;
+import android.opengl.GLES20;
+import android.opengl.GLSurfaceView;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.TextView;
+import android.content.pm.ActivityInfo;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -12,13 +21,26 @@ import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 import com.google.ar.core.ArCoreApk;
 import com.google.ar.core.Config;
+import com.google.ar.core.Frame;
 import com.google.ar.core.Session;
+import com.google.ar.core.exceptions.NotYetAvailableException;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.FloatBuffer;
+import java.nio.ShortBuffer;
+import java.util.concurrent.atomic.AtomicBoolean;
+import javax.microedition.khronos.egl.EGLConfig;
+import javax.microedition.khronos.opengles.GL10;
 
 @CapacitorPlugin(
     name = "ArCoreDiagnostics",
     permissions = { @Permission(alias = "camera", strings = { Manifest.permission.CAMERA }) }
 )
 public class ArCoreDiagnosticsPlugin extends Plugin {
+    private FrameLayout liveContainer;
+    private GLSurfaceView liveSurface;
+    private DepthRenderer renderer;
+    private TextView closeButton;
 
     @PluginMethod
     public void checkDepthSupport(PluginCall call) {
@@ -47,24 +69,19 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
     private void performDepthCheck(PluginCall call) {
         JSObject result = new JSObject();
         try {
-            ArCoreApk.Availability availability =
-                ArCoreApk.getInstance().checkAvailability(getContext());
+            ArCoreApk.Availability availability = ArCoreApk.getInstance().checkAvailability(getContext());
             result.put("availability", availability.name());
             result.put("supported", availability.isSupported());
-
             if (!availability.isSupported()) {
                 result.put("depthSupported", false);
-                result.put("status", "ARCORE_UNSUPPORTED");
-                result.put("message", "ဤစက်တွင် ARCore ကို မပံ့ပိုးပါ သို့မဟုတ် စစ်ဆေးမှု မပြီးသေးပါ။");
+                result.put("status", "ARCORE_UNSUPPORTED_OR_CHECKING");
+                result.put("message", "ARCore မရနိုင်သေးပါ သို့မဟုတ် စစ်ဆေးမှု မပြီးသေးပါ။");
                 call.resolve(result);
                 return;
             }
-
             Session session = null;
             try {
                 session = new Session(getContext());
-                Config config = new Config(session);
-                config.setDepthMode(Config.DepthMode.AUTOMATIC);
                 boolean depthSupported = session.isDepthModeSupported(Config.DepthMode.AUTOMATIC);
                 result.put("depthSupported", depthSupported);
                 result.put("status", depthSupported ? "DEPTH_SUPPORTED" : "DEPTH_UNSUPPORTED");
@@ -75,23 +92,19 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
                 if (session != null) session.close();
             }
         } catch (com.google.ar.core.exceptions.UnavailableArcoreNotInstalledException e) {
-            result.put("supported", false);
-            result.put("depthSupported", false);
+            result.put("supported", false); result.put("depthSupported", false);
             result.put("status", "ARCORE_NOT_INSTALLED");
             result.put("message", "Google Play Services for AR ကို Install လုပ်ရန်လိုသည်။");
         } catch (com.google.ar.core.exceptions.UnavailableApkTooOldException e) {
-            result.put("supported", true);
-            result.put("depthSupported", false);
+            result.put("supported", true); result.put("depthSupported", false);
             result.put("status", "ARCORE_UPDATE_REQUIRED");
             result.put("message", "Google Play Services for AR ကို Update လုပ်ရန်လိုသည်။");
         } catch (com.google.ar.core.exceptions.UnavailableSdkTooOldException e) {
-            result.put("supported", true);
-            result.put("depthSupported", false);
+            result.put("supported", true); result.put("depthSupported", false);
             result.put("status", "SDK_UPDATE_REQUIRED");
             result.put("message", "App ၏ ARCore SDK ကို Update လုပ်ရန်လိုသည်။");
         } catch (Exception e) {
-            result.put("supported", false);
-            result.put("depthSupported", false);
+            result.put("supported", false); result.put("depthSupported", false);
             result.put("status", "CHECK_FAILED");
             result.put("message", e.getMessage() == null ? "ARCore စစ်ဆေးမှု မအောင်မြင်ပါ။" : e.getMessage());
         }
@@ -101,16 +114,266 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
     @PluginMethod
     public void requestInstallOrUpdate(PluginCall call) {
         try {
-            ArCoreApk.InstallStatus status =
-                ArCoreApk.getInstance().requestInstall(getActivity(), true);
+            ArCoreApk.InstallStatus status = ArCoreApk.getInstance().requestInstall(getActivity(), true);
             JSObject result = new JSObject();
             result.put("status", status.name());
             result.put("message", status == ArCoreApk.InstallStatus.INSTALL_REQUESTED
                 ? "Google Play Services for AR Install/Update လုပ်ရန် တောင်းဆိုထားသည်။ ပြီးဆုံးပြီးနောက် ထပ်စစ်ပါ။"
                 : "Google Play Services for AR အသင့်ဖြစ်နေသည်။");
             call.resolve(result);
-        } catch (Exception e) {
-            call.reject("ARCore Install/Update မလုပ်နိုင်ပါ: " + e.getMessage(), e);
+        } catch (Exception e) { call.reject("ARCore Install/Update မလုပ်နိုင်ပါ: " + e.getMessage(), e); }
+    }
+
+    @PluginMethod
+    public void startLiveDepthTest(PluginCall call) {
+        if (getPermissionState("camera") != PermissionState.GRANTED) {
+            requestPermissionForAlias("camera", call, "liveCameraPermissionCallback");
+            return;
+        }
+        startLiveSession(call);
+    }
+
+    @PermissionCallback
+    private void liveCameraPermissionCallback(PluginCall call) {
+        if (call == null) return;
+        if (getPermissionState("camera") != PermissionState.GRANTED) {
+            call.reject("ကင်မရာအသုံးပြုခွင့် မရရှိပါ။");
+            return;
+        }
+        startLiveSession(call);
+    }
+
+    private void startLiveSession(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            try {
+                stopLiveSessionInternal();
+                ArCoreApk.Availability availability = ArCoreApk.getInstance().checkAvailability(getContext());
+                if (!availability.isSupported()) {
+                    call.reject("ဤဖုန်းတွင် ARCore အသင့်မဖြစ်သေးပါ။ Availability: " + availability.name());
+                    return;
+                }
+                Session session = new Session(getContext());
+                Config config = new Config(session);
+                if (!session.isDepthModeSupported(Config.DepthMode.AUTOMATIC)) {
+                    session.close();
+                    call.reject("ဤဖုန်းတွင် ARCore Depth Mode မရရှိပါ။");
+                    return;
+                }
+                config.setDepthMode(Config.DepthMode.AUTOMATIC);
+                session.configure(config);
+
+                liveContainer = new FrameLayout(getContext());
+                liveContainer.setBackgroundColor(Color.BLACK);
+                liveSurface = new GLSurfaceView(getContext());
+                liveSurface.setEGLContextClientVersion(2);
+                renderer = new DepthRenderer(session);
+                liveSurface.setRenderer(renderer);
+                liveSurface.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
+                liveContainer.addView(liveSurface, new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+                closeButton = new TextView(getContext());
+                closeButton.setText("✕  ပိတ်မည်");
+                closeButton.setTextColor(Color.WHITE);
+                closeButton.setTextSize(15);
+                closeButton.setPadding(28, 18, 28, 18);
+                closeButton.setBackgroundColor(0xCC202020);
+                FrameLayout.LayoutParams closeParams = new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+                    Gravity.TOP | Gravity.END);
+                closeParams.setMargins(0, 48, 20, 0);
+                liveContainer.addView(closeButton, closeParams);
+                closeButton.setOnClickListener(v -> stopLiveSessionInternal());
+                getActivity().addContentView(liveContainer, new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+                JSObject result = new JSObject();
+                result.put("status", "CAMERA_SESSION_STARTING");
+                result.put("message", "AR Camera Session စတင်နေသည်။ Depth frame ရရှိမှုကို စောင့်ကြည့်ပါ။");
+                call.resolve(result);
+            } catch (Exception e) {
+                stopLiveSessionInternal();
+                call.reject("AR Camera Session မစတင်နိုင်ပါ: " + e.getMessage(), e);
+            }
+        });
+    }
+
+    @PluginMethod
+    public void stopLiveDepthTest(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            stopLiveSessionInternal();
+            JSObject result = new JSObject();
+            result.put("status", "STOPPED");
+            result.put("message", "AR Camera စမ်းသပ်မှု ပိတ်ပြီးပါပြီ။");
+            call.resolve(result);
+        });
+    }
+
+    private void stopLiveSessionInternal() {
+        if (liveSurface != null) {
+            liveSurface.queueEvent(() -> { if (renderer != null) renderer.closeSession(); });
+            liveSurface.onPause();
+        }
+        if (liveContainer != null && liveContainer.getParent() instanceof android.view.ViewGroup) {
+            ((android.view.ViewGroup) liveContainer.getParent()).removeView(liveContainer);
+        }
+        liveSurface = null;
+        liveContainer = null;
+        closeButton = null;
+        renderer = null;
+    }
+
+    @Override
+    protected void handleOnPause() {
+        if (liveSurface != null) liveSurface.onPause();
+    }
+
+    @Override
+    protected void handleOnResume() {
+        if (liveSurface != null) liveSurface.onResume();
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        stopLiveSessionInternal();
+    }
+
+    private final class DepthRenderer implements GLSurfaceView.Renderer {
+        private static final String VERTEX =
+            "attribute vec4 aPosition; attribute vec2 aTexCoord; varying vec2 vTexCoord; " +
+            "void main(){ gl_Position=aPosition; vTexCoord=aTexCoord; }";
+        private static final String FRAGMENT =
+            "#extension GL_OES_EGL_image_external : require\n" +
+            "precision mediump float; uniform samplerExternalOES sTexture; varying vec2 vTexCoord; " +
+            "void main(){ gl_FragColor=texture2D(sTexture,vTexCoord); }";
+        private final Session session;
+        private final AtomicBoolean closed = new AtomicBoolean(false);
+        private final FloatBuffer vertices = ByteBuffer.allocateDirect(8 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+        private final FloatBuffer texCoords = ByteBuffer.allocateDirect(8 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+        private int program, textureId;
+        private int positionHandle, texHandle, samplerHandle;
+        private long lastEventMs = 0;
+        private int frameCount = 0;
+
+        DepthRenderer(Session session) {
+            this.session = session;
+            vertices.put(new float[]{-1f,-1f, 1f,-1f, -1f,1f, 1f,1f}).position(0);
+            texCoords.put(new float[]{0f,1f, 1f,1f, 0f,0f, 1f,0f}).position(0);
+        }
+
+        @Override public void onSurfaceCreated(GL10 gl, EGLConfig config) {
+            GLES20.glClearColor(0f,0f,0f,1f);
+            int[] textures = new int[1];
+            GLES20.glGenTextures(1, textures, 0);
+            textureId = textures[0];
+            GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, textureId);
+            GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR);
+            GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
+            session.setCameraTextureNames(new int[]{textureId});
+            program = createProgram(VERTEX, FRAGMENT);
+            positionHandle = GLES20.glGetAttribLocation(program, "aPosition");
+            texHandle = GLES20.glGetAttribLocation(program, "aTexCoord");
+            samplerHandle = GLES20.glGetUniformLocation(program, "sTexture");
+            try { session.resume(); }
+            catch (Exception e) { emitError("ARCore Session resume မအောင်မြင်ပါ: " + e.getMessage()); }
+        }
+
+        @Override public void onSurfaceChanged(GL10 gl, int width, int height) {
+            GLES20.glViewport(0, 0, width, height);
+            try { session.setDisplayGeometry(getActivity().getWindowManager().getDefaultDisplay().getRotation(), width, height); }
+            catch (Exception ignored) {}
+        }
+
+        @Override public void onDrawFrame(GL10 gl) {
+            GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
+            if (closed.get()) return;
+            try {
+                Frame frame = session.update();
+                float[] transformed = new float[8];
+                frame.transformCoordinates2d(
+                    com.google.ar.core.Coordinates2d.OPENGL_NORMALIZED_DEVICE_COORDINATES,
+                    new float[]{-1f,-1f, 1f,-1f, -1f,1f, 1f,1f},
+                    com.google.ar.core.Coordinates2d.TEXTURE_NORMALIZED, transformed);
+                texCoords.clear(); texCoords.put(transformed).position(0);
+                GLES20.glUseProgram(program);
+                vertices.position(0); texCoords.position(0);
+                GLES20.glEnableVertexAttribArray(positionHandle);
+                GLES20.glVertexAttribPointer(positionHandle, 2, GLES20.GL_FLOAT, false, 0, vertices);
+                GLES20.glEnableVertexAttribArray(texHandle);
+                GLES20.glVertexAttribPointer(texHandle, 2, GLES20.GL_FLOAT, false, 0, texCoords);
+                GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+                GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, textureId);
+                GLES20.glUniform1i(samplerHandle, 0);
+                GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
+                GLES20.glDisableVertexAttribArray(positionHandle);
+                GLES20.glDisableVertexAttribArray(texHandle);
+                frameCount++;
+                try {
+                    android.media.Image depth = frame.acquireDepthImage16Bits();
+                    try {
+                        ShortBuffer buffer = depth.getPlanes()[0].getBuffer().order(ByteOrder.nativeOrder()).asShortBuffer();
+                        int total = depth.getWidth() * depth.getHeight();
+                        int stride = Math.max(1, total / 2500);
+                        int valid = 0; long sum = 0; int centerMm = 0;
+                        int centerIndex = (depth.getHeight()/2) * depth.getWidth() + depth.getWidth()/2;
+                        for (int i=0; i<total; i+=stride) {
+                            int mm = buffer.get(i) & 0xFFFF;
+                            if (mm > 0) { valid++; sum += mm; }
+                        }
+                        if (centerIndex < buffer.limit()) centerMm = buffer.get(centerIndex) & 0xFFFF;
+                        long now = System.currentTimeMillis();
+                        if (now - lastEventMs > 700) {
+                            lastEventMs = now;
+                            JSObject data = new JSObject();
+                            data.put("status", "DEPTH_FRAME_AVAILABLE");
+                            data.put("frameCount", frameCount);
+                            data.put("width", depth.getWidth());
+                            data.put("height", depth.getHeight());
+                            data.put("validSamplePercent", valid * 100.0 / Math.max(1, (total + stride - 1) / stride));
+                            data.put("averageDepthMm", valid == 0 ? 0 : sum / valid);
+                            data.put("centerDepthMm", centerMm);
+                            notifyListeners("depthFrame", data);
+                        }
+                    } finally { depth.close(); }
+                } catch (NotYetAvailableException e) {
+                    long now = System.currentTimeMillis();
+                    if (now - lastEventMs > 1500) {
+                        lastEventMs = now;
+                        JSObject data = new JSObject();
+                        data.put("status", "WAITING_FOR_DEPTH");
+                        data.put("frameCount", frameCount);
+                        data.put("message", "Depth frame မရသေးပါ။ ဖုန်းကို ဖြည်းဖြည်းရွှေ့ပြီး မျက်နှာပြင်ကို စကင်ဖတ်ပါ။");
+                        notifyListeners("depthFrame", data);
+                    }
+                }
+            } catch (Exception e) { emitError(e.getMessage()); }
+        }
+
+        void closeSession() {
+            if (closed.compareAndSet(false, true)) {
+                try { session.pause(); } catch (Exception ignored) {}
+                session.close();
+            }
+        }
+        private void emitError(String message) {
+            JSObject data = new JSObject();
+            data.put("status", "SESSION_ERROR");
+            data.put("message", message == null ? "ARCore frame error" : message);
+            notifyListeners("depthFrame", data);
+        }
+        private int createProgram(String vertex, String fragment) {
+            int vs = compileShader(GLES20.GL_VERTEX_SHADER, vertex);
+            int fs = compileShader(GLES20.GL_FRAGMENT_SHADER, fragment);
+            int p = GLES20.glCreateProgram();
+            GLES20.glAttachShader(p, vs); GLES20.glAttachShader(p, fs); GLES20.glLinkProgram(p);
+            int[] status = new int[1]; GLES20.glGetProgramiv(p, GLES20.GL_LINK_STATUS, status, 0);
+            if (status[0] == 0) throw new RuntimeException("AR Camera shader link failed");
+            return p;
+        }
+        private int compileShader(int type, String source) {
+            int shader = GLES20.glCreateShader(type);
+            GLES20.glShaderSource(shader, source); GLES20.glCompileShader(shader);
+            int[] status = new int[1]; GLES20.glGetShaderiv(shader, GLES20.GL_COMPILE_STATUS, status, 0);
+            if (status[0] == 0) throw new RuntimeException("AR Camera shader compile failed: " + GLES20.glGetShaderInfoLog(shader));
+            return shader;
         }
     }
 }

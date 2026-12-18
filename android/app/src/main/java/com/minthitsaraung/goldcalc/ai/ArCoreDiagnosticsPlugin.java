@@ -301,12 +301,15 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
             if (closed.get()) return;
             try {
                 Frame frame = session.update();
-                float[] transformed = new float[8];
+                vertices.position(0);
+                texCoords.clear();
                 frame.transformCoordinates2d(
                     com.google.ar.core.Coordinates2d.OPENGL_NORMALIZED_DEVICE_COORDINATES,
-                    new float[]{-1f,-1f, 1f,-1f, -1f,1f, 1f,1f},
-                    com.google.ar.core.Coordinates2d.TEXTURE_NORMALIZED, transformed);
-                texCoords.clear(); texCoords.put(transformed).position(0);
+                    vertices,
+                    com.google.ar.core.Coordinates2d.TEXTURE_NORMALIZED,
+                    texCoords);
+                vertices.position(0);
+                texCoords.position(0);
                 GLES20.glUseProgram(program);
                 vertices.position(0); texCoords.position(0);
                 GLES20.glEnableVertexAttribArray(positionHandle);

@@ -290,6 +290,7 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
         private volatile float tapX = -1f, tapY = -1f;
         private float firstX = -1f, firstY = -1f, firstDepth = 0f;
         private int tapStage = 0;
+        private int viewWidth = 1, viewHeight = 1;
 
         DepthRenderer(Session session, TextView statusView) {
             this.session = session;
@@ -317,6 +318,7 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
 
         @Override public void onSurfaceChanged(GL10 gl, int width, int height) {
             GLES20.glViewport(0, 0, width, height);
+            viewWidth = Math.max(1, width); viewHeight = Math.max(1, height);
             try { session.setDisplayGeometry(getActivity().getWindowManager().getDefaultDisplay().getRotation(), width, height); }
             catch (Exception ignored) {}
         }
@@ -351,31 +353,39 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
                 try {
                     android.media.Image depth = frame.acquireDepthImage16Bits();
                     try {
-                        ShortBuffer buffer = depth.getPlanes()[0].getBuffer().order(ByteOrder.nativeOrder()).asShortBuffer();
-                        int total = depth.getWidth() * depth.getHeight();
-                        int stride = Math.max(1, total / 2500);
-                        int valid = 0; long sum = 0; int centerMm = 0;
-                        int centerIndex = (depth.getHeight()/2) * depth.getWidth() + depth.getWidth()/2;
+                        android.media.Image.Plane plane = depth.getPlanes()[0];
+                        ByteBuffer depthBytes = plane.getBuffer().order(ByteOrder.LITTLE_ENDIAN);
+                        int rowStride = plane.getRowStride(), pixelStride = plane.getPixelStride();
+                        int total = depth.getWidth() * depth.getHeight(), stride = Math.max(1, total / 2500);
+                        int valid = 0; long sum = 0;
+                        int centerMm = readDepthMm(depthBytes, rowStride, pixelStride, depth.getWidth()/2, depth.getHeight()/2);
                         for (int i=0; i<total; i+=stride) {
-                            int mm = buffer.get(i) & 0xFFFF;
+                            int mm = readDepthMm(depthBytes, rowStride, pixelStride, i % depth.getWidth(), i / depth.getWidth());
                             if (mm > 0) { valid++; sum += mm; }
                         }
-                        if (centerIndex < buffer.limit()) centerMm = buffer.get(centerIndex) & 0xFFFF;
                         if (tapStage > 0) {
-                            int tx = Math.max(0, Math.min(depth.getWidth() - 1, (int)(tapX * depth.getWidth())));
-                            int ty = Math.max(0, Math.min(depth.getHeight() - 1, (int)(tapY * depth.getHeight())));
-                            int sample = buffer.get(ty * depth.getWidth() + tx) & 0xFFFF;
+                            FloatBuffer viewPoint = ByteBuffer.allocateDirect(8).order(ByteOrder.nativeOrder()).asFloatBuffer();
+                            FloatBuffer imagePoint = ByteBuffer.allocateDirect(8).order(ByteOrder.nativeOrder()).asFloatBuffer();
+                            viewPoint.put(new float[]{tapX * viewWidth, tapY * viewHeight}).position(0);
+                            frame.transformCoordinates2d(com.google.ar.core.Coordinates2d.VIEW, viewPoint, com.google.ar.core.Coordinates2d.IMAGE_NORMALIZED, imagePoint);
+                            float imageU = Math.max(0f, Math.min(1f, imagePoint.get(0))), imageV = Math.max(0f, Math.min(1f, imagePoint.get(1)));
+                            int tx = Math.max(0, Math.min(depth.getWidth()-1, (int)(imageU * depth.getWidth())));
+                            int ty = Math.max(0, Math.min(depth.getHeight()-1, (int)(imageV * depth.getHeight())));
+                            int sample = readDepthMm(depthBytes, rowStride, pixelStride, tx, ty);
                             if (sample > 0) {
+                                com.google.ar.core.Camera camera = frame.getCamera();
+                                float[] focal = camera.getImageIntrinsics().getFocalLength(), principal = camera.getImageIntrinsics().getPrincipalPoint();
+                                int[] imageSize = camera.getImageIntrinsics().getImageDimensions();
+                                float u = imageU * imageSize[0], v = imageV * imageSize[1], z = sample / 1000f;
+                                float pointX = (u - principal[0]) / focal[0] * z, pointY = (v - principal[1]) / focal[1] * z;
                                 if (tapStage == 1) {
-                                    firstX = tapX; firstY = tapY; firstDepth = sample; tapStage = 2;
+                                    firstX = pointX; firstY = pointY; firstDepth = z; tapStage = 2;
                                     updateStatus("Point 1 Depth: " + sample + " mm\\nဒုတိယအမှတ်ကို နှိပ်ပါ");
                                 } else {
-                                    float dx = (tapX - firstX) * depth.getWidth();
-                                    float dy = (tapY - firstY) * depth.getHeight();
-                                    float dz = (sample - firstDepth) / 10f;
-                                    float approx = (float)Math.sqrt(dx * dx + dy * dy + dz * dz);
+                                    float dx = pointX-firstX, dy = pointY-firstY, dz = z-firstDepth;
+                                    float distanceMm = (float)(Math.sqrt(dx*dx+dy*dy+dz*dz)*1000f);
                                     tapStage = 0;
-                                    updateStatus("Point 1 Depth: " + firstDepth + " mm\\nPoint 2 Depth: " + sample + " mm\\nDepth-assisted image estimate: " + String.format(java.util.Locale.US, "%.1f", approx) + " px-equivalent\\nတိကျသော mm အကွာအဝေးမဟုတ်ပါ");
+                                    updateStatus("ARCore 3D point distance: " + String.format(java.util.Locale.US, "%.1f", distanceMm) + " mm\\nဤသည် ring diameter တိုင်းတာချက်မဟုတ်ပါ။");
                                 }
                             } else updateStatus("ရွေးထားသောနေရာ Depth မရပါ။ နောက်နေရာနှိပ်ပါ");
                         }
@@ -412,6 +422,12 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
                 emitError(e.getMessage());
                 updateStatus("ARCore Error\n" + (e.getMessage() == null ? "မသိရှိသော အမှား" : e.getMessage()));
             }
+        }
+
+        private int readDepthMm(ByteBuffer data, int rowStride, int pixelStride, int x, int y) {
+            int offset = y * rowStride + x * pixelStride;
+            if (offset < 0 || offset + 1 >= data.limit()) return 0;
+            return data.getShort(offset) & 0xFFFF;
         }
 
         void measureTap(float x, float y) {

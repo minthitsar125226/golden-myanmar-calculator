@@ -39,6 +39,10 @@ export function RingDetectionScreen() {
   const [liveDepthBusy, setLiveDepthBusy] = useState(false);
   const [liveDepthRunning, setLiveDepthRunning] = useState(false);
   const [liveDepthFrame, setLiveDepthFrame] = useState<ArCoreDepthFrameEvent | null>(null);
+  const [cloudUploadStatus, setCloudUploadStatus] = useState<"idle" | "uploading" | "success" | "error">("idle");
+  const [cloudReportId, setCloudReportId] = useState("");
+  const [cloudReportUrl, setCloudReportUrl] = useState("");
+  const depthReportApi = "https://depth-test-api.minthitsaraung06.workers.dev/submit";
   const [referenceMm, setReferenceMm] = useState(String(DEFAULT_REFERENCE_MM));
   const [measureMode, setMeasureMode] = useState<MeasureMode>("");
   const [calibrationPoints, setCalibrationPoints] = useState<ImagePoint[]>([]);
@@ -61,6 +65,37 @@ export function RingDetectionScreen() {
       setLiveDepthFrame(event);
       if (event.status === "SESSION_ERROR" || event.status === "STOPPED") setLiveDepthRunning(false);
       if (event.status === "DEPTH_FRAME_AVAILABLE") setLiveDepthRunning(true);
+      if (event.status === "DEPTH_MEASUREMENT_COMPLETE") {
+        setCloudUploadStatus("uploading");
+        setCloudReportId("");
+        setCloudReportUrl("");
+        const metrics = {
+          status: event.status,
+          frameCount: event.frameCount ?? null,
+          width: event.width ?? null,
+          height: event.height ?? null,
+          validSamplePercent: event.validSamplePercent ?? null,
+          averageDepthMm: event.averageDepthMm ?? null,
+          centerDepthMm: event.centerDepthMm ?? null,
+          tap1DepthMm: event.tap1DepthMm ?? null,
+          tap2DepthMm: event.tap2DepthMm ?? null,
+          point1: { xMm: event.point1Xmm ?? null, yMm: event.point1Ymm ?? null, zMm: event.point1Zmm ?? null },
+          point2: { xMm: event.point2Xmm ?? null, yMm: event.point2Ymm ?? null, zMm: event.point2Zmm ?? null },
+          distanceMm: event.distanceMm ?? null,
+          note: "3D tap-to-tap distance; not a verified ring inner-diameter measurement",
+        };
+        void fetch(depthReportApi, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ metrics, device: navigator.userAgent.slice(0, 120), appVersion: "android-arcore-diagnostics-v1", testType: "live-depth-two-point" }),
+        }).then(async (response) => {
+          const payload = await response.json();
+          if (!response.ok || !payload?.ok || !payload?.id) throw new Error(payload?.error || "Cloud upload failed");
+          setCloudReportId(String(payload.id));
+          setCloudReportUrl(String(payload.reportUrl || ""));
+          setCloudUploadStatus("success");
+        }).catch(() => setCloudUploadStatus("error"));
+      }
     }).then((listener) => { handle = listener; }).catch(() => undefined);
     return () => { active = false; if (handle) void handle.remove(); };
   }, []);
@@ -247,6 +282,14 @@ export function RingDetectionScreen() {
           <button type="button" onClick={startLiveDepthTest} disabled={liveDepthBusy || liveDepthRunning || !Capacitor.isNativePlatform()} className="w-full rounded-xl bg-primary px-3 py-3 text-xs font-semibold text-primary-foreground disabled:opacity-50">
             {liveDepthBusy ? "AR Camera စတင်နေသည်…" : liveDepthRunning ? "AR Camera စမ်းသပ်နေသည်" : "Live AR Camera ဖွင့်ပြီး Depth စမ်းမည်"}
           </button>
+          <div className="rounded-lg border border-border p-3 space-y-1 text-[11px]">
+            <p className="font-semibold text-foreground">Cloud စမ်းသပ်ရလဒ် Upload</p>
+            <p className={cloudUploadStatus === "success" ? "text-emerald-600" : cloudUploadStatus === "error" ? "text-red-500" : "text-muted-foreground"}>
+              {cloudUploadStatus === "uploading" ? "Cloud သို့ ပို့နေသည်…" : cloudUploadStatus === "success" ? "Cloud Upload အောင်မြင်ပါသည်" : cloudUploadStatus === "error" ? "Upload မအောင်မြင်ပါ။ Internet / Worker ကို စစ်ဆေးပါ။" : "ပထမနှင့် ဒုတိယအမှတ်ကို နှိပ်ပြီးမှ Upload လုပ်ပါမည်။"}
+            </p>
+            {cloudReportId && <p className="break-all text-foreground">Report ID: {cloudReportId}</p>}
+            {cloudReportUrl && <a href={cloudReportUrl} target="_blank" rel="noreferrer" className="text-primary underline">Cloud Report ဖွင့်ရန်</a>}
+          </div>
           {liveDepthFrame && <div className="rounded-lg bg-muted/40 p-3 space-y-1 text-[11px]">
             <p className="font-semibold text-foreground">Live Depth အခြေအနေ: {liveDepthFrame.status}</p>
             {liveDepthFrame.width && <p>Depth Resolution: {liveDepthFrame.width} × {liveDepthFrame.height}</p>}

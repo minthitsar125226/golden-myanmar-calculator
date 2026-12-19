@@ -230,7 +230,7 @@ export function RingDetectionScreen() {
     }
 
     const next = [...innerPoints, point];
-    if (next.length < 4) { setInnerPoints(next); setMessage(next.length === 1 ? "ဘယ်ဘက်အတွင်းအစွန်းကို ရွေးပါ။" : next.length === 2 ? "အပေါ်ဘက်အတွင်းအစွန်းကို ရွေးပါ။" : "နောက်ဆုံး အောက်ဘက်အတွင်းအစွန်းကို ရွေးပါ။"); return; }
+    if (next.length < 4) { setInnerPoints(next); setMessage(next.length === 1 ? "ညာဘက်အတွင်းအစွန်းကို ရွေးပါ။" : next.length === 2 ? "အပေါ်ဘက်အတွင်းအစွန်းကို ရွေးပါ။" : "နောက်ဆုံး အောက်ဘက်အတွင်းအစွန်းကို ရွေးပါ။"); return; }
     setInnerPoints(next); setMeasureMode("");
     const horizontal = distance(next[0], next[1]) / pixelsPerMm;
     const vertical = distance(next[2], next[3]) / pixelsPerMm;
@@ -351,7 +351,7 @@ export function RingDetectionScreen() {
         <label className="block space-y-1 text-xs"><span className="font-medium">Reference အလျား (mm)</span><input type="number" inputMode="decimal" min="10" max="500" step="0.01" value={referenceMm} onChange={(event) => setReferenceMm(event.target.value)} className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground" /></label>
         <p className="text-[11px] text-muted-foreground">ID-1 ဘဏ်ကတ်၏ အလျားကို အသုံးပြုပါက 85.60 mm ဖြစ်သည်။ Reference နှင့် လက်စွပ်သည် တစ်ပြင်တည်းရှိပြီး ကင်မရာကို မျက်နှာပြင်နှင့် တတ်နိုင်သမျှ ထောင့်မှန်ထားပါ။</p>
         <div className="grid grid-cols-2 gap-2">
-          <button type="button" onClick={() => { setCalibrationPoints([]); setInnerPoints([]); setPixelsPerMm(0); setDiameterMm(null); setMeasureMode("calibration"); setMessage("Reference ပစ္စည်း၏ အစွန်းနှစ်ဖက်ကို ပုံပေါ်တွင် တစ်ချက်စီနှိပ်ပါ။"); }} className={`rounded-xl px-3 py-2.5 text-xs font-semibold ${measureMode === "calibration" ? "bg-primary text-primary-foreground" : "border border-border"}`}>① Reference အမှတ်ပေးရန်</button>
+          <button type="button" onClick={() => { setCalibrationPoints([]); setInnerPoints([]); setPixelsPerMm(0); setDiameterMm(null); setDiameterAxes(null); setMeasureMode("calibration"); setMessage("Reference ပစ္စည်း၏ အစွန်းနှစ်ဖက်ကို ပုံပေါ်တွင် တစ်ချက်စီနှိပ်ပါ။"); }} className={`rounded-xl px-3 py-2.5 text-xs font-semibold ${measureMode === "calibration" ? "bg-primary text-primary-foreground" : "border border-border"}`}>① Reference အမှတ်ပေးရန်</button>
           <button type="button" disabled={!pixelsPerMm} onClick={() => { setInnerPoints([]); setDiameterMm(null); setDiameterAxes(null); setMeasureMode("inner"); setMessage("ဘယ်/ညာ အတွင်းအစွန်း ၂ မှတ်၊ ပြီးလျှင် အပေါ်/အောက် အတွင်းအစွန်း ၂ မှတ်ကို အစဉ်လိုက်ရွေးပါ။"); }} className={`rounded-xl px-3 py-2.5 text-xs font-semibold disabled:opacity-40 ${measureMode === "inner" ? "bg-primary text-primary-foreground" : "border border-border"}`}>② အတွင်းအချင်းရွေးရန်</button>
         </div>
         {pixelsPerMm > 0 && <p className="text-xs text-emerald-500">Calibration: {pixelsPerMm.toFixed(2)} pixels/mm</p>}

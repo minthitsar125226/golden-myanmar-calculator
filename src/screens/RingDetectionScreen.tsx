@@ -49,6 +49,7 @@ export function RingDetectionScreen() {
   const [innerPoints, setInnerPoints] = useState<ImagePoint[]>([]);
   const [pixelsPerMm, setPixelsPerMm] = useState(0);
   const [diameterMm, setDiameterMm] = useState<number | null>(null);
+  const [diameterAxes, setDiameterAxes] = useState<{ horizontal: number; vertical: number; differencePercent: number } | null>(null);
   const apiUrl = import.meta.env.VITE_RING_DETECTION_API_URL?.trim() || "https://ring-detection-api.minthitsaraung06.workers.dev/detect";
   const apiConfigured = Boolean(apiUrl);
   const sizeTable = getMyanmarRingSizeTable();
@@ -109,6 +110,7 @@ export function RingDetectionScreen() {
     setInnerPoints([]);
     setPixelsPerMm(0);
     setDiameterMm(null);
+    setDiameterAxes(null);
   };
 
   const handleImage = (event: ChangeEvent<HTMLInputElement>) => {
@@ -228,18 +230,18 @@ export function RingDetectionScreen() {
     }
 
     const next = [...innerPoints, point];
-    if (next.length < 2) { setInnerPoints(next); return; }
-    const measured = distance(next[0], next[1]) / pixelsPerMm;
-    setInnerPoints(next);
-    setMeasureMode("");
-    if (!Number.isFinite(measured) || measured < 10 || measured > 30) {
-      setInnerPoints([]);
-      setDiameterMm(null);
-      setMessage("တိုင်းတာမှု " + measured.toFixed(2) + " mm သည် လက်စွပ်အတွင်းအချင်း 10–30 mm စစ်ဆေးကန့်သတ်ချက်အတွင်း မရှိပါ။ အမှတ်များနှင့် Calibration ကို ပြန်စစ်ပါ။");
-      return;
-    }
-    setDiameterMm(measured);
-    setMessage("တိုင်းတာပြီးပါပြီ။ အမှတ်နှစ်ခုကို လက်စွပ်အတွင်းအစွန်းပေါ် တိကျစွာ ရွေးထားကြောင်း စစ်ဆေးပါ။");
+    if (next.length < 4) { setInnerPoints(next); setMessage(next.length === 1 ? "ဘယ်ဘက်အတွင်းအစွန်းကို ရွေးပါ။" : next.length === 2 ? "အပေါ်ဘက်အတွင်းအစွန်းကို ရွေးပါ။" : "နောက်ဆုံး အောက်ဘက်အတွင်းအစွန်းကို ရွေးပါ။"); return; }
+    setInnerPoints(next); setMeasureMode("");
+    const horizontal = distance(next[0], next[1]) / pixelsPerMm;
+    const vertical = distance(next[2], next[3]) / pixelsPerMm;
+    const measured = (horizontal + vertical) / 2;
+    const differencePercent = measured > 0 ? Math.abs(horizontal - vertical) / measured * 100 : 100;
+    const naturalWidth = imageRef.current?.naturalWidth || 0, naturalHeight = imageRef.current?.naturalHeight || 0;
+    const withinDetectedRing = (p: ImagePoint) => detections.some((box) => p.x >= box.imageX * naturalWidth && p.x <= (box.imageX + box.imageWidth) * naturalWidth && p.y >= box.imageY * naturalHeight && p.y <= (box.imageY + box.imageHeight) * naturalHeight);
+    if (next.some((p) => !withinDetectedRing(p))) { setInnerPoints([]); setDiameterMm(null); setDiameterAxes(null); setMessage("ရွေးထားသောအမှတ်သည် AI လက်စွပ် Bounding Box အပြင်ဘက်တွင် ရှိနေသည်။ ပြန်ရွေးပါ။"); return; }
+    if (![horizontal, vertical, measured].every(Number.isFinite) || horizontal < 10 || horizontal > 30 || vertical < 10 || vertical > 30) { setInnerPoints([]); setDiameterMm(null); setDiameterAxes(null); setMessage("အချင်းတန်ဖိုး 10–30 mm အတွင်း မရှိပါ။ Calibration နှင့် အမှတ် ၄ ခုကို ပြန်စစ်ပါ။"); return; }
+    setDiameterMm(measured); setDiameterAxes({ horizontal, vertical, differencePercent });
+    setMessage(differencePercent > 15 ? "သတိ: အချင်း ၂ ဘက်ကွာခြားမှု 15% ကျော်နေသည်။ ကင်မရာထောင့်/အမှတ်များကို ပြန်စစ်ပါ။" : "အတွင်းအချင်း ၂ ဘက်တိုင်းတာပြီး ပျမ်းမျှတွက်ချက်ပြီးပါပြီ။ Caliper ဖြင့် အတည်ပြုပါ။");
   };
 
   return (
@@ -321,7 +323,7 @@ export function RingDetectionScreen() {
             </div>)}
             <svg viewBox={`0 0 ${imageRef.current?.naturalWidth || 1} ${imageRef.current?.naturalHeight || 1}`} preserveAspectRatio="none" className={`absolute inset-0 h-full w-full ${measureMode ? "cursor-crosshair" : "pointer-events-none"}`} onClick={handleOverlayClick}>
               {[{ points: calibrationPoints, color: "#ffd166" }, { points: innerPoints, color: "#42e89a" }].map((group, groupIndex) => <g key={groupIndex}>
-                {group.points.length === 2 && <line x1={group.points[0].x} y1={group.points[0].y} x2={group.points[1].x} y2={group.points[1].y} stroke={group.color} strokeWidth={Math.max(4, (imageRef.current?.naturalWidth || 600) * 0.006)} strokeDasharray="12 8" />}
+                {(group.points.length === 2 || (groupIndex === 1 && group.points.length === 4)) && <><line x1={group.points[0].x} y1={group.points[0].y} x2={group.points[1].x} y2={group.points[1].y} stroke={group.color} strokeWidth={Math.max(4, (imageRef.current?.naturalWidth || 600) * 0.006)} strokeDasharray="12 8" />{group.points.length === 4 && <line x1={group.points[2].x} y1={group.points[2].y} x2={group.points[3].x} y2={group.points[3].y} stroke={group.color} strokeWidth={Math.max(4, (imageRef.current?.naturalWidth || 600) * 0.006)} strokeDasharray="12 8" />}</>}
                 {group.points.map((point, index) => <g key={index}>
                   <circle cx={point.x} cy={point.y} r={Math.max(7, (imageRef.current?.naturalWidth || 600) * 0.012)} fill={group.color} stroke="#fff" strokeWidth="2" />
                   <text x={point.x + 10} y={point.y - 10} fill={group.color} fontSize={Math.max(20, (imageRef.current?.naturalWidth || 600) * 0.04)} fontWeight="700">{index + 1}</text>
@@ -345,18 +347,19 @@ export function RingDetectionScreen() {
 
       {detections.length > 0 && <div className="rounded-2xl border border-border bg-card p-4 space-y-3">
         <div className="flex items-center gap-2"><Ruler size={17} className="text-primary" /><h2 className="text-sm font-semibold">လက်စွပ်အတွင်းအချင်း တိုင်းတာရန်</h2></div>
-        <p className="text-xs leading-relaxed text-muted-foreground">Test Page နည်းလမ်းအတိုင်း Reference အလျားနှင့် ပုံပေါ်ရှိ လက်စွပ်အတွင်းအစွန်းကို ကိုယ်တိုင်ရွေးပြီး mm တွက်ချက်ပါမည်။ AI Bounding Box သည် တိုင်းတာမှုကို အလိုအလျောက် မလုပ်ပေးပါ။</p>
+        <p className="text-xs leading-relaxed text-muted-foreground">Test Page နည်းလမ်းအတိုင်း Reference အလျားနှင့် ပုံပေါ်ရှိ လက်စွပ်အတွင်းအစွန်းကို ကိုယ်တိုင်ရွေးပြီး mm တွက်ချက်ပါမည်။ AI Bounding Box အတွင်း အမှတ် ၄ ခုကို ရွေးပြီး ထောင့်မှန် ၂ ဘက်၏ ပျမ်းမျှကို တွက်ချက်ပါမည်။</p>
         <label className="block space-y-1 text-xs"><span className="font-medium">Reference အလျား (mm)</span><input type="number" inputMode="decimal" min="10" max="500" step="0.01" value={referenceMm} onChange={(event) => setReferenceMm(event.target.value)} className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground" /></label>
         <p className="text-[11px] text-muted-foreground">ID-1 ဘဏ်ကတ်၏ အလျားကို အသုံးပြုပါက 85.60 mm ဖြစ်သည်။ Reference နှင့် လက်စွပ်သည် တစ်ပြင်တည်းရှိပြီး ကင်မရာကို မျက်နှာပြင်နှင့် တတ်နိုင်သမျှ ထောင့်မှန်ထားပါ။</p>
         <div className="grid grid-cols-2 gap-2">
           <button type="button" onClick={() => { setCalibrationPoints([]); setInnerPoints([]); setPixelsPerMm(0); setDiameterMm(null); setMeasureMode("calibration"); setMessage("Reference ပစ္စည်း၏ အစွန်းနှစ်ဖက်ကို ပုံပေါ်တွင် တစ်ချက်စီနှိပ်ပါ။"); }} className={`rounded-xl px-3 py-2.5 text-xs font-semibold ${measureMode === "calibration" ? "bg-primary text-primary-foreground" : "border border-border"}`}>① Reference အမှတ်ပေးရန်</button>
-          <button type="button" disabled={!pixelsPerMm} onClick={() => { setInnerPoints([]); setDiameterMm(null); setMeasureMode("inner"); setMessage("လက်စွပ်အပေါက်၏ ဘယ်/ညာ အတွင်းအစွန်းကို တစ်ချက်စီနှိပ်ပါ။"); }} className={`rounded-xl px-3 py-2.5 text-xs font-semibold disabled:opacity-40 ${measureMode === "inner" ? "bg-primary text-primary-foreground" : "border border-border"}`}>② အတွင်းအချင်းရွေးရန်</button>
+          <button type="button" disabled={!pixelsPerMm} onClick={() => { setInnerPoints([]); setDiameterMm(null); setDiameterAxes(null); setMeasureMode("inner"); setMessage("ဘယ်/ညာ အတွင်းအစွန်း ၂ မှတ်၊ ပြီးလျှင် အပေါ်/အောက် အတွင်းအစွန်း ၂ မှတ်ကို အစဉ်လိုက်ရွေးပါ။"); }} className={`rounded-xl px-3 py-2.5 text-xs font-semibold disabled:opacity-40 ${measureMode === "inner" ? "bg-primary text-primary-foreground" : "border border-border"}`}>② အတွင်းအချင်းရွေးရန်</button>
         </div>
         {pixelsPerMm > 0 && <p className="text-xs text-emerald-500">Calibration: {pixelsPerMm.toFixed(2)} pixels/mm</p>}
         <button type="button" onClick={() => { resetMeasurement(); setMessage("တိုင်းတာမှုကို ပြန်စပါ။"); }} className="flex items-center gap-2 text-xs text-muted-foreground"><RotateCcw size={13} /> တိုင်းတာမှု ပြန်စရန်</button>
         {diameterMm !== null && closestSize && <div className="rounded-xl border border-primary/30 bg-primary/5 p-3 space-y-1">
           <p className="text-xs text-muted-foreground">ခန့်မှန်း အတွင်းအချင်း</p>
           <p className="text-2xl font-bold text-primary tabular-nums">{diameterMm.toFixed(2)} mm</p>
+          {diameterAxes && <div className="mt-2 space-y-1 text-[11px] text-muted-foreground"><p>ဘယ်/ညာ အချင်း: {diameterAxes.horizontal.toFixed(2)} mm</p><p>အပေါ်/အောက် အချင်း: {diameterAxes.vertical.toFixed(2)} mm</p><p>၂ ဘက်ကွာခြားမှု: {diameterAxes.differencePercent.toFixed(1)}% {diameterAxes.differencePercent > 15 ? "· ပြန်တိုင်းရန်" : "· အဆင်ပြေ"}</p></div>}
           <p className="text-sm font-semibold text-emerald-500">အနီးစပ်ဆုံး မြန်မာ Size {closestSize.size}</p>
           <p className="text-[11px] text-muted-foreground">Size {closestSize.size} သတ်မှတ်အချင်း {closestSize.diameterMm.toFixed(2)} mm · ကွာခြားချက် {Math.abs(closestSize.diameterMm - diameterMm).toFixed(2)} mm</p>
         </div>}

@@ -7,10 +7,8 @@ import android.opengl.GLES11Ext;
 import android.opengl.GLES20;
 import android.opengl.GLSurfaceView;
 import android.view.Gravity;
-import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.TextView;
-import android.content.pm.ActivityInfo;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -185,6 +183,9 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
                 closeButton.setOnClickListener(v -> { stopLiveSessionInternal(); emitStopped(); });
                 getActivity().addContentView(liveContainer, new FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+                // Dynamically-added GLSurfaceViews do not reliably receive Activity onResume;
+                // explicitly resume it so the GL thread can render the AR camera texture.
+                liveSurface.onResume();
                 JSObject result = new JSObject();
                 result.put("status", "CAMERA_SESSION_STARTING");
                 result.put("message", "AR Camera Session စတင်နေသည်။ Depth frame ရရှိမှုကို စောင့်ကြည့်ပါ။");

@@ -250,9 +250,19 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
     }
 
     private void stopLiveSessionInternal() {
-        if (liveSurface != null) {
-            liveSurface.queueEvent(() -> { if (renderer != null) renderer.closeSession(); });
-            liveSurface.onPause();
+        // Keep a stable renderer reference: the queued GL-thread callback may run
+        // after the plugin fields are cleared below. Referencing the mutable field
+        // from that callback could skip Session.close() and leak the ARCore camera.
+        final DepthRenderer rendererToClose = renderer;
+        final GLSurfaceView surfaceToStop = liveSurface;
+        if (surfaceToStop != null) {
+            if (rendererToClose != null) {
+                surfaceToStop.queueEvent(rendererToClose::closeSession);
+            }
+            surfaceToStop.onPause();
+        } else if (rendererToClose != null) {
+            // Defensive cleanup if the surface was detached before shutdown.
+            rendererToClose.closeSession();
         }
         if (liveContainer != null && liveContainer.getParent() instanceof android.view.ViewGroup) {
             ((android.view.ViewGroup) liveContainer.getParent()).removeView(liveContainer);

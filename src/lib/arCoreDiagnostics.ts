@@ -19,6 +19,9 @@ export interface ArCoreDepthFrameEvent {
   validSamplePercent?: number;
   averageDepthMm?: number;
   centerDepthMm?: number;
+  reticleDepthMm?: number;
+  reticleXNormalized?: number;
+  reticleYNormalized?: number;
   message?: string;
   tap1DepthMm?: number;
   tap2DepthMm?: number;

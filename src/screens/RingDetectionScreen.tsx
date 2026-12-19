@@ -50,6 +50,9 @@ export function RingDetectionScreen() {
   const [pixelsPerMm, setPixelsPerMm] = useState(0);
   const [diameterMm, setDiameterMm] = useState<number | null>(null);
   const [diameterAxes, setDiameterAxes] = useState<{ horizontal: number; vertical: number; differencePercent: number } | null>(null);
+  const [ringCloudStatus, setRingCloudStatus] = useState<"idle" | "uploading" | "success" | "error">("idle");
+  const [ringCloudReportId, setRingCloudReportId] = useState("");
+  const [ringCloudReportUrl, setRingCloudReportUrl] = useState("");
   const apiUrl = import.meta.env.VITE_RING_DETECTION_API_URL?.trim() || "https://ring-detection-api.minthitsaraung06.workers.dev/detect";
   const apiConfigured = Boolean(apiUrl);
   const sizeTable = getMyanmarRingSizeTable();
@@ -111,6 +114,9 @@ export function RingDetectionScreen() {
     setPixelsPerMm(0);
     setDiameterMm(null);
     setDiameterAxes(null);
+    setRingCloudStatus("idle");
+    setRingCloudReportId("");
+    setRingCloudReportUrl("");
   };
 
   const handleImage = (event: ChangeEvent<HTMLInputElement>) => {
@@ -241,7 +247,66 @@ export function RingDetectionScreen() {
     if (next.some((p) => !withinDetectedRing(p))) { setInnerPoints([]); setDiameterMm(null); setDiameterAxes(null); setMessage("ရွေးထားသောအမှတ်သည် AI လက်စွပ် Bounding Box အပြင်ဘက်တွင် ရှိနေသည်။ ပြန်ရွေးပါ။"); return; }
     if (![horizontal, vertical, measured].every(Number.isFinite) || horizontal < 10 || horizontal > 30 || vertical < 10 || vertical > 30) { setInnerPoints([]); setDiameterMm(null); setDiameterAxes(null); setMessage("အချင်းတန်ဖိုး 10–30 mm အတွင်း မရှိပါ။ Calibration နှင့် အမှတ် ၄ ခုကို ပြန်စစ်ပါ။"); return; }
     setDiameterMm(measured); setDiameterAxes({ horizontal, vertical, differencePercent });
-    setMessage(differencePercent > 15 ? "သတိ: အချင်း ၂ ဘက်ကွာခြားမှု 15% ကျော်နေသည်။ ကင်မရာထောင့်/အမှတ်များကို ပြန်စစ်ပါ။" : "အတွင်းအချင်း ၂ ဘက်တိုင်းတာပြီး ပျမ်းမျှတွက်ချက်ပြီးပါပြီ။ Caliper ဖြင့် အတည်ပြုပါ။");
+    setRingCloudStatus("uploading"); setRingCloudReportId(""); setRingCloudReportUrl("");
+    setMessage(differencePercent > 15 ? "သတိ: အချင်း ၂ ဘက်ကွာခြားမှု 15% ကျော်နေသည်။ ကင်မရာထောင့်/အမှတ်များကို ပြန်စစ်ပါ။" : "အတွင်းအချင်း ၂ ဘက်တိုင်းတာပြီး ပျမ်းမျှတွက်ချက်ပြီးပါပြီ။ Cloud သို့ ပို့နေသည်။ Caliper ဖြင့် အတည်ပြုပါ။");
+    void (async () => {
+      try {
+        const image = imageRef.current;
+        let imageBase64: string | undefined;
+        if (image?.naturalWidth && image?.naturalHeight) {
+          const scale = Math.min(1, 1280 / Math.max(image.naturalWidth, image.naturalHeight));
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+          canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+          const context = canvas.getContext("2d");
+          if (context) {
+            context.drawImage(image, 0, 0, canvas.width, canvas.height);
+            const dataUrl = canvas.toDataURL("image/jpeg", 0.68);
+            const encoded = dataUrl.split(",")[1];
+            if (encoded && encoded.length <= 1350000) imageBase64 = encoded;
+          }
+        }
+        const metrics = {
+          measurementType: "assisted-four-point-ring-inner-diameter",
+          measurementMethod: "photo-calibration-manual-four-point",
+          horizontalDiameterMm: Number(horizontal.toFixed(3)),
+          verticalDiameterMm: Number(vertical.toFixed(3)),
+          averageInnerDiameterMm: Number(measured.toFixed(3)),
+          axisDifferencePercent: Number(differencePercent.toFixed(2)),
+          referenceLengthMm: Number(Number(referenceMm).toFixed(3)),
+          pixelsPerMm: Number(pixelsPerMm.toFixed(5)),
+          calibrationPointsPx: calibrationPoints.map((p) => ({ x: Number(p.x.toFixed(1)), y: Number(p.y.toFixed(1)) })),
+          innerDiameterPointsPx: next.map((p) => ({ x: Number(p.x.toFixed(1)), y: Number(p.y.toFixed(1)) })),
+          imageWidthPx: naturalWidth,
+          imageHeightPx: naturalHeight,
+          confidenceThreshold: confidence,
+          detectionCount: detections.length,
+          detections: detections.map((box) => ({ confidence: box.confidence, x: box.x, y: box.y, width: box.width, height: box.height })),
+          validation: { allPointsInsideDetectionBox: true, horizontalRangeMm: [10, 30], verticalRangeMm: [10, 30], warning: differencePercent > 15 ? "axis-difference-over-15-percent" : null },
+          note: "Assisted photo measurement; not automatic segmentation and not ARCore depth. Verify with digital caliper or ring mandrel.",
+        };
+        const response = await fetch(depthReportApi, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            metrics,
+            device: navigator.userAgent.slice(0, 120),
+            appVersion: "ring-measurement-four-point-v1",
+            testType: "ring-inner-diameter-four-point",
+            ...(imageBase64 ? { imageBase64 } : {}),
+          }),
+        });
+        const payload = await response.json();
+        if (!response.ok || !payload?.ok || !payload?.id) throw new Error(payload?.error || "Cloud upload failed");
+        setRingCloudReportId(String(payload.id));
+        setRingCloudReportUrl(String(payload.reportUrl || ""));
+        setRingCloudStatus("success");
+        setMessage("လက်စွပ်အတွင်းအချင်း ရလဒ်ကို Cloudflare သို့ သိမ်းဆည်းပြီးပါပြီ။ Caliper ဖြင့် အတည်ပြုပါ။");
+      } catch (error) {
+        setRingCloudStatus("error");
+        setMessage("တိုင်းတာမှုကို ဖုန်းတွင် တွက်ချက်ပြီးပါပြီ၊ သို့သော် Cloud သို့ မပို့နိုင်ပါ။ Internet/Worker ကို စစ်ဆေးပြီး ထပ်တိုင်းပါ။ " + (error instanceof Error ? error.message : ""));
+      }
+    })();
   };
 
   return (
@@ -360,6 +425,15 @@ export function RingDetectionScreen() {
           <p className="text-xs text-muted-foreground">ခန့်မှန်း အတွင်းအချင်း</p>
           <p className="text-2xl font-bold text-primary tabular-nums">{diameterMm.toFixed(2)} mm</p>
           {diameterAxes && <div className="mt-2 space-y-1 text-[11px] text-muted-foreground"><p>ဘယ်/ညာ အချင်း: {diameterAxes.horizontal.toFixed(2)} mm</p><p>အပေါ်/အောက် အချင်း: {diameterAxes.vertical.toFixed(2)} mm</p><p>၂ ဘက်ကွာခြားမှု: {diameterAxes.differencePercent.toFixed(1)}% {diameterAxes.differencePercent > 15 ? "· ပြန်တိုင်းရန်" : "· အဆင်ပြေ"}</p></div>}
+          <div className="mt-3 rounded-lg border border-border p-3 space-y-1 text-[11px]">
+            <p className="font-semibold text-foreground">Cloudflare သိမ်းဆည်းမှု</p>
+            <p className={ringCloudStatus === "success" ? "text-emerald-600" : ringCloudStatus === "error" ? "text-red-500" : "text-muted-foreground"}>
+              {ringCloudStatus === "uploading" ? "တိုင်းတာချက်ကို Cloudflare သို့ ပို့နေသည်…" : ringCloudStatus === "success" ? "Cloudflare D1 တွင် သိမ်းဆည်းပြီးပါပြီ" : ringCloudStatus === "error" ? "Cloud upload မအောင်မြင်ပါ။ ဖုန်းထဲရှိ ရလဒ်ကိုသာ ရရှိထားသည်။" : "Cloud upload စောင့်ဆိုင်းနေသည်"}
+            </p>
+            {ringCloudReportId && <p className="break-all text-foreground">Report ID: {ringCloudReportId}</p>}
+            {ringCloudReportUrl && <a href={ringCloudReportUrl} target="_blank" rel="noreferrer" className="text-primary underline">Cloud Report ဖွင့်ရန်</a>}
+            <p className="text-muted-foreground">ဓာတ်ပုံကို JPEG အဖြစ် 1280px အများဆုံးနှင့် ပို့ရန်ကြိုးစားမည်။ ဖိုင်ကြီးလွန်းပါက ကိန်းဂဏန်းရလဒ်များကိုသာ ပို့မည်။</p>
+          </div>
           <p className="text-sm font-semibold text-emerald-500">အနီးစပ်ဆုံး မြန်မာ Size {closestSize.size}</p>
           <p className="text-[11px] text-muted-foreground">Size {closestSize.size} သတ်မှတ်အချင်း {closestSize.diameterMm.toFixed(2)} mm · ကွာခြားချက် {Math.abs(closestSize.diameterMm - diameterMm).toFixed(2)} mm</p>
         </div>}

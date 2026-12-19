@@ -3,6 +3,7 @@ package com.minthitsaraung.goldcalc.ai;
 import android.Manifest;
 import android.content.Context;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.opengl.GLES11Ext;
 import android.opengl.GLES20;
 import android.opengl.GLSurfaceView;
@@ -40,6 +41,7 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
     private DepthRenderer renderer;
     private TextView closeButton;
     private TextView depthStatusView;
+    private TextView reticleView;
 
     @PluginMethod
     public void checkDepthSupport(PluginCall call) {
@@ -182,6 +184,19 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
                 });
                 liveContainer.addView(liveSurface, new FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+                reticleView = new TextView(getContext());
+                reticleView.setText("◎\n-- mm\nCENTER");
+                reticleView.setTextColor(0xFF7CFFB2);
+                reticleView.setTextSize(15);
+                reticleView.setGravity(Gravity.CENTER);
+                reticleView.setIncludeFontPadding(false);
+                reticleView.setPadding(12, 12, 12, 12);
+                GradientDrawable reticleBackground = new GradientDrawable();
+                reticleBackground.setShape(GradientDrawable.OVAL);
+                reticleBackground.setColor(0x66101820);
+                reticleBackground.setStroke(3, 0xFF7CFFB2);
+                reticleView.setBackground(reticleBackground);
+                liveContainer.addView(reticleView, new FrameLayout.LayoutParams(124, 124, Gravity.CENTER));
                 closeButton = new TextView(getContext());
                 closeButton.setText("✕  ပိတ်မည်");
                 closeButton.setTextColor(Color.WHITE);
@@ -242,6 +257,7 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
         if (liveContainer != null && liveContainer.getParent() instanceof android.view.ViewGroup) {
             ((android.view.ViewGroup) liveContainer.getParent()).removeView(liveContainer);
         }
+        reticleView = null;
         liveSurface = null;
         liveContainer = null;
         closeButton = null;
@@ -290,7 +306,9 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
         private int stableFrames = 0;
         private long stableSinceMs = 0;
         private float previousAverageMm = 0f, previousCenterMm = 0f;
-        private boolean autoCaptured = false;
+        private float previousReticleMm = 0f;
+        private long reticleStableSinceMs = 0;
+        private long lastAutoCaptureMs = 0;
         private final AtomicBoolean tapPending = new AtomicBoolean(false);
         private volatile float tapX = -1f, tapY = -1f;
         private float firstX = -1f, firstY = -1f, firstDepth = 0f;
@@ -364,6 +382,9 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
                         int total = depth.getWidth() * depth.getHeight(), stride = Math.max(1, total / 2500);
                         int valid = 0; long sum = 0;
                         int centerMm = readDepthMm(depthBytes, rowStride, pixelStride, depth.getWidth()/2, depth.getHeight()/2);
+                        float[] reticleUv = mapReticleToDepth(frame);
+                        int reticleDepthMm = readMedianDepthMm(depthBytes, rowStride, pixelStride,
+                            depth.getWidth(), depth.getHeight(), reticleUv[0], reticleUv[1]);
                         for (int i=0; i<total; i+=stride) {
                             int mm = readDepthMm(depthBytes, rowStride, pixelStride, i % depth.getWidth(), i / depth.getWidth());
                             if (mm > 0) { valid++; sum += mm; }
@@ -372,34 +393,8 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
                         float averageMm = valid == 0 ? 0f : (float) sum / valid;
                         double validPercent = valid * 100.0 / Math.max(1, (total + stride - 1) / stride);
                         boolean depthUsable = validPercent >= 85.0 && centerMm > 0 && averageMm > 0;
-                        boolean depthStable = depthUsable && previousAverageMm > 0 && previousCenterMm > 0
-                            && Math.abs(averageMm - previousAverageMm) <= 25f
-                            && Math.abs(centerMm - previousCenterMm) <= 30f;
-                        if (!autoCaptured) {
-                            if (depthStable) {
-                                if (stableFrames == 0) stableSinceMs = stabilityNow;
-                                stableFrames++;
-                            } else {
-                                stableFrames = depthUsable ? 1 : 0;
-                                stableSinceMs = depthUsable ? stabilityNow : 0;
-                            }
-                            previousAverageMm = averageMm;
-                            previousCenterMm = centerMm;
-                            if (stableFrames >= 40 && stableSinceMs > 0 && stabilityNow - stableSinceMs >= 2200) {
-                                autoCaptured = true;
-                                JSObject automatic = new JSObject();
-                                automatic.put("status", "DEPTH_AUTO_CAPTURED");
-                                automatic.put("frameCount", frameCount);
-                                automatic.put("width", depth.getWidth());
-                                automatic.put("height", depth.getHeight());
-                                automatic.put("validSamplePercent", validPercent);
-                                automatic.put("averageDepthMm", averageMm);
-                                automatic.put("centerDepthMm", centerMm);
-                                automatic.put("note", "Automatic stable-scene depth snapshot; not a verified ring inner-diameter measurement");
-                                notifyListeners("depthFrame", automatic);
-                                updateStatus("ကင်မရာ Depth တည်ငြိမ်မှု အတည်ပြုပြီး\nAuto Record လုပ်ပြီး Cloud သို့ ပို့နေသည်...");
-                            }
-                        }
+                        previousAverageMm = averageMm;
+                        previousCenterMm = centerMm;
                         if (tapStage > 0 && tapPending.compareAndSet(true, false)) {
                             FloatBuffer viewPoint = ByteBuffer.allocateDirect(8).order(ByteOrder.nativeOrder()).asFloatBuffer();
                             FloatBuffer imagePoint = ByteBuffer.allocateDirect(8).order(ByteOrder.nativeOrder()).asFloatBuffer();
@@ -445,21 +440,47 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
                             } else updateStatus("ရွေးထားသောနေရာ Depth မရပါ။ နောက်နေရာနှိပ်ပါ");
                         }
                         long now = System.currentTimeMillis();
-                        if (now - lastEventMs > 700) {
+                        if (now - lastEventMs > 500) {
                             lastEventMs = now;
+                            updateReticle(reticleDepthMm);
                             JSObject data = new JSObject();
                             data.put("status", "DEPTH_FRAME_AVAILABLE");
                             data.put("frameCount", frameCount);
                             data.put("width", depth.getWidth());
                             data.put("height", depth.getHeight());
-                            data.put("validSamplePercent", valid * 100.0 / Math.max(1, (total + stride - 1) / stride));
-                            data.put("averageDepthMm", valid == 0 ? 0 : sum / valid);
+                            data.put("validSamplePercent", validPercent);
+                            data.put("averageDepthMm", averageMm);
                             data.put("centerDepthMm", centerMm);
+                            data.put("reticleDepthMm", reticleDepthMm);
                             notifyListeners("depthFrame", data);
-                            updateStatus("Depth Frame ရရှိနေသည်\nResolution: " + depth.getWidth() + " × " + depth.getHeight() +
-                                "\nValid Depth: " + String.format(java.util.Locale.US, "%.1f%%", valid * 100.0 / Math.max(1, (total + stride - 1) / stride)) +
-                                "\nAverage: " + (valid == 0 ? 0 : sum / valid) + " mm | Center: " + centerMm + " mm");
+                            updateStatus("Depth ရရှိနေသည် | Reticle: " + (reticleDepthMm > 0 ? reticleDepthMm + " mm" : "မရသေး")
+                                + "\nValid: " + String.format(java.util.Locale.US, "%.1f%%", validPercent)
+                                + " | Resolution: " + depth.getWidth() + " × " + depth.getHeight());
                         }
+                        if (reticleDepthMm > 0 && validPercent >= 85.0) {
+                            boolean stable = previousReticleMm > 0 && Math.abs(reticleDepthMm - previousReticleMm) <= 20;
+                            if (stable) {
+                                if (reticleStableSinceMs == 0) reticleStableSinceMs = now;
+                            } else reticleStableSinceMs = now;
+                            if (reticleStableSinceMs > 0 && now - reticleStableSinceMs >= 1500 && now - lastAutoCaptureMs >= 5000) {
+                                lastAutoCaptureMs = now;
+                                JSObject automatic = new JSObject();
+                                automatic.put("status", "DEPTH_RETICLE_AUTO_CAPTURED");
+                                automatic.put("frameCount", frameCount);
+                                automatic.put("width", depth.getWidth());
+                                automatic.put("height", depth.getHeight());
+                                automatic.put("validSamplePercent", validPercent);
+                                automatic.put("averageDepthMm", averageMm);
+                                automatic.put("centerDepthMm", centerMm);
+                                automatic.put("reticleDepthMm", reticleDepthMm);
+                                automatic.put("reticleXNormalized", reticleUv[0]);
+                                automatic.put("reticleYNormalized", reticleUv[1]);
+                                automatic.put("note", "Stable center-reticle surface range in millimeters; not object dimensions or ring inner diameter");
+                                notifyListeners("depthFrame", automatic);
+                                updateStatus("Reticle Auto Record ပြီးပါပြီ\n" + reticleDepthMm + " mm | Cloud သို့ ပို့နေသည်...");
+                            }
+                        } else reticleStableSinceMs = 0;
+                        previousReticleMm = reticleDepthMm;
                     } finally { depth.close(); }
                 } catch (NotYetAvailableException e) {
                     long now = System.currentTimeMillis();
@@ -477,6 +498,39 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
                 emitError(e.getMessage());
                 updateStatus("ARCore Error\n" + (e.getMessage() == null ? "မသိရှိသော အမှား" : e.getMessage()));
             }
+        }
+
+        private float[] mapReticleToDepth(Frame frame) {
+            FloatBuffer viewPoint = ByteBuffer.allocateDirect(8).order(ByteOrder.nativeOrder()).asFloatBuffer();
+            FloatBuffer imagePoint = ByteBuffer.allocateDirect(8).order(ByteOrder.nativeOrder()).asFloatBuffer();
+            viewPoint.put(new float[]{viewWidth * 0.5f, viewHeight * 0.5f}).position(0);
+            frame.transformCoordinates2d(com.google.ar.core.Coordinates2d.VIEW, viewPoint,
+                com.google.ar.core.Coordinates2d.IMAGE_NORMALIZED, imagePoint);
+            return new float[]{Math.max(0f, Math.min(1f, imagePoint.get(0))),
+                Math.max(0f, Math.min(1f, imagePoint.get(1)))};
+        }
+
+        private int readMedianDepthMm(ByteBuffer data, int rowStride, int pixelStride,
+            int width, int height, float normalizedX, float normalizedY) {
+            int cx = Math.max(0, Math.min(width - 1, (int)(normalizedX * width)));
+            int cy = Math.max(0, Math.min(height - 1, (int)(normalizedY * height)));
+            int[] samples = new int[25];
+            int count = 0;
+            for (int dy = -2; dy <= 2; dy++) for (int dx = -2; dx <= 2; dx++) {
+                int x = Math.max(0, Math.min(width - 1, cx + dx));
+                int y = Math.max(0, Math.min(height - 1, cy + dy));
+                int value = readDepthMm(data, rowStride, pixelStride, x, y);
+                if (value > 0) samples[count++] = value;
+            }
+            if (count == 0) return 0;
+            java.util.Arrays.sort(samples, 0, count);
+            return samples[count / 2];
+        }
+
+        private void updateReticle(int depthMm) {
+            getActivity().runOnUiThread(() -> {
+                if (reticleView != null) reticleView.setText("◎\n" + (depthMm > 0 ? depthMm + " mm" : "-- mm") + "\nCENTER");
+            });
         }
 
         private int readDepthMm(ByteBuffer data, int rowStride, int pixelStride, int x, int y) {

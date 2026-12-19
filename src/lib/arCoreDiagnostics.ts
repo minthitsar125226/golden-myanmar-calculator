@@ -20,6 +20,15 @@ export interface ArCoreDepthFrameEvent {
   averageDepthMm?: number;
   centerDepthMm?: number;
   message?: string;
+  tap1DepthMm?: number;
+  tap2DepthMm?: number;
+  point1Xmm?: number;
+  point1Ymm?: number;
+  point1Zmm?: number;
+  point2Xmm?: number;
+  point2Ymm?: number;
+  point2Zmm?: number;
+  distanceMm?: number;
 }
 
 interface ArCoreDiagnosticsNativePlugin {

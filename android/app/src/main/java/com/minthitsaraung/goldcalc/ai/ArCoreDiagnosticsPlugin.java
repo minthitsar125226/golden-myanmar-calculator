@@ -349,7 +349,6 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
                 GLES20.glDisableVertexAttribArray(texHandle);
                 frameCount++;
                 try {
-                try {
                     android.media.Image depth = frame.acquireDepthImage16Bits();
                     try {
                         ShortBuffer buffer = depth.getPlanes()[0].getBuffer().order(ByteOrder.nativeOrder()).asShortBuffer();

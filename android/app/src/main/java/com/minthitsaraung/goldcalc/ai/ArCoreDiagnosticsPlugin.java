@@ -287,9 +287,14 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
         private int positionHandle, texHandle, samplerHandle;
         private long lastEventMs = 0;
         private int frameCount = 0;
+        private int stableFrames = 0;
+        private long stableSinceMs = 0;
+        private float previousAverageMm = 0f, previousCenterMm = 0f;
+        private boolean autoCaptured = false;
+        private final AtomicBoolean tapPending = new AtomicBoolean(false);
         private volatile float tapX = -1f, tapY = -1f;
         private float firstX = -1f, firstY = -1f, firstDepth = 0f;
-        private int tapStage = 0;
+        private volatile int tapStage = 0;
         private int viewWidth = 1, viewHeight = 1;
 
         DepthRenderer(Session session, TextView statusView) {
@@ -363,7 +368,39 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
                             int mm = readDepthMm(depthBytes, rowStride, pixelStride, i % depth.getWidth(), i / depth.getWidth());
                             if (mm > 0) { valid++; sum += mm; }
                         }
-                        if (tapStage > 0) {
+                        long stabilityNow = System.currentTimeMillis();
+                        float averageMm = valid == 0 ? 0f : (float) sum / valid;
+                        double validPercent = valid * 100.0 / Math.max(1, (total + stride - 1) / stride);
+                        boolean depthUsable = validPercent >= 85.0 && centerMm > 0 && averageMm > 0;
+                        boolean depthStable = depthUsable && previousAverageMm > 0 && previousCenterMm > 0
+                            && Math.abs(averageMm - previousAverageMm) <= 25f
+                            && Math.abs(centerMm - previousCenterMm) <= 30f;
+                        if (!autoCaptured) {
+                            if (depthStable) {
+                                if (stableFrames == 0) stableSinceMs = stabilityNow;
+                                stableFrames++;
+                            } else {
+                                stableFrames = depthUsable ? 1 : 0;
+                                stableSinceMs = depthUsable ? stabilityNow : 0;
+                            }
+                            previousAverageMm = averageMm;
+                            previousCenterMm = centerMm;
+                            if (stableFrames >= 40 && stableSinceMs > 0 && stabilityNow - stableSinceMs >= 2200) {
+                                autoCaptured = true;
+                                JSObject automatic = new JSObject();
+                                automatic.put("status", "DEPTH_AUTO_CAPTURED");
+                                automatic.put("frameCount", frameCount);
+                                automatic.put("width", depth.getWidth());
+                                automatic.put("height", depth.getHeight());
+                                automatic.put("validSamplePercent", validPercent);
+                                automatic.put("averageDepthMm", averageMm);
+                                automatic.put("centerDepthMm", centerMm);
+                                automatic.put("note", "Automatic stable-scene depth snapshot; not a verified ring inner-diameter measurement");
+                                notifyListeners("depthFrame", automatic);
+                                updateStatus("ကင်မရာ Depth တည်ငြိမ်မှု အတည်ပြုပြီး\nAuto Record လုပ်ပြီး Cloud သို့ ပို့နေသည်...");
+                            }
+                        }
+                        if (tapStage > 0 && tapPending.compareAndSet(true, false)) {
                             FloatBuffer viewPoint = ByteBuffer.allocateDirect(8).order(ByteOrder.nativeOrder()).asFloatBuffer();
                             FloatBuffer imagePoint = ByteBuffer.allocateDirect(8).order(ByteOrder.nativeOrder()).asFloatBuffer();
                             viewPoint.put(new float[]{tapX * viewWidth, tapY * viewHeight}).position(0);
@@ -452,6 +489,7 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
             tapX = x; tapY = y;
             if (tapStage == 0) tapStage = 1;
             else tapStage = 2;
+            tapPending.set(true);
             updateStatus(tapStage == 1 ? "ပထမအမှတ်ကို Depth ဖတ်နေသည်..." : "ဒုတိယအမှတ်ကို Depth ဖတ်နေသည်...");
         }
         void pauseSession() { try { session.pause(); } catch (Exception ignored) {} }

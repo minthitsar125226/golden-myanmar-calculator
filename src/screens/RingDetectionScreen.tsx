@@ -65,7 +65,7 @@ export function RingDetectionScreen() {
       setLiveDepthFrame(event);
       if (event.status === "SESSION_ERROR" || event.status === "STOPPED") setLiveDepthRunning(false);
       if (event.status === "DEPTH_FRAME_AVAILABLE") setLiveDepthRunning(true);
-      if (event.status === "DEPTH_MEASUREMENT_COMPLETE" || event.status === "DEPTH_AUTO_CAPTURED") {
+      if (event.status === "DEPTH_MEASUREMENT_COMPLETE" || event.status === "DEPTH_AUTO_CAPTURED" || event.status === "DEPTH_RETICLE_AUTO_CAPTURED") {
         setCloudUploadStatus("uploading");
         setCloudReportId("");
         setCloudReportUrl("");
@@ -77,17 +77,20 @@ export function RingDetectionScreen() {
           validSamplePercent: event.validSamplePercent ?? null,
           averageDepthMm: event.averageDepthMm ?? null,
           centerDepthMm: event.centerDepthMm ?? null,
+          reticleDepthMm: event.reticleDepthMm ?? null,
+          reticleXNormalized: event.reticleXNormalized ?? null,
+          reticleYNormalized: event.reticleYNormalized ?? null,
           tap1DepthMm: event.tap1DepthMm ?? null,
           tap2DepthMm: event.tap2DepthMm ?? null,
           point1: { xMm: event.point1Xmm ?? null, yMm: event.point1Ymm ?? null, zMm: event.point1Zmm ?? null },
           point2: { xMm: event.point2Xmm ?? null, yMm: event.point2Ymm ?? null, zMm: event.point2Zmm ?? null },
           distanceMm: event.distanceMm ?? null,
-          note: event.note || "3D tap-to-tap distance; not a verified ring inner-diameter measurement",
+          note: event.note || (event.status === "DEPTH_RETICLE_AUTO_CAPTURED" ? "Stable center reticle surface distance; not object dimensions" : "3D tap-to-tap distance; not a verified ring inner-diameter measurement"),
         };
         void fetch(depthReportApi, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ metrics, device: navigator.userAgent.slice(0, 120), appVersion: "android-arcore-diagnostics-v1", testType: event.status === "DEPTH_AUTO_CAPTURED" ? "live-depth-auto-stable" : "live-depth-two-point" }),
+          body: JSON.stringify({ metrics, device: navigator.userAgent.slice(0, 120), appVersion: "android-arcore-diagnostics-v1", testType: event.status === "DEPTH_RETICLE_AUTO_CAPTURED" ? "live-depth-reticle-auto" : event.status === "DEPTH_AUTO_CAPTURED" ? "live-depth-auto-stable" : "live-depth-two-point" }),
         }).then(async (response) => {
           const payload = await response.json();
           if (!response.ok || !payload?.ok || !payload?.id) throw new Error(payload?.error || "Cloud upload failed");
@@ -296,12 +299,13 @@ export function RingDetectionScreen() {
             {typeof liveDepthFrame.frameCount === "number" && <p>AR Frame: {liveDepthFrame.frameCount}</p>}
             {typeof liveDepthFrame.validSamplePercent === "number" && <p>Valid Depth Samples: {liveDepthFrame.validSamplePercent.toFixed(1)}%</p>}
             {typeof liveDepthFrame.averageDepthMm === "number" && <p>ပျမ်းမျှ Depth: {liveDepthFrame.averageDepthMm.toFixed(0)} mm</p>}
-            {typeof liveDepthFrame.centerDepthMm === "number" && <p>အလယ်ဗဟို Depth: {liveDepthFrame.centerDepthMm > 0 ? liveDepthFrame.centerDepthMm + " mm" : "မရရှိသေး"}</p>}
+            {typeof liveDepthFrame.centerDepthMm === "number" && <p>Depth Image Center: {liveDepthFrame.centerDepthMm > 0 ? liveDepthFrame.centerDepthMm + " mm" : "မရရှိသေး"}</p>}
+            {typeof liveDepthFrame.reticleDepthMm === "number" && <p className="font-semibold text-emerald-600">ချိန်ကွင်းအောက်ရှိ အကွာအဝေး: {liveDepthFrame.reticleDepthMm > 0 ? liveDepthFrame.reticleDepthMm + " mm" : "Depth မရရှိသေး"}</p>}
             {liveDepthFrame.message && <p className="text-muted-foreground">{liveDepthFrame.message}</p>}
           </div>}
           {liveDepthRunning && <p className="text-[11px] text-emerald-600">Native AR Camera ဖွင့်ထားသည်။ ပိတ်ရန် Camera Preview အပေါ်ညာဘက်ရှိ “ပိတ်မည်” ကိုနှိပ်ပါ။</p>}
         </div>
-        <p className="text-[11px] leading-relaxed text-muted-foreground">Auto Record သည် Depth Sample 85% အထက်နှင့် အနည်းဆုံး 2.2 စက္ကန့် တည်ငြိမ်မှုရှိမှ တစ်ကြိမ်သာ မှတ်တမ်းတင်သည်။ ဤအချက်အလက်သည် လက်စွပ်အတွင်းအချင်း mm တိုင်းတာချက် မဟုတ်ပါ။</p>
+        <p className="text-[11px] leading-relaxed text-muted-foreground">ကင်မရာဖွင့်သည်နှင့် အလယ်ချိန်ကွင်းတွင် မျက်နှာပြင်အကွာအဝေး (mm) ကို ပြသမည်။ Depth Sample 85% အထက်နှင့် 1.5 စက္ကန့် တည်ငြိမ်ပါက 5 စက္ကန့်ခြား Auto Record လုပ်ပြီး Cloud သို့ ပို့မည်။ ဤတန်ဖိုးသည် ကင်မရာမှ မျက်နှာပြင်အထိ အကွာအဝေးသာဖြစ်ပြီး ပစ္စည်းအရွယ်အစား/လက်စွပ်အချင်း မဟုတ်ပါ။</p>
       </div>
 
       <div className="rounded-2xl border border-border bg-card p-4 space-y-3">

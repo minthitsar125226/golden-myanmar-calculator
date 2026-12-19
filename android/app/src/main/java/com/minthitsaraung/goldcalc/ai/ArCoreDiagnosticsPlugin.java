@@ -174,6 +174,12 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
                 renderer = new DepthRenderer(session, depthStatusView);
                 liveSurface.setRenderer(renderer);
                 liveSurface.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
+                liveSurface.setOnTouchListener((view, event) -> {
+                    if (event.getAction() == android.view.MotionEvent.ACTION_UP && renderer != null) {
+                        renderer.measureTap(event.getX() / Math.max(1f, view.getWidth()), event.getY() / Math.max(1f, view.getHeight()));
+                    }
+                    return true;
+                });
                 liveContainer.addView(liveSurface, new FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
                 closeButton = new TextView(getContext());
@@ -281,6 +287,9 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
         private int positionHandle, texHandle, samplerHandle;
         private long lastEventMs = 0;
         private int frameCount = 0;
+        private volatile float tapX = -1f, tapY = -1f;
+        private float firstX = -1f, firstY = -1f, firstDepth = 0f;
+        private int tapStage = 0;
 
         DepthRenderer(Session session, TextView statusView) {
             this.session = session;
@@ -340,6 +349,7 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
                 GLES20.glDisableVertexAttribArray(texHandle);
                 frameCount++;
                 try {
+                try {
                     android.media.Image depth = frame.acquireDepthImage16Bits();
                     try {
                         ShortBuffer buffer = depth.getPlanes()[0].getBuffer().order(ByteOrder.nativeOrder()).asShortBuffer();
@@ -352,6 +362,24 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
                             if (mm > 0) { valid++; sum += mm; }
                         }
                         if (centerIndex < buffer.limit()) centerMm = buffer.get(centerIndex) & 0xFFFF;
+                        if (tapStage > 0) {
+                            int tx = Math.max(0, Math.min(depth.getWidth() - 1, (int)(tapX * depth.getWidth())));
+                            int ty = Math.max(0, Math.min(depth.getHeight() - 1, (int)(tapY * depth.getHeight())));
+                            int sample = buffer.get(ty * depth.getWidth() + tx) & 0xFFFF;
+                            if (sample > 0) {
+                                if (tapStage == 1) {
+                                    firstX = tapX; firstY = tapY; firstDepth = sample; tapStage = 2;
+                                    updateStatus("Point 1 Depth: " + sample + " mm\\nဒုတိယအမှတ်ကို နှိပ်ပါ");
+                                } else {
+                                    float dx = (tapX - firstX) * depth.getWidth();
+                                    float dy = (tapY - firstY) * depth.getHeight();
+                                    float dz = (sample - firstDepth) / 10f;
+                                    float approx = (float)Math.sqrt(dx * dx + dy * dy + dz * dz);
+                                    tapStage = 0;
+                                    updateStatus("Point 1 Depth: " + firstDepth + " mm\\nPoint 2 Depth: " + sample + " mm\\nDepth-assisted image estimate: " + String.format(java.util.Locale.US, "%.1f", approx) + " px-equivalent\\nတိကျသော mm အကွာအဝေးမဟုတ်ပါ");
+                                }
+                            } else updateStatus("ရွေးထားသောနေရာ Depth မရပါ။ နောက်နေရာနှိပ်ပါ");
+                        }
                         long now = System.currentTimeMillis();
                         if (now - lastEventMs > 700) {
                             lastEventMs = now;
@@ -387,6 +415,12 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
             }
         }
 
+        void measureTap(float x, float y) {
+            tapX = x; tapY = y;
+            if (tapStage == 0) tapStage = 1;
+            else tapStage = 2;
+            updateStatus(tapStage == 1 ? "ပထမအမှတ်ကို Depth ဖတ်နေသည်..." : "ဒုတိယအမှတ်ကို Depth ဖတ်နေသည်...");
+        }
         void pauseSession() { try { session.pause(); } catch (Exception ignored) {} }
         void resumeSession() { try { session.resume(); } catch (Exception e) { emitError(e.getMessage()); } }
 

@@ -39,6 +39,7 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
     private GLSurfaceView liveSurface;
     private DepthRenderer renderer;
     private TextView closeButton;
+    private TextView depthStatusView;
 
     @PluginMethod
     public void checkDepthSupport(PluginCall call) {
@@ -164,7 +165,13 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
                 liveContainer.setBackgroundColor(Color.BLACK);
                 liveSurface = new GLSurfaceView(getContext());
                 liveSurface.setEGLContextClientVersion(2);
-                renderer = new DepthRenderer(session);
+                depthStatusView = new TextView(getContext());
+                depthStatusView.setText("ARCore စတင်နေသည်...\nDepth frame စောင့်နေသည်");
+                depthStatusView.setTextColor(Color.WHITE);
+                depthStatusView.setTextSize(14);
+                depthStatusView.setPadding(24, 18, 24, 18);
+                depthStatusView.setBackgroundColor(0xCC101820);
+                renderer = new DepthRenderer(session, depthStatusView);
                 liveSurface.setRenderer(renderer);
                 liveSurface.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
                 liveContainer.addView(liveSurface, new FrameLayout.LayoutParams(
@@ -180,6 +187,11 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
                     Gravity.TOP | Gravity.END);
                 closeParams.setMargins(0, 48, 20, 0);
                 liveContainer.addView(closeButton, closeParams);
+                FrameLayout.LayoutParams statusParams = new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+                    Gravity.BOTTOM);
+                statusParams.setMargins(16, 0, 16, 36);
+                liveContainer.addView(depthStatusView, statusParams);
                 closeButton.setOnClickListener(v -> { stopLiveSessionInternal(); emitStopped(); });
                 getActivity().addContentView(liveContainer, new FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
@@ -227,6 +239,7 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
         liveSurface = null;
         liveContainer = null;
         closeButton = null;
+        depthStatusView = null;
         renderer = null;
     }
 
@@ -260,6 +273,7 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
             "precision mediump float; uniform samplerExternalOES sTexture; varying vec2 vTexCoord; " +
             "void main(){ gl_FragColor=texture2D(sTexture,vTexCoord); }";
         private final Session session;
+        private final TextView statusView;
         private final AtomicBoolean closed = new AtomicBoolean(false);
         private final FloatBuffer vertices = ByteBuffer.allocateDirect(8 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
         private final FloatBuffer texCoords = ByteBuffer.allocateDirect(8 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
@@ -268,8 +282,9 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
         private long lastEventMs = 0;
         private int frameCount = 0;
 
-        DepthRenderer(Session session) {
+        DepthRenderer(Session session, TextView statusView) {
             this.session = session;
+            this.statusView = statusView;
             vertices.put(new float[]{-1f,-1f, 1f,-1f, -1f,1f, 1f,1f}).position(0);
             texCoords.put(new float[]{0f,1f, 1f,1f, 0f,0f, 1f,0f}).position(0);
         }
@@ -349,6 +364,9 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
                             data.put("averageDepthMm", valid == 0 ? 0 : sum / valid);
                             data.put("centerDepthMm", centerMm);
                             notifyListeners("depthFrame", data);
+                            updateStatus("Depth Frame ရရှိနေသည်\nResolution: " + depth.getWidth() + " × " + depth.getHeight() +
+                                "\nValid Depth: " + String.format(java.util.Locale.US, "%.1f%%", valid * 100.0 / Math.max(1, (total + stride - 1) / stride)) +
+                                "\nAverage: " + (valid == 0 ? 0 : sum / valid) + " mm | Center: " + centerMm + " mm");
                         }
                     } finally { depth.close(); }
                 } catch (NotYetAvailableException e) {
@@ -360,9 +378,13 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
                         data.put("frameCount", frameCount);
                         data.put("message", "Depth frame မရသေးပါ။ ဖုန်းကို ဖြည်းဖြည်းရွှေ့ပြီး မျက်နှာပြင်ကို စကင်ဖတ်ပါ။");
                         notifyListeners("depthFrame", data);
+                        updateStatus("Depth frame စောင့်နေသည်\nဖုန်းကို ဖြည်းဖြည်းရွှေ့ပြီး ပတ်ဝန်းကျင်ကို စကင်ဖတ်ပါ");
                     }
                 }
-            } catch (Exception e) { emitError(e.getMessage()); }
+            } catch (Exception e) {
+                emitError(e.getMessage());
+                updateStatus("ARCore Error\n" + (e.getMessage() == null ? "မသိရှိသော အမှား" : e.getMessage()));
+            }
         }
 
         void pauseSession() { try { session.pause(); } catch (Exception ignored) {} }
@@ -373,6 +395,9 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
                 try { session.pause(); } catch (Exception ignored) {}
                 session.close();
             }
+        }
+        private void updateStatus(String text) {
+            getActivity().runOnUiThread(() -> { if (statusView != null) statusView.setText(text); });
         }
         private void emitError(String message) {
             JSObject data = new JSObject();

@@ -269,6 +269,29 @@ export function RingDetectionScreen() {
         const metrics = {
           measurementType: "assisted-four-point-ring-inner-diameter",
           measurementMethod: "photo-calibration-manual-four-point",
+          measurementMethod: "photo-calibration-manual-four-point-with-arcore-depth-context",
+          integration: {
+            mode: "hybrid-context",
+            depthAttached: Boolean(liveDepthFrame && typeof liveDepthFrame.reticleDepthMm === "number" && liveDepthFrame.reticleDepthMm > 0),
+            depthCaptureStatus: liveDepthFrame?.status ?? "NO_ARCORE_DEPTH_SAMPLE",
+            depthIsCameraToSurfaceDistance: true,
+            depthUsedToCalculateDiameter: false,
+            reason: "ARCore reticle depth is attached as contextual sensor data only; it is not substituted for ring dimensions.",
+          },
+          arCoreDepthSnapshot: liveDepthFrame ? {
+            status: liveDepthFrame.status,
+            frameCount: liveDepthFrame.frameCount ?? null,
+            width: liveDepthFrame.width ?? null,
+            height: liveDepthFrame.height ?? null,
+            validSamplePercent: liveDepthFrame.validSamplePercent ?? null,
+            averageDepthMm: liveDepthFrame.averageDepthMm ?? null,
+            centerDepthMm: liveDepthFrame.centerDepthMm ?? null,
+            reticleDepthMm: liveDepthFrame.reticleDepthMm ?? null,
+            reticleXNormalized: liveDepthFrame.reticleXNormalized ?? null,
+            reticleYNormalized: liveDepthFrame.reticleYNormalized ?? null,
+            capturedAt: new Date().toISOString(),
+            note: "Camera-to-surface distance at reticle; contextual measurement, not ring diameter.",
+          } : null,
           horizontalDiameterMm: Number(horizontal.toFixed(3)),
           verticalDiameterMm: Number(vertical.toFixed(3)),
           averageInnerDiameterMm: Number(measured.toFixed(3)),
@@ -283,7 +306,7 @@ export function RingDetectionScreen() {
           detectionCount: detections.length,
           detections: detections.map((box) => ({ confidence: box.confidence, x: box.x, y: box.y, width: box.width, height: box.height })),
           validation: { allPointsInsideDetectionBox: true, horizontalRangeMm: [10, 30], verticalRangeMm: [10, 30], warning: differencePercent > 15 ? "axis-difference-over-15-percent" : null },
-          note: "Assisted photo measurement; not automatic segmentation and not ARCore depth. Verify with digital caliper or ring mandrel.",
+          note: "Assisted four-point photo measurement. ARCore depth, when available, is attached as contextual sensor data and is not used as ring diameter. Verify with digital caliper or ring mandrel.",
         };
         const response = await fetch(depthReportApi, {
           method: "POST",
@@ -291,8 +314,8 @@ export function RingDetectionScreen() {
           body: JSON.stringify({
             metrics,
             device: navigator.userAgent.slice(0, 120),
-            appVersion: "ring-measurement-four-point-v1",
-            testType: "ring-inner-diameter-four-point",
+            appVersion: "ring-measurement-hybrid-context-v2",
+            testType: "hybrid-ring-measurement-with-depth-context",
             ...(imageBase64 ? { imageBase64 } : {}),
           }),
         });
@@ -372,7 +395,7 @@ export function RingDetectionScreen() {
           </div>}
           {liveDepthRunning && <p className="text-[11px] text-emerald-600">Native AR Camera ဖွင့်ထားသည်။ ပိတ်ရန် Camera Preview အပေါ်ညာဘက်ရှိ “ပိတ်မည်” ကိုနှိပ်ပါ။</p>}
         </div>
-        <p className="text-[11px] leading-relaxed text-muted-foreground">ကင်မရာဖွင့်သည်နှင့် အလယ်ချိန်ကွင်းတွင် မျက်နှာပြင်အကွာအဝေး (mm) ကို ပြသမည်။ Depth Sample 85% အထက်နှင့် 1.5 စက္ကန့် တည်ငြိမ်ပါက 5 စက္ကန့်ခြား Auto Record လုပ်ပြီး Cloud သို့ ပို့မည်။ ဤတန်ဖိုးသည် ကင်မရာမှ မျက်နှာပြင်အထိ အကွာအဝေးသာဖြစ်ပြီး ပစ္စည်းအရွယ်အစား/လက်စွပ်အချင်း မဟုတ်ပါ။</p>
+        <p className="text-[11px] leading-relaxed text-muted-foreground">ဤ ARCore Depth သည် Sensor စမ်းသပ်မှုဖြစ်သည်။ ရရှိထားသော နောက်ဆုံး Depth Snapshot ကို Ring တိုင်းတာမှု Cloud Report ထဲတွင်ပါ ပူးတွဲသိမ်းဆည်းမည်။ သို့သော် Camera-to-surface အကွာအဝေးကို လက်စွပ်အချင်းအဖြစ် မသုံးပါ။</p>
       </div>
 
       <div className="rounded-2xl border border-border bg-card p-4 space-y-3">
@@ -427,6 +450,7 @@ export function RingDetectionScreen() {
           {diameterAxes && <div className="mt-2 space-y-1 text-[11px] text-muted-foreground"><p>ဘယ်/ညာ အချင်း: {diameterAxes.horizontal.toFixed(2)} mm</p><p>အပေါ်/အောက် အချင်း: {diameterAxes.vertical.toFixed(2)} mm</p><p>၂ ဘက်ကွာခြားမှု: {diameterAxes.differencePercent.toFixed(1)}% {diameterAxes.differencePercent > 15 ? "· ပြန်တိုင်းရန်" : "· အဆင်ပြေ"}</p></div>}
           <div className="mt-3 rounded-lg border border-border p-3 space-y-1 text-[11px]">
             <p className="font-semibold text-foreground">Cloudflare သိမ်းဆည်းမှု</p>
+            <p className="text-muted-foreground">Hybrid Report: Ring တိုင်းတာချက် + ရရှိနိုင်သော ARCore Depth Snapshot တစ်ခုတည်းတွင် သိမ်းမည်။</p>
             <p className={ringCloudStatus === "success" ? "text-emerald-600" : ringCloudStatus === "error" ? "text-red-500" : "text-muted-foreground"}>
               {ringCloudStatus === "uploading" ? "တိုင်းတာချက်ကို Cloudflare သို့ ပို့နေသည်…" : ringCloudStatus === "success" ? "Cloudflare D1 တွင် သိမ်းဆည်းပြီးပါပြီ" : ringCloudStatus === "error" ? "Cloud upload မအောင်မြင်ပါ။ ဖုန်းထဲရှိ ရလဒ်ကိုသာ ရရှိထားသည်။" : "Cloud upload စောင့်ဆိုင်းနေသည်"}
             </p>

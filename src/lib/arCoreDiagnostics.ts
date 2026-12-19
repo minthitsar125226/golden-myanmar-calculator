@@ -8,7 +8,7 @@ export interface ArCoreDiagnosticResult {
   message: string;
 }
 
-export interface ArCoreDepthFrameEvent {
+export interface ArCoreDepthFrameEvent {\n  cloudUploadStatus?: string;\n  cloudReportId?: string;\n  cloudReportUrl?: string;
   status: string;
   frameCount?: number;
   width?: number;

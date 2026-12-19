@@ -29,6 +29,7 @@ export interface ArCoreDepthFrameEvent {
   point2Ymm?: number;
   point2Zmm?: number;
   distanceMm?: number;
+  note?: string;
 }
 
 interface ArCoreDiagnosticsNativePlugin {

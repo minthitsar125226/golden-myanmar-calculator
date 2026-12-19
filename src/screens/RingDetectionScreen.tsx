@@ -65,7 +65,7 @@ export function RingDetectionScreen() {
       setLiveDepthFrame(event);
       if (event.status === "SESSION_ERROR" || event.status === "STOPPED") setLiveDepthRunning(false);
       if (event.status === "DEPTH_FRAME_AVAILABLE") setLiveDepthRunning(true);
-      if (event.status === "DEPTH_MEASUREMENT_COMPLETE") {
+      if (event.status === "DEPTH_MEASUREMENT_COMPLETE" || event.status === "DEPTH_AUTO_CAPTURED") {
         setCloudUploadStatus("uploading");
         setCloudReportId("");
         setCloudReportUrl("");
@@ -82,12 +82,12 @@ export function RingDetectionScreen() {
           point1: { xMm: event.point1Xmm ?? null, yMm: event.point1Ymm ?? null, zMm: event.point1Zmm ?? null },
           point2: { xMm: event.point2Xmm ?? null, yMm: event.point2Ymm ?? null, zMm: event.point2Zmm ?? null },
           distanceMm: event.distanceMm ?? null,
-          note: "3D tap-to-tap distance; not a verified ring inner-diameter measurement",
+          note: event.note || "3D tap-to-tap distance; not a verified ring inner-diameter measurement",
         };
         void fetch(depthReportApi, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ metrics, device: navigator.userAgent.slice(0, 120), appVersion: "android-arcore-diagnostics-v1", testType: "live-depth-two-point" }),
+          body: JSON.stringify({ metrics, device: navigator.userAgent.slice(0, 120), appVersion: "android-arcore-diagnostics-v1", testType: event.status === "DEPTH_AUTO_CAPTURED" ? "live-depth-auto-stable" : "live-depth-two-point" }),
         }).then(async (response) => {
           const payload = await response.json();
           if (!response.ok || !payload?.ok || !payload?.id) throw new Error(payload?.error || "Cloud upload failed");
@@ -285,7 +285,7 @@ export function RingDetectionScreen() {
           <div className="rounded-lg border border-border p-3 space-y-1 text-[11px]">
             <p className="font-semibold text-foreground">Cloud စမ်းသပ်ရလဒ် Upload</p>
             <p className={cloudUploadStatus === "success" ? "text-emerald-600" : cloudUploadStatus === "error" ? "text-red-500" : "text-muted-foreground"}>
-              {cloudUploadStatus === "uploading" ? "Cloud သို့ ပို့နေသည်…" : cloudUploadStatus === "success" ? "Cloud Upload အောင်မြင်ပါသည်" : cloudUploadStatus === "error" ? "Upload မအောင်မြင်ပါ။ Internet / Worker ကို စစ်ဆေးပါ။" : "ပထမနှင့် ဒုတိယအမှတ်ကို နှိပ်ပြီးမှ Upload လုပ်ပါမည်။"}
+              {cloudUploadStatus === "uploading" ? "Depth တည်ငြိမ်မှုရရှိပါက Auto Record လုပ်ပြီး Cloud သို့ ပို့နေသည်…" : cloudUploadStatus === "success" ? "Auto Record / Cloud Upload အောင်မြင်ပါသည်" : cloudUploadStatus === "error" ? "Upload မအောင်မြင်ပါ။ Internet / Worker ကို စစ်ဆေးပါ။" : "ကင်မရာကို ငြိမ်ငြိမ်ချိန်ထားပါ။ Depth တည်ငြိမ်လာလျှင် အလိုအလျောက် မှတ်တမ်းတင်ပါမည်။"}
             </p>
             {cloudReportId && <p className="break-all text-foreground">Report ID: {cloudReportId}</p>}
             {cloudReportUrl && <a href={cloudReportUrl} target="_blank" rel="noreferrer" className="text-primary underline">Cloud Report ဖွင့်ရန်</a>}
@@ -301,7 +301,7 @@ export function RingDetectionScreen() {
           </div>}
           {liveDepthRunning && <p className="text-[11px] text-emerald-600">Native AR Camera ဖွင့်ထားသည်။ ပိတ်ရန် Camera Preview အပေါ်ညာဘက်ရှိ “ပိတ်မည်” ကိုနှိပ်ပါ။</p>}
         </div>
-        <p className="text-[11px] leading-relaxed text-muted-foreground">မှတ်ချက် — Live Depth စမ်းသပ်မှုသည် Depth frame ရရှိမှုနှင့် အကြမ်းဖျင်း sample များကိုသာ ပြသသည်။ လက်စွပ်အရွယ်အစား mm တိုင်းတာမှုကို မလုပ်သေးပါ။</p>
+        <p className="text-[11px] leading-relaxed text-muted-foreground">Auto Record သည် Depth Sample 85% အထက်နှင့် အနည်းဆုံး 2.2 စက္ကန့် တည်ငြိမ်မှုရှိမှ တစ်ကြိမ်သာ မှတ်တမ်းတင်သည်။ ဤအချက်အလက်သည် လက်စွပ်အတွင်းအချင်း mm တိုင်းတာချက် မဟုတ်ပါ။</p>
       </div>
 
       <div className="rounded-2xl border border-border bg-card p-4 space-y-3">

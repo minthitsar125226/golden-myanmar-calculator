@@ -385,7 +385,25 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
                                     float dx = pointX-firstX, dy = pointY-firstY, dz = z-firstDepth;
                                     float distanceMm = (float)(Math.sqrt(dx*dx+dy*dy+dz*dz)*1000f);
                                     tapStage = 0;
-                                    updateStatus("ARCore 3D point distance: " + String.format(java.util.Locale.US, "%.1f", distanceMm) + " mm\\nဤသည် ring diameter တိုင်းတာချက်မဟုတ်ပါ။");
+                                    JSObject measurement = new JSObject();
+                                    measurement.put("status", "DEPTH_MEASUREMENT_COMPLETE");
+                                    measurement.put("frameCount", frameCount);
+                                    measurement.put("width", depth.getWidth());
+                                    measurement.put("height", depth.getHeight());
+                                    measurement.put("validSamplePercent", valid * 100.0 / Math.max(1, (total + stride - 1) / stride));
+                                    measurement.put("averageDepthMm", valid == 0 ? 0 : sum / valid);
+                                    measurement.put("centerDepthMm", centerMm);
+                                    measurement.put("tap1DepthMm", firstDepth * 1000f);
+                                    measurement.put("tap2DepthMm", sample);
+                                    measurement.put("point1Xmm", firstX * 1000f);
+                                    measurement.put("point1Ymm", firstY * 1000f);
+                                    measurement.put("point1Zmm", firstDepth * 1000f);
+                                    measurement.put("point2Xmm", pointX * 1000f);
+                                    measurement.put("point2Ymm", pointY * 1000f);
+                                    measurement.put("point2Zmm", z * 1000f);
+                                    measurement.put("distanceMm", distanceMm);
+                                    notifyListeners("depthFrame", measurement);
+                                    updateStatus("ARCore 3D point distance: " + String.format(java.util.Locale.US, "%.1f", distanceMm) + " mm\\nCloud သို့ ပို့နေသည်...\\nဤသည် ring diameter တိုင်းတာချက်မဟုတ်ပါ။");
                                 }
                             } else updateStatus("ရွေးထားသောနေရာ Depth မရပါ။ နောက်နေရာနှိပ်ပါ");
                         }

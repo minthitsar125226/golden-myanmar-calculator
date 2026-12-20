@@ -86,7 +86,7 @@ interface ArCoreDiagnosticsNativePlugin {
   startLiveDepthTest(): Promise<{ status: string; message: string }>;
   stopLiveDepthTest(): Promise<{ status: string; message: string }>;
   updateCloudDetectionStatus(options: { status: string }): Promise<{ status: string }>;
-  updateRingDetections(options: { boxesJson: string }): Promise<{ status: string; count?: number }>;
+  updateRingDetections(options: { boxesJson: string; frameId: string }): Promise<{ status: string; count?: number; depthEstimates?: Array<{ status: string; distanceMm: number | null; medianDepthMm: number | null; validSamplePercent: number; validSampleCount: number; sampleCount: number }> }>;
   addListener(
     eventName: "depthFrame",
     listenerFunc: (event: ArCoreDepthFrameEvent) => void,
@@ -105,8 +105,8 @@ export const ArCoreDiagnostics = {
   startLiveDepthTest: () => NativeArCoreDiagnostics.startLiveDepthTest(),
   stopLiveDepthTest: () => NativeArCoreDiagnostics.stopLiveDepthTest(),
   updateCloudDetectionStatus: (status: string) => NativeArCoreDiagnostics.updateCloudDetectionStatus({ status }),
-  updateRingDetections: (boxes: Array<{ x: number; y: number; width: number; height: number; confidence: number }>) =>
-    NativeArCoreDiagnostics.updateRingDetections({ boxesJson: JSON.stringify(boxes) }),
+  updateRingDetections: (boxes: Array<{ x: number; y: number; width: number; height: number; confidence: number }>, frameId: string) =>
+    NativeArCoreDiagnostics.updateRingDetections({ boxesJson: JSON.stringify(boxes), frameId }),
   addDepthFrameListener: (listener: (event: ArCoreDepthFrameEvent) => void) =>
     NativeArCoreDiagnostics.addListener("depthFrame", listener),
   addCloudFrameListener: (listener: (event: ArCoreCloudFrameEvent) => void) =>

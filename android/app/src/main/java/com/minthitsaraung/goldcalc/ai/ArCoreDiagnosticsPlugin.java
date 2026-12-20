@@ -890,7 +890,7 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
                 event.put("reticleDepthMm", reticleDepthMm);
                 event.put("reticleXNormalized", reticleX);
                 event.put("reticleYNormalized", reticleY);
-                event.put("frameAlignment", "SAME_ARCORE_FRAME_PIXEL_REPROJECTION_PENDING");
+                event.put("frameAlignment", "SAME_FRAME_ARCORE_IMAGE_TO_DEPTH_TRANSFORM_CAPTURED");
                 attachCameraGeometry(event, frame);
                 notifyListeners("cloudFrame", event);
                 lastCloudFrameMs = capturedAtMs;

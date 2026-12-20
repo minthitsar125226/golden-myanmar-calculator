@@ -716,7 +716,8 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
                 float u = x + width * (0.5f + (float) Math.cos(angle) * 0.38f);
                 float v = y + height * (0.5f + (float) Math.sin(angle) * 0.38f);
                 float[] uv = snapshot.mapImageNormalizedToDepthUv(u, v);
-                if (uv == null || uv[0] < 0 || uv[0] >= 1 || uv[1] < 0 || uv[1] >= 1) continue;
+                if (uv == null || !Float.isFinite(uv[0]) || !Float.isFinite(uv[1]) ||
+                    uv[0] < 0 || uv[0] >= 1 || uv[1] < 0 || uv[1] >= 1) continue;
                 candidates++;
                 int cx = Math.min(snapshot.depthWidth - 1, Math.max(0, (int) (uv[0] * snapshot.depthWidth)));
                 int cy = Math.min(snapshot.depthHeight - 1, Math.max(0, (int) (uv[1] * snapshot.depthHeight)));
@@ -750,6 +751,13 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
                 : (samples.get(middle - 1) + samples.get(middle)) / 2f;
             float centerU = (x + width * 0.5f) * (snapshot.cameraImageWidth - 1);
             float centerV = (y + height * 0.5f) * (snapshot.cameraImageHeight - 1);
+            if (!Float.isFinite(snapshot.fx) || !Float.isFinite(snapshot.fy) ||
+                snapshot.fx <= 0 || snapshot.fy <= 0) {
+                result.put("status", "CAMERA_INTRINSICS_UNAVAILABLE");
+                result.put("distanceMm", JSONObject.NULL);
+                result.put("medianDepthMm", medianDepthMm);
+                return result;
+            }
             float zMeters = medianDepthMm / 1000f;
             float pointX = (centerU - snapshot.cx) / snapshot.fx * zMeters;
             float pointY = (centerV - snapshot.cy) / snapshot.fy * zMeters;

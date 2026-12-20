@@ -21,6 +21,7 @@ import android.opengl.GLSurfaceView;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -34,6 +35,10 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import com.google.ar.core.ArCoreApk;
 import com.google.ar.core.Config;
+import com.google.ar.core.CameraConfig;
+import com.google.ar.core.CameraConfigFilter;
+import java.util.EnumSet;
+import java.util.List;
 import com.google.ar.core.Frame;
 import com.google.ar.core.Session;
 import com.google.ar.core.exceptions.NotYetAvailableException;
@@ -57,6 +62,7 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
     private TextView depthStatusView;
     private TextView reticleView;
     private RingOverlayView ringOverlayView;
+    private TextView zoomLabelView;
 
     @PluginMethod
     public void checkDepthSupport(PluginCall call) {
@@ -175,7 +181,26 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
                     call.reject("ဤဖုန်းတွင် ARCore Depth Mode မရရှိပါ။");
                     return;
                 }
+                // Prefer the highest CPU image resolution while retaining Depth support and 30 FPS.
+                // ARCore GPU texture resolution is device-selected; this improves the CPU image used by AI snapshots.
+                try {
+                    CameraConfigFilter cameraFilter = new CameraConfigFilter(session)
+                        .setTargetFps(EnumSet.of(CameraConfig.TargetFps.TARGET_FPS_30))
+                        .setDepthSensorUsage(EnumSet.of(CameraConfig.DepthSensorUsage.REQUIRE_AND_USE));
+                    List<CameraConfig> cameraConfigs = session.getSupportedCameraConfigs(cameraFilter);
+                    CameraConfig bestConfig = null;
+                    long bestPixels = -1L;
+                    for (CameraConfig candidate : cameraConfigs) {
+                        long pixels = (long) candidate.getImageSize().getWidth() * candidate.getImageSize().getHeight();
+                        if (pixels > bestPixels) { bestPixels = pixels; bestConfig = candidate; }
+                    }
+                    if (bestConfig != null) session.setCameraConfig(bestConfig);
+                } catch (Exception cameraConfigError) {
+                    android.util.Log.w("GoldCalcCamera", "High-resolution depth camera config unavailable; using ARCore default", cameraConfigError);
+                }
                 config.setDepthMode(Config.DepthMode.AUTOMATIC);
+                // Close-up jewelry work needs autofocus; ARCore defaults can be fixed-focus on some devices.
+                config.setFocusMode(Config.FocusMode.AUTO);
                 session.configure(config);
 
                 liveContainer = new FrameLayout(getContext());
@@ -203,6 +228,29 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
                 // ARCore maps camera-image coordinates into the actual preview view.
                 liveContainer.addView(ringOverlayView, new FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+                // Native digital zoom controls (1.0x–3.0x); zoom affects preview only, not measurement data.
+                LinearLayout zoomControls = new LinearLayout(getContext());
+                zoomControls.setOrientation(LinearLayout.HORIZONTAL);
+                zoomControls.setGravity(Gravity.CENTER);
+                zoomControls.setPadding(10, 6, 10, 6);
+                zoomControls.setBackgroundColor(0xAA101820);
+                TextView zoomOut = new TextView(getContext());
+                zoomOut.setText("−"); zoomOut.setTextColor(Color.WHITE); zoomOut.setTextSize(25);
+                zoomOut.setGravity(Gravity.CENTER); zoomOut.setMinWidth(52); zoomOut.setPadding(8, 4, 8, 4);
+                zoomLabelView = new TextView(getContext());
+                zoomLabelView.setText("1.0×"); zoomLabelView.setTextColor(Color.WHITE);
+                zoomLabelView.setTextSize(15); zoomLabelView.setGravity(Gravity.CENTER);
+                zoomLabelView.setMinWidth(64);
+                TextView zoomIn = new TextView(getContext());
+                zoomIn.setText("+"); zoomIn.setTextColor(Color.WHITE); zoomIn.setTextSize(25);
+                zoomIn.setGravity(Gravity.CENTER); zoomIn.setMinWidth(52); zoomIn.setPadding(8, 4, 8, 4);
+                zoomControls.addView(zoomOut); zoomControls.addView(zoomLabelView); zoomControls.addView(zoomIn);
+                FrameLayout.LayoutParams zoomParams = new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+                zoomParams.topMargin = 48;
+                liveContainer.addView(zoomControls, zoomParams);
+                zoomOut.setOnClickListener(v -> changeLiveZoom(-0.25f));
+                zoomIn.setOnClickListener(v -> changeLiveZoom(0.25f));
                 reticleView = new TextView(getContext());
                 reticleView.setText("◎\n-- mm\nCENTER");
                 reticleView.setTextColor(0xFF7CFFB2);
@@ -247,6 +295,13 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
                 call.reject("AR Camera Session မစတင်နိုင်ပါ: " + e.getMessage(), e);
             }
         });
+    }
+
+    private void changeLiveZoom(float delta) {
+        DepthRenderer active = renderer;
+        if (active == null) return;
+        float value = active.adjustZoom(delta);
+        runOnUiThread(() -> { if (zoomLabelView != null) zoomLabelView.setText(String.format(java.util.Locale.US, "%.1f×", value)); });
     }
 
     @PluginMethod
@@ -416,8 +471,8 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
             "void main(){ gl_Position=aPosition; vTexCoord=aTexCoord; }";
         private static final String FRAGMENT =
             "#extension GL_OES_EGL_image_external : require\n" +
-            "precision mediump float; uniform samplerExternalOES sTexture; varying vec2 vTexCoord; " +
-            "void main(){ gl_FragColor=texture2D(sTexture,vTexCoord); }";
+            "precision mediump float; uniform samplerExternalOES sTexture; uniform float uZoom; varying vec2 vTexCoord; " +
+            "void main(){ vec2 uv=(vTexCoord-vec2(0.5))/uZoom+vec2(0.5); gl_FragColor=texture2D(sTexture,clamp(uv,0.0,1.0)); }";
         private final Session session;
         private final TextView statusView;
         private final RingOverlayView overlayView;
@@ -428,7 +483,8 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
         private final FloatBuffer vertices = ByteBuffer.allocateDirect(8 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
         private final FloatBuffer texCoords = ByteBuffer.allocateDirect(8 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
         private int program, textureId;
-        private int positionHandle, texHandle, samplerHandle;
+        private int positionHandle, texHandle, samplerHandle, zoomHandle;
+        private volatile float liveZoom = 1.0f;
         private long lastEventMs = 0;
         private long lastCloudFrameMs = 0;
         private int frameCount = 0;
@@ -465,6 +521,7 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
             positionHandle = GLES20.glGetAttribLocation(program, "aPosition");
             texHandle = GLES20.glGetAttribLocation(program, "aTexCoord");
             samplerHandle = GLES20.glGetUniformLocation(program, "sTexture");
+            zoomHandle = GLES20.glGetUniformLocation(program, "uZoom");
             try { session.resume(); }
             catch (Exception e) { emitError("ARCore Session resume မအောင်မြင်ပါ: " + e.getMessage()); }
         }
@@ -500,6 +557,7 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
                 GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
                 GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, textureId);
                 GLES20.glUniform1i(samplerHandle, 0);
+                GLES20.glUniform1f(zoomHandle, liveZoom);
                 GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
                 GLES20.glDisableVertexAttribArray(positionHandle);
                 GLES20.glDisableVertexAttribArray(texHandle);
@@ -537,7 +595,8 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
                             FloatBuffer imagePoint = ByteBuffer.allocateDirect(8).order(ByteOrder.nativeOrder()).asFloatBuffer();
                             viewPoint.put(new float[]{tapX * viewWidth, tapY * viewHeight}).position(0);
                             frame.transformCoordinates2d(com.google.ar.core.Coordinates2d.VIEW, viewPoint, com.google.ar.core.Coordinates2d.IMAGE_NORMALIZED, imagePoint);
-                            float imageU = imagePoint.get(0), imageV = imagePoint.get(1);
+                            float imageU = (imagePoint.get(0) - 0.5f) / liveZoom + 0.5f;
+                            float imageV = (imagePoint.get(1) - 0.5f) / liveZoom + 0.5f;
                             // Reject taps transformed outside the camera image instead of silently clamping
                             // them to an edge pixel, which can produce wildly incorrect 3D points.
                             boolean tapInsideImage = imageU >= 0f && imageU < 1f && imageV >= 0f && imageV < 1f;
@@ -773,6 +832,11 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
             return result;
         }
 
+        float adjustZoom(float delta) {
+            liveZoom = Math.max(1.0f, Math.min(3.0f, Math.round((liveZoom + delta) * 4f) / 4f));
+            return liveZoom;
+        }
+
         private void updateRingOverlay(Frame frame) {
             long now = System.currentTimeMillis();
             if (now - lastOverlayUpdateMs < 80) return;
@@ -796,7 +860,8 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
                 float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE;
                 float maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
                 for (int point = 0; point < 4; point++) {
-                    float x = viewPoints.get(point * 2), y = viewPoints.get(point * 2 + 1);
+                    float x = (viewPoints.get(point * 2) - viewWidth * 0.5f) * liveZoom + viewWidth * 0.5f;
+                    float y = (viewPoints.get(point * 2 + 1) - viewHeight * 0.5f) * liveZoom + viewHeight * 0.5f;
                     minX = Math.min(minX, x); minY = Math.min(minY, y);
                     maxX = Math.max(maxX, x); maxY = Math.max(maxY, y);
                 }
@@ -961,8 +1026,10 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
             viewPoint.put(new float[]{viewWidth * 0.5f, viewHeight * 0.5f}).position(0);
             frame.transformCoordinates2d(com.google.ar.core.Coordinates2d.VIEW, viewPoint,
                 com.google.ar.core.Coordinates2d.IMAGE_NORMALIZED, imagePoint);
-            return new float[]{Math.max(0f, Math.min(1f, imagePoint.get(0))),
-                Math.max(0f, Math.min(1f, imagePoint.get(1)))};
+            float imageU = (imagePoint.get(0) - 0.5f) / liveZoom + 0.5f;
+            float imageV = (imagePoint.get(1) - 0.5f) / liveZoom + 0.5f;
+            return new float[]{Math.max(0f, Math.min(1f, imageU)),
+                Math.max(0f, Math.min(1f, imageV))};
         }
 
         private int readMedianDepthMm(ByteBuffer data, int rowStride, int pixelStride,

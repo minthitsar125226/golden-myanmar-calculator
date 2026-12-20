@@ -301,7 +301,7 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
         DepthRenderer active = renderer;
         if (active == null) return;
         float value = active.adjustZoom(delta);
-        runOnUiThread(() -> { if (zoomLabelView != null) zoomLabelView.setText(String.format(java.util.Locale.US, "%.1f×", value)); });
+        getActivity().runOnUiThread(() -> { if (zoomLabelView != null) zoomLabelView.setText(String.format(java.util.Locale.US, "%.1f×", value)); });
     }
 
     @PluginMethod

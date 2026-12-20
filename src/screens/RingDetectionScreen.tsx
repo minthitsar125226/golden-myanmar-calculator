@@ -361,6 +361,9 @@ export function RingDetectionScreen() {
         void ArCoreDiagnostics.updateCloudDetectionStatus(nativeStatus).catch(() => undefined);
       } catch (error) {
         const status = error instanceof Error ? error.message : "ARCore Frame Cloud AI inference မအောင်မြင်ပါ။";
+        setLiveAiDetections([]);
+        depthFiltersRef.current.clear();
+        void ArCoreDiagnostics.updateRingDetections([], "").catch(() => undefined);
         setLiveAiMessage(status);
         void ArCoreDiagnostics.updateCloudDetectionStatus("Cloud AI Error\n" + status).catch(() => undefined);
       } finally { liveInferenceBusyRef.current = false; }

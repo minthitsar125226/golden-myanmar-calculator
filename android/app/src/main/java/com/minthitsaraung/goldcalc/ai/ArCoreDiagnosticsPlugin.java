@@ -3,6 +3,14 @@ package com.minthitsaraung.goldcalc.ai;
 import android.Manifest;
 import android.content.Context;
 import android.graphics.Color;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.ImageFormat;
+import android.graphics.Rect;
+import android.graphics.YuvImage;
+import android.media.Image;
+import android.util.Base64;
+import java.io.ByteArrayOutputStream;
 import android.graphics.drawable.GradientDrawable;
 import android.opengl.GLES11Ext;
 import android.opengl.GLES20;
@@ -232,6 +240,15 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void updateCloudDetectionStatus(PluginCall call) {
+        String status = call.getString("status", "Cloud AI frame result မရရှိသေးပါ။");
+        getActivity().runOnUiThread(() -> {
+            if (depthStatusView != null) depthStatusView.setText(status);
+            JSObject result = new JSObject(); result.put("status", "UPDATED"); call.resolve(result);
+        });
+    }
+
+    @PluginMethod
     public void stopLiveDepthTest(PluginCall call) {
         getActivity().runOnUiThread(() -> {
             stopLiveSessionInternal();
@@ -313,6 +330,7 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
         private int program, textureId;
         private int positionHandle, texHandle, samplerHandle;
         private long lastEventMs = 0;
+        private long lastCloudFrameMs = 0;
         private int frameCount = 0;
         private int stableFrames = 0;
         private long stableSinceMs = 0;
@@ -362,6 +380,7 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
             if (closed.get()) return;
             try {
                 Frame frame = session.update();
+                emitCloudFrameFromArCore(frame);
                 vertices.position(0);
                 texCoords.clear();
                 frame.transformCoordinates2d(
@@ -535,6 +554,56 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
                 emitError(e.getMessage());
                 updateStatus("ARCore Error\n" + (e.getMessage() == null ? "မသိရှိသော အမှား" : e.getMessage()));
             }
+        }
+
+        // Cloud AI uses snapshots from this exact ARCore camera session (no second WebView camera).
+        // Frame ID and capture timestamp are included so later depth/AI fusion can reject stale results.
+        private void emitCloudFrameFromArCore(Frame frame) {
+            long now = System.currentTimeMillis();
+            if (now - lastCloudFrameMs < 1800) return;
+            lastCloudFrameMs = now;
+            Image image = null;
+            try {
+                image = frame.acquireCameraImage();
+                int width = image.getWidth(), height = image.getHeight();
+                Image.Plane[] planes = image.getPlanes();
+                ByteBuffer y = planes[0].getBuffer(), u = planes[1].getBuffer(), v = planes[2].getBuffer();
+                int yRow = planes[0].getRowStride(), yPixel = planes[0].getPixelStride();
+                int uRow = planes[1].getRowStride(), uPixel = planes[1].getPixelStride();
+                int vRow = planes[2].getRowStride(), vPixel = planes[2].getPixelStride();
+                byte[] nv21 = new byte[width * height + width * height / 2];
+                int out = 0;
+                for (int row = 0; row < height; row++) for (int col = 0; col < width; col++)
+                    nv21[out++] = y.get(row * yRow + col * yPixel);
+                for (int row = 0; row < height / 2; row++) for (int col = 0; col < width / 2; col++) {
+                    nv21[out++] = v.get(row * vRow + col * vPixel);
+                    nv21[out++] = u.get(row * uRow + col * uPixel);
+                }
+                YuvImage yuv = new YuvImage(nv21, ImageFormat.NV21, width, height, null);
+                ByteArrayOutputStream rawJpeg = new ByteArrayOutputStream();
+                if (!yuv.compressToJpeg(new Rect(0, 0, width, height), 70, rawJpeg)) return;
+                Bitmap decoded = BitmapFactory.decodeByteArray(rawJpeg.toByteArray(), 0, rawJpeg.size());
+                if (decoded == null) return;
+                int maxEdge = 640;
+                float scale = Math.min(1f, maxEdge / (float)Math.max(decoded.getWidth(), decoded.getHeight()));
+                Bitmap scaled = scale < 1f ? Bitmap.createScaledBitmap(decoded, Math.max(1, Math.round(decoded.getWidth() * scale)), Math.max(1, Math.round(decoded.getHeight() * scale)), true) : decoded;
+                ByteArrayOutputStream jpeg = new ByteArrayOutputStream();
+                scaled.compress(Bitmap.CompressFormat.JPEG, 68, jpeg);
+                if (scaled != decoded) scaled.recycle();
+                decoded.recycle();
+                JSObject event = new JSObject();
+                event.put("status", "ARCORE_CLOUD_FRAME"); event.put("frameCount", frameCount);
+                event.put("capturedAtMs", now); event.put("width", Math.min(width, Math.round(width * scale)));
+                event.put("height", Math.min(height, Math.round(height * scale)));
+                event.put("imageBase64", Base64.encodeToString(jpeg.toByteArray(), Base64.NO_WRAP));
+                notifyListeners("cloudFrame", event);
+            } catch (NotYetAvailableException ignored) {
+                // Camera image can lag the current ARCore frame; retry on the next interval.
+            } catch (Exception e) {
+                JSObject event = new JSObject(); event.put("status", "CLOUD_FRAME_ERROR");
+                event.put("message", e.getMessage() == null ? "ARCore JPEG snapshot failed" : e.getMessage());
+                notifyListeners("cloudFrame", event);
+            } finally { if (image != null) image.close(); }
         }
 
         // Compact, evenly sampled depth image snapshot for later 2D ring-mask association.

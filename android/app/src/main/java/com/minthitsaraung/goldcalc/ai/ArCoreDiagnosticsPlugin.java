@@ -18,6 +18,7 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
+import org.json.JSONArray;
 import com.google.ar.core.ArCoreApk;
 import com.google.ar.core.Config;
 import com.google.ar.core.Frame;
@@ -486,6 +487,9 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
                                 automatic.put("reticleDepthMm", reticleDepthMm);
                                 automatic.put("reticleXNormalized", reticleUv[0]);
                                 automatic.put("reticleYNormalized", reticleUv[1]);
+                                automatic.put("depthMapGridWidth", 24);
+                                automatic.put("depthMapGridHeight", 24);
+                                automatic.put("depthMapMm", buildDepthGrid(depthBytes, rowStride, pixelStride, depth.getWidth(), depth.getHeight(), 24, 24));
                                 attachCameraGeometry(automatic, frame);
                                 automatic.put("note", "Stable center-reticle surface range in millimeters; camera intrinsics/pose metadata attached for later calibrated geometry; not ring diameter");
                                 notifyListeners("depthFrame", automatic);
@@ -510,6 +514,21 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
                 emitError(e.getMessage());
                 updateStatus("ARCore Error\n" + (e.getMessage() == null ? "မသိရှိသော အမှား" : e.getMessage()));
             }
+        }
+
+        // Compact, evenly sampled depth image snapshot for later 2D ring-mask association.
+        // Values are millimeters; 0 means ARCore reported an invalid/no-depth pixel.
+        private JSONArray buildDepthGrid(ByteBuffer data, int rowStride, int pixelStride,
+            int sourceWidth, int sourceHeight, int gridWidth, int gridHeight) {
+            JSONArray grid = new JSONArray();
+            for (int gy = 0; gy < gridHeight; gy++) {
+                int sy = Math.min(sourceHeight - 1, Math.max(0, (int)(((gy + 0.5f) / gridHeight) * sourceHeight)));
+                for (int gx = 0; gx < gridWidth; gx++) {
+                    int sx = Math.min(sourceWidth - 1, Math.max(0, (int)(((gx + 0.5f) / gridWidth) * sourceWidth)));
+                    grid.put(readDepthMm(data, rowStride, pixelStride, sx, sy));
+                }
+            }
+            return grid;
         }
 
         private void attachCameraGeometry(JSObject data, Frame frame) {

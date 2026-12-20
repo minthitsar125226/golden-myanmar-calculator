@@ -50,6 +50,11 @@ export function RingDetectionScreen() {
   const [pixelsPerMm, setPixelsPerMm] = useState(0);
   const [diameterMm, setDiameterMm] = useState<number | null>(null);
   const [diameterAxes, setDiameterAxes] = useState<{ horizontal: number; vertical: number; differencePercent: number } | null>(null);
+  const [caliperMm, setCaliperMm] = useState("");
+  const caliperValue = Number(caliperMm);
+  const caliperValid = caliperMm.trim() !== "" && Number.isFinite(caliperValue) && caliperValue >= 10 && caliperValue <= 30;
+  const caliperErrorMm = diameterMm !== null && caliperValid ? diameterMm - caliperValue : null;
+  const caliperErrorPercent = caliperErrorMm !== null && caliperValid && caliperValue > 0 ? Math.abs(caliperErrorMm) / caliperValue * 100 : null;
   const [ringCloudStatus, setRingCloudStatus] = useState<"idle" | "uploading" | "success" | "error">("idle");
   const [ringCloudReportId, setRingCloudReportId] = useState("");
   const [ringCloudReportUrl, setRingCloudReportUrl] = useState("");
@@ -315,6 +320,36 @@ export function RingDetectionScreen() {
             capturedAt: new Date().toISOString(),
             note: "Camera-to-surface distance at reticle; contextual measurement, not ring diameter.",
           } : null,
+          aiDetectionResult: {
+            model: "Roboflow RF-DETR Small V2 Cloud",
+            inferenceTimeMs: inferenceMs,
+            confidenceThreshold: confidence,
+            detectionCount: detections.length,
+            predictions: detections.map((box) => ({ class: box.class || "Ring", confidence: Number(box.confidence.toFixed(5)), bboxCenterX: box.x, bboxCenterY: box.y, bboxWidth: box.width, bboxHeight: box.height, normalizedBox: { x: box.imageX, y: box.imageY, width: box.imageWidth, height: box.imageHeight } })),
+          },
+          frameAlignment: {
+            status: "NOT_SAME_CAPTURE_FRAME",
+            aiImageWidthPx: naturalWidth,
+            aiImageHeightPx: naturalHeight,
+            arCoreCameraImageWidthPx: liveDepthFrame?.cameraImageWidth ?? null,
+            arCoreCameraImageHeightPx: liveDepthFrame?.cameraImageHeight ?? null,
+            arCoreFrameCount: liveDepthFrame?.frameCount ?? null,
+            arCoreStatus: liveDepthFrame?.status ?? "NO_ARCORE_DEPTH_SAMPLE",
+            depthGridPresent: Boolean(liveDepthFrame?.depthMapMm?.length),
+            depthGridSize: liveDepthFrame?.depthMapGridWidth && liveDepthFrame?.depthMapGridHeight ? [liveDepthFrame.depthMapGridWidth, liveDepthFrame.depthMapGridHeight] : null,
+            fusionEnabled: false,
+            reason: "AI uses a still image while ARCore Depth streams in a separate native session; no shared timestamp/frame buffer or validated image-to-depth reprojection exists. Do not sample depth against these detections until same-frame capture and coordinate transform are implemented.",
+          },
+          caliperValidation: {
+            provided: caliperValid,
+            referenceInnerDiameterMm: caliperValid ? Number(caliperValue.toFixed(3)) : null,
+            appInnerDiameterMm: Number(measured.toFixed(3)),
+            signedErrorMm: caliperErrorMm !== null ? Number(caliperErrorMm.toFixed(3)) : null,
+            absoluteErrorMm: caliperErrorMm !== null ? Number(Math.abs(caliperErrorMm).toFixed(3)) : null,
+            absoluteErrorPercent: caliperErrorPercent !== null ? Number(caliperErrorPercent.toFixed(2)) : null,
+            passAtErrorUnderOrEqual0_2mm: caliperErrorMm !== null ? Math.abs(caliperErrorMm) <= 0.2 : null,
+            note: caliperValid ? "Single manually entered caliper reference; accuracy requires repeated controlled measurements." : "Caliper reference not entered at report time.",
+          },
           horizontalDiameterMm: Number(horizontal.toFixed(3)),
           verticalDiameterMm: Number(vertical.toFixed(3)),
           averageInnerDiameterMm: Number(measured.toFixed(3)),
@@ -461,6 +496,8 @@ export function RingDetectionScreen() {
         <p className="text-xs leading-relaxed text-muted-foreground">Test Page နည်းလမ်းအတိုင်း Reference အလျားနှင့် ပုံပေါ်ရှိ လက်စွပ်အတွင်းအစွန်းကို ကိုယ်တိုင်ရွေးပြီး mm တွက်ချက်ပါမည်။ AI Bounding Box အတွင်း အမှတ် ၄ ခုကို ရွေးပြီး ထောင့်မှန် ၂ ဘက်၏ ပျမ်းမျှကို တွက်ချက်ပါမည်။</p>
         <label className="block space-y-1 text-xs"><span className="font-medium">Reference အလျား (mm)</span><input type="number" inputMode="decimal" min="10" max="500" step="0.01" value={referenceMm} onChange={(event) => setReferenceMm(event.target.value)} className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground" /></label>
         <p className="text-[11px] text-muted-foreground">ID-1 ဘဏ်ကတ်၏ အလျားကို အသုံးပြုပါက 85.60 mm ဖြစ်သည်။ Reference နှင့် လက်စွပ်သည် တစ်ပြင်တည်းရှိပြီး ကင်မရာကို မျက်နှာပြင်နှင့် တတ်နိုင်သမျှ ထောင့်မှန်ထားပါ။</p>
+        <label className="block space-y-1 text-xs"><span className="font-medium">Caliper ဖြင့် တိုင်းထားသော အတွင်းအချင်း (mm) — အမှန်တကယ် Reference</span><input type="number" inputMode="decimal" min="10" max="30" step="0.01" value={caliperMm} onChange={(event) => setCaliperMm(event.target.value)} className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground" placeholder="ဥပမာ 17.25" /><span className="text-[10px] text-muted-foreground">Measurement report တင်ချိန်တွင် ထည့်ပါ။ App-Caliper ကွာခြားချက်ကို Cloud Report ထဲတွင် သိမ်းမည်။</span></label>
+        {diameterMm !== null && caliperValid && <div className="rounded-lg border border-primary/20 bg-primary/5 p-3 text-xs space-y-1"><p>App နှင့် Caliper ကွာခြားချက်: <strong>{Math.abs(diameterMm - caliperValue).toFixed(3)} mm ({caliperErrorPercent?.toFixed(2)}%)</strong></p><p>Signed Error: {caliperErrorMm?.toFixed(3)} mm (App − Caliper)</p><p className={Math.abs(diameterMm - caliperValue) <= 0.2 ? "text-emerald-600 font-semibold" : "text-amber-600 font-semibold"}>{Math.abs(diameterMm - caliperValue) <= 0.2 ? "≤ 0.20 mm စမ်းသပ် threshold အတွင်း" : "0.20 mm threshold ကျော် — calibration/point selection ပြန်စစ်ပါ"}</p></div>
         <div className="grid grid-cols-2 gap-2">
           <button type="button" onClick={() => { setCalibrationPoints([]); setInnerPoints([]); setPixelsPerMm(0); setDiameterMm(null); setDiameterAxes(null); setMeasureMode("calibration"); setMessage("Reference ပစ္စည်း၏ အစွန်းနှစ်ဖက်ကို ပုံပေါ်တွင် တစ်ချက်စီနှိပ်ပါ။"); }} className={`rounded-xl px-3 py-2.5 text-xs font-semibold ${measureMode === "calibration" ? "bg-primary text-primary-foreground" : "border border-border"}`}>① Reference အမှတ်ပေးရန်</button>
           <button type="button" disabled={!pixelsPerMm} onClick={() => { setInnerPoints([]); setDiameterMm(null); setDiameterAxes(null); setMeasureMode("inner"); setMessage("ဘယ်/ညာ အတွင်းအစွန်း ၂ မှတ်၊ ပြီးလျှင် အပေါ်/အောက် အတွင်းအစွန်း ၂ မှတ်ကို အစဉ်လိုက်ရွေးပါ။"); }} className={`rounded-xl px-3 py-2.5 text-xs font-semibold disabled:opacity-40 ${measureMode === "inner" ? "bg-primary text-primary-foreground" : "border border-border"}`}>② အတွင်းအချင်းရွေးရန်</button>

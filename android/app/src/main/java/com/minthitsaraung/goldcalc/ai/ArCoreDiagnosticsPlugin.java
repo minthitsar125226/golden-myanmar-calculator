@@ -3,6 +3,9 @@ package com.minthitsaraung.goldcalc.ai;
 import android.Manifest;
 import android.content.Context;
 import android.graphics.Color;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.ImageFormat;
@@ -16,6 +19,7 @@ import android.opengl.GLES11Ext;
 import android.opengl.GLES20;
 import android.opengl.GLSurfaceView;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 import com.getcapacitor.JSObject;
@@ -27,6 +31,7 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 import org.json.JSONArray;
+import org.json.JSONObject;
 import com.google.ar.core.ArCoreApk;
 import com.google.ar.core.Config;
 import com.google.ar.core.Frame;
@@ -51,6 +56,7 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
     private TextView closeButton;
     private TextView depthStatusView;
     private TextView reticleView;
+    private RingOverlayView ringOverlayView;
 
     @PluginMethod
     public void checkDepthSupport(PluginCall call) {
@@ -182,7 +188,8 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
                 depthStatusView.setTextSize(14);
                 depthStatusView.setPadding(24, 18, 24, 18);
                 depthStatusView.setBackgroundColor(0xCC101820);
-                renderer = new DepthRenderer(session, depthStatusView);
+                ringOverlayView = new RingOverlayView(getContext());
+                renderer = new DepthRenderer(session, depthStatusView, ringOverlayView);
                 liveSurface.setRenderer(renderer);
                 liveSurface.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
                 liveSurface.setOnTouchListener((view, event) -> {
@@ -192,6 +199,9 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
                     return true;
                 });
                 liveContainer.addView(liveSurface, new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+                // ARCore maps camera-image coordinates into the actual preview view.
+                liveContainer.addView(ringOverlayView, new FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
                 reticleView = new TextView(getContext());
                 reticleView.setText("◎\n-- mm\nCENTER");
@@ -249,6 +259,22 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void updateRingDetections(PluginCall call) {
+        String boxesJson = call.getString("boxesJson", "[]");
+        try {
+            JSONArray boxes = new JSONArray(boxesJson);
+            DepthRenderer currentRenderer = renderer;
+            if (currentRenderer != null) currentRenderer.setRingBoxes(boxes);
+            JSObject result = new JSObject();
+            result.put("status", currentRenderer == null ? "CAMERA_NOT_RUNNING" : "OVERLAY_UPDATED");
+            result.put("count", boxes.length());
+            call.resolve(result);
+        } catch (Exception e) {
+            call.reject("Ring overlay data မမှန်ပါ: " + e.getMessage(), e);
+        }
+    }
+
+    @PluginMethod
     public void stopLiveDepthTest(PluginCall call) {
         getActivity().runOnUiThread(() -> {
             stopLiveSessionInternal();
@@ -286,6 +312,7 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
             ((android.view.ViewGroup) liveContainer.getParent()).removeView(liveContainer);
         }
         reticleView = null;
+        ringOverlayView = null;
         liveSurface = null;
         liveContainer = null;
         closeButton = null;
@@ -314,6 +341,44 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
         stopLiveSessionInternal();
     }
 
+    private final class RingOverlayView extends View {
+        private final Paint boxPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint labelPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private volatile float[][] mappedBoxes = new float[0][];
+
+        RingOverlayView(Context context) {
+            super(context);
+            setWillNotDraw(false);
+            setClickable(false);
+            boxPaint.setColor(0xFF31E89B);
+            boxPaint.setStyle(Paint.Style.STROKE);
+            boxPaint.setStrokeWidth(5f);
+            labelPaint.setColor(Color.WHITE);
+            labelPaint.setTextSize(34f);
+            labelPaint.setStyle(Paint.Style.FILL);
+            labelPaint.setShadowLayer(5f, 1f, 2f, Color.BLACK);
+        }
+
+        void setMappedBoxes(float[][] boxes) {
+            mappedBoxes = boxes;
+            postInvalidateOnAnimation();
+        }
+
+        @Override protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            float[][] boxes = mappedBoxes;
+            for (int i = 0; i < boxes.length; i++) {
+                float[] box = boxes[i];
+                if (box == null || box.length < 5) continue;
+                RectF rect = new RectF(box[0], box[1], box[2], box[3]);
+                if (rect.width() < 2 || rect.height() < 2) continue;
+                canvas.drawRoundRect(rect, 10f, 10f, boxPaint);
+                String label = "Ring " + Math.round(Math.max(0f, Math.min(1f, box[4])) * 100f) + "%";
+                canvas.drawText(label, Math.max(8f, rect.left), Math.max(38f, rect.top - 12f), labelPaint);
+            }
+        }
+    }
+
     private final class DepthRenderer implements GLSurfaceView.Renderer {
         private static final String VERTEX =
             "attribute vec4 aPosition; attribute vec2 aTexCoord; varying vec2 vTexCoord; " +
@@ -324,6 +389,9 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
             "void main(){ gl_FragColor=texture2D(sTexture,vTexCoord); }";
         private final Session session;
         private final TextView statusView;
+        private final RingOverlayView overlayView;
+        private volatile float[][] ringBoxes = new float[0][];
+        private long lastOverlayUpdateMs = 0;
         private final AtomicBoolean closed = new AtomicBoolean(false);
         private final FloatBuffer vertices = ByteBuffer.allocateDirect(8 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
         private final FloatBuffer texCoords = ByteBuffer.allocateDirect(8 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
@@ -344,9 +412,10 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
         private volatile int tapStage = 0;
         private int viewWidth = 1, viewHeight = 1;
 
-        DepthRenderer(Session session, TextView statusView) {
+        DepthRenderer(Session session, TextView statusView, RingOverlayView overlayView) {
             this.session = session;
             this.statusView = statusView;
+            this.overlayView = overlayView;
             vertices.put(new float[]{-1f,-1f, 1f,-1f, -1f,1f, 1f,1f}).position(0);
             texCoords.put(new float[]{0f,1f, 1f,1f, 0f,0f, 1f,0f}).position(0);
         }
@@ -380,6 +449,7 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
             if (closed.get()) return;
             try {
                 Frame frame = session.update();
+                updateRingOverlay(frame);
                 vertices.position(0);
                 texCoords.clear();
                 frame.transformCoordinates2d(
@@ -559,6 +629,59 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
                 emitError(e.getMessage());
                 updateStatus("ARCore Error\n" + (e.getMessage() == null ? "မသိရှိသော အမှား" : e.getMessage()));
             }
+        }
+
+        void setRingBoxes(JSONArray boxes) {
+            float[][] parsed = new float[boxes.length()][];
+            for (int i = 0; i < boxes.length(); i++) {
+                JSONObject box = boxes.optJSONObject(i);
+                if (box == null) continue;
+                float x = (float) box.optDouble("x", -1);
+                float y = (float) box.optDouble("y", -1);
+                float width = (float) box.optDouble("width", -1);
+                float height = (float) box.optDouble("height", -1);
+                float confidence = (float) box.optDouble("confidence", 0);
+                if (!Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(width) ||
+                    !Float.isFinite(height) || x < 0 || y < 0 || width <= 0 || height <= 0 ||
+                    x + width > 1.001f || y + height > 1.001f) continue;
+                parsed[i] = new float[]{x, y, width, height, confidence};
+            }
+            ringBoxes = parsed;
+        }
+
+        private void updateRingOverlay(Frame frame) {
+            long now = System.currentTimeMillis();
+            if (now - lastOverlayUpdateMs < 80) return;
+            lastOverlayUpdateMs = now;
+            float[][] boxes = ringBoxes;
+            if (boxes.length == 0) {
+                overlayView.setMappedBoxes(new float[0][]);
+                return;
+            }
+            float[][] mapped = new float[boxes.length][];
+            for (int i = 0; i < boxes.length; i++) {
+                float[] box = boxes[i];
+                if (box == null) continue;
+                FloatBuffer imagePoints = ByteBuffer.allocateDirect(8 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+                FloatBuffer viewPoints = ByteBuffer.allocateDirect(8 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+                float left = box[0], top = box[1], right = left + box[2], bottom = top + box[3];
+                imagePoints.put(new float[]{left, top, right, top, right, bottom, left, bottom}).position(0);
+                frame.transformCoordinates2d(
+                    com.google.ar.core.Coordinates2d.IMAGE_NORMALIZED, imagePoints,
+                    com.google.ar.core.Coordinates2d.VIEW, viewPoints);
+                float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE;
+                float maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
+                for (int point = 0; point < 4; point++) {
+                    float x = viewPoints.get(point * 2), y = viewPoints.get(point * 2 + 1);
+                    minX = Math.min(minX, x); minY = Math.min(minY, y);
+                    maxX = Math.max(maxX, x); maxY = Math.max(maxY, y);
+                }
+                if (Float.isFinite(minX) && Float.isFinite(minY) &&
+                    Float.isFinite(maxX) && Float.isFinite(maxY)) {
+                    mapped[i] = new float[]{minX, minY, maxX, maxY, box[4]};
+                }
+            }
+            overlayView.setMappedBoxes(mapped);
         }
 
         // Camera JPEG and depth grid are emitted from the same ARCore Frame and timestamp.

@@ -563,34 +563,7 @@ export function RingDetectionScreen() {
           <p>DepthMode.AUTOMATIC: <span className="font-medium text-foreground">{depthCheck.depthSupported ? "Supported" : "Not supported / unavailable"}</span></p>
           <p>Diagnostic status: <span className="font-medium text-foreground">{depthCheck.status}</span></p>
         </div>}
-        <div className="border-t border-border pt-3 space-y-2">
-          <div>
-            <h3 className="text-sm font-semibold text-foreground">Live AR Camera + Depth စမ်းသပ်မှု</h3>
-            <p className="text-xs leading-relaxed text-muted-foreground">Camera ကို native ARCore Session ဖြင့်ဖွင့်ပြီး Depth frame အမှန်တကယ်ရရှိ/မရရှိ စမ်းသပ်ပါမည်။ စမ်းသပ်နေစဉ် Camera preview သည် မျက်နှာပြင်အပြည့်ပေါ်မည်။</p>
-          </div>
-          <button type="button" onClick={startLiveDepthTest} disabled={liveDepthBusy || liveDepthRunning || !Capacitor.isNativePlatform()} className="w-full rounded-xl bg-primary px-3 py-3 text-xs font-semibold text-primary-foreground disabled:opacity-50">
-            {liveDepthBusy ? "AR Camera စတင်နေသည်…" : liveDepthRunning ? "AR Camera စမ်းသပ်နေသည်" : "Live AR Camera ဖွင့်ပြီး Depth စမ်းမည်"}
-          </button>
-          <div className="rounded-lg border border-border p-3 space-y-1 text-[11px]">
-            <p className="font-semibold text-foreground">Cloud စမ်းသပ်ရလဒ် Upload</p>
-            <p className={cloudUploadStatus === "success" ? "text-emerald-600" : cloudUploadStatus === "error" ? "text-red-500" : "text-muted-foreground"}>
-              {cloudUploadStatus === "uploading" ? "Depth တည်ငြိမ်မှုရရှိပါက Auto Record လုပ်ပြီး Cloud သို့ ပို့နေသည်…" : cloudUploadStatus === "success" ? "Auto Record / Cloud Upload အောင်မြင်ပါသည်" : cloudUploadStatus === "error" ? "Upload မအောင်မြင်ပါ။ Internet / Worker ကို စစ်ဆေးပါ။" : "ကင်မရာကို ငြိမ်ငြိမ်ချိန်ထားပါ။ Depth တည်ငြိမ်လာလျှင် အလိုအလျောက် မှတ်တမ်းတင်ပါမည်။"}
-            </p>
-            {cloudReportId && <p className="break-all text-foreground">Report ID: {cloudReportId}</p>}
-            {cloudReportUrl && <a href={cloudReportUrl} target="_blank" rel="noreferrer" className="text-primary underline">Cloud Report ဖွင့်ရန်</a>}
-          </div>
-          {liveDepthFrame && <div className="rounded-lg bg-muted/40 p-3 space-y-1 text-[11px]">
-            <p className="font-semibold text-foreground">Live Depth အခြေအနေ: {liveDepthFrame.status}</p>
-            {liveDepthFrame.width && <p>Depth Resolution: {liveDepthFrame.width} × {liveDepthFrame.height}</p>}
-            {typeof liveDepthFrame.frameCount === "number" && <p>AR Frame: {liveDepthFrame.frameCount}</p>}
-            {typeof liveDepthFrame.validSamplePercent === "number" && <p>Valid Depth Samples: {liveDepthFrame.validSamplePercent.toFixed(1)}%</p>}
-            {typeof liveDepthFrame.averageDepthMm === "number" && <p>ပျမ်းမျှ Depth: {liveDepthFrame.averageDepthMm.toFixed(0)} mm</p>}
-            {typeof liveDepthFrame.centerDepthMm === "number" && <p>Depth Image Center: {liveDepthFrame.centerDepthMm > 0 ? liveDepthFrame.centerDepthMm + " mm" : "မရရှိသေး"}</p>}
-            {typeof liveDepthFrame.reticleDepthMm === "number" && <p className="font-semibold text-emerald-600">ချိန်ကွင်းအောက်ရှိ အကွာအဝေး: {liveDepthFrame.reticleDepthMm > 0 ? liveDepthFrame.reticleDepthMm + " mm" : "Depth မရရှိသေး"}</p>}
-            {liveDepthFrame.message && <p className="text-muted-foreground">{liveDepthFrame.message}</p>}
-          </div>}
-          {liveDepthRunning && <p className="text-[11px] text-emerald-600">Native AR Camera ဖွင့်ထားသည်။ ပိတ်ရန် Camera Preview အပေါ်ညာဘက်ရှိ “ပိတ်မည်” ကိုနှိပ်ပါ။</p>}
-        </div>
+        <p className="text-xs leading-relaxed text-muted-foreground">Live Camera ကို အောက်ပါ “Live AI + ARCore Camera ဖွင့်မည်” ခလုတ်တစ်ခုတည်းမှ စတင်ပါ။ ထို session တစ်ခုတည်းက Cloud AI snapshot နှင့် ARCore Depth event များကို ကိုင်တွယ်မည်။</p>
         <p className="text-[11px] leading-relaxed text-muted-foreground">ဤ ARCore Depth သည် Sensor စမ်းသပ်မှုဖြစ်သည်။ ရရှိထားသော နောက်ဆုံး Depth Snapshot ကို Ring တိုင်းတာမှု Cloud Report ထဲတွင်ပါ ပူးတွဲသိမ်းဆည်းမည်။ သို့သော် Camera-to-surface အကွာအဝေးကို လက်စွပ်အချင်းအဖြစ် မသုံးပါ။</p>
       </div>
 
@@ -602,10 +575,10 @@ export function RingDetectionScreen() {
           {liveAiRunning && liveAiDetections.map((box, index) => <div key={index} className="absolute border-2 border-emerald-400 pointer-events-none" style={{ left: (box.imageX * 100) + "%", top: (box.imageY * 100) + "%", width: (box.imageWidth * 100) + "%", height: (box.imageHeight * 100) + "%" }}><span className="absolute -top-6 left-0 whitespace-nowrap rounded bg-emerald-500 px-1.5 py-0.5 text-[10px] font-semibold text-black">Ring {(box.confidence * 100).toFixed(1)}%</span></div>)}
           {!liveAiRunning && <div className="absolute inset-0 flex items-center justify-center text-xs text-white/70">Live Camera ပိတ်ထားသည်</div>}
         </div>
-        <div className="grid grid-cols-2 gap-2"><button type="button" onClick={startLiveAiCamera} disabled={liveAiRunning || liveDepthBusy || busy} className="rounded-xl bg-primary px-3 py-3 text-xs font-semibold text-primary-foreground disabled:opacity-50">Live AI Camera ဖွင့်မည်</button><button type="button" onClick={stopLiveAiCamera} disabled={!liveAiRunning} className="rounded-xl border border-border px-3 py-3 text-xs font-semibold disabled:opacity-50">Camera ပိတ်မည်</button></div>
+        <div className="grid grid-cols-2 gap-2"><button type="button" onClick={startLiveAiCamera} disabled={liveAiRunning || liveDepthBusy || busy} className="rounded-xl bg-primary px-3 py-3 text-xs font-semibold text-primary-foreground disabled:opacity-50">Live AI + ARCore Camera ဖွင့်မည်</button><button type="button" onClick={stopLiveAiCamera} disabled={!liveAiRunning} className="rounded-xl border border-border px-3 py-3 text-xs font-semibold disabled:opacity-50">Camera ပိတ်မည်</button></div>
         {liveAiInferenceMs !== null && <p className="text-[11px] text-muted-foreground">Cloud inference: {liveAiInferenceMs.toFixed(0)} ms · frame size max 640px</p>}
         {liveAiMessage && <p role="status" className="text-xs leading-relaxed text-muted-foreground">{liveAiMessage}</p>}
-        <p className="text-[10px] leading-relaxed text-amber-600">သတိ — Live Video ကို device ပေါ်တွင်ပြပြီး 1.8s ခြားစီ still frame များကို cloud inference လုပ်သည်။ Frame rate သည် Internet/Worker response ပေါ်မူတည်သည်။ ARCore Depth Camera နှင့်တစ်ချိန်တည်းဖွင့်မရနိုင်သဖြင့် Live AI Camera ဖွင့်ချိန် Depth စမ်းသပ်မှုကို ရပ်ထားမည်။</p>
+        <p className="text-[10px] leading-relaxed text-amber-600">သတိ — Live Video ကို device ပေါ်တွင်ပြပြီး 1.8s ခြားစီ still frame များကို cloud inference လုပ်သည်။ Frame rate သည် Internet/Worker response ပေါ်မူတည်သည်။ Android တွင် ARCore Camera session တစ်ခုတည်းမှ Cloud AI snapshot နှင့် Depth event ကို ရယူသည်။</p>
       </div>
 
       <label className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-primary/50 bg-primary/5 px-4 py-5 text-sm font-medium text-primary cursor-pointer">

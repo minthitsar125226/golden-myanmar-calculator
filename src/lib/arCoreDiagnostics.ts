@@ -47,14 +47,29 @@ export interface ArCoreDepthFrameEvent {
   note?: string;
 }
 
+export interface ArCoreCloudFrameEvent {
+  status: string;
+  frameCount?: number;
+  capturedAtMs?: number;
+  width?: number;
+  height?: number;
+  imageBase64?: string;
+  message?: string;
+}
+
 interface ArCoreDiagnosticsNativePlugin {
   checkDepthSupport(): Promise<ArCoreDiagnosticResult>;
   requestInstallOrUpdate(): Promise<{ status: string; message: string }>;
   startLiveDepthTest(): Promise<{ status: string; message: string }>;
   stopLiveDepthTest(): Promise<{ status: string; message: string }>;
+  updateCloudDetectionStatus(options: { status: string }): Promise<{ status: string }>;
   addListener(
     eventName: "depthFrame",
     listenerFunc: (event: ArCoreDepthFrameEvent) => void,
+  ): Promise<PluginListenerHandle>;
+  addListener(
+    eventName: "cloudFrame",
+    listenerFunc: (event: ArCoreCloudFrameEvent) => void,
   ): Promise<PluginListenerHandle>;
 }
 
@@ -65,6 +80,9 @@ export const ArCoreDiagnostics = {
   requestInstallOrUpdate: () => NativeArCoreDiagnostics.requestInstallOrUpdate(),
   startLiveDepthTest: () => NativeArCoreDiagnostics.startLiveDepthTest(),
   stopLiveDepthTest: () => NativeArCoreDiagnostics.stopLiveDepthTest(),
+  updateCloudDetectionStatus: (status: string) => NativeArCoreDiagnostics.updateCloudDetectionStatus({ status }),
   addDepthFrameListener: (listener: (event: ArCoreDepthFrameEvent) => void) =>
     NativeArCoreDiagnostics.addListener("depthFrame", listener),
+  addCloudFrameListener: (listener: (event: ArCoreCloudFrameEvent) => void) =>
+    NativeArCoreDiagnostics.addListener("cloudFrame", listener),
 };

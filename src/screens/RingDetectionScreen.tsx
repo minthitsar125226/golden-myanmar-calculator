@@ -217,6 +217,32 @@ export function RingDetectionScreen() {
         .map((item) => mapToOriginalImage(item, image.naturalWidth, image.naturalHeight));
       setDetections(mapped);
       if (typeof result.time === "number" && Number.isFinite(result.time)) setInferenceMs(result.time * 1000);
+      setRingCloudStatus("uploading"); setRingCloudReportId(""); setRingCloudReportUrl("");
+      void fetch(depthReportApi, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          metrics: {
+            reportType: "ai-ring-detection-result",
+            model: "Roboflow RF-DETR Small V2 Cloud",
+            inferenceTimeMs: typeof result.time === "number" ? Number((result.time * 1000).toFixed(1)) : null,
+            confidenceThreshold: confidence,
+            detectionCount: mapped.length,
+            predictions: mapped.map((box) => ({ class: box.class || "Ring", confidence: Number(box.confidence.toFixed(5)), bboxCenterX: box.x, bboxCenterY: box.y, bboxWidth: box.width, bboxHeight: box.height, normalizedBox: { x: box.imageX, y: box.imageY, width: box.imageWidth, height: box.imageHeight } })),
+            inputImageWidthPx: image.naturalWidth,
+            inputImageHeightPx: image.naturalHeight,
+            imageCapturedAt: new Date().toISOString(),
+            note: "AI detection output on still image; bbox is not an inner-edge segmentation mask and not directly a diameter measurement.",
+          },
+          device: navigator.userAgent.slice(0, 120),
+          appVersion: "ring-ai-detection-report-v1",
+          testType: "ai-ring-detection-result",
+        }),
+      }).then(async (response) => {
+        const payload = await response.json();
+        if (!response.ok || !payload?.ok || !payload?.id) throw new Error(payload?.error || "AI report upload failed");
+        setRingCloudReportId(String(payload.id)); setRingCloudReportUrl(String(payload.reportUrl || "")); setRingCloudStatus("success");
+      }).catch(() => setRingCloudStatus("error"));
       setMessage(mapped.length > 0
         ? "Cloud AI က လက်စွပ် " + mapped.length + " ခု တွေ့ရှိသည်။ အောက်တွင် Reference ဖြင့် အရွယ်အစားကို ကိုယ်တိုင်တိုင်းတာနိုင်သည်။"
         : "Cloud AI က လက်စွပ် မတွေ့ရှိပါ။ Confidence " + Math.round(confidence * 100) + "% ဖြင့် ထပ်စမ်းပါ သို့မဟုတ် ပိုမိုရှင်းလင်းသောပုံကို ရွေးပါ။");

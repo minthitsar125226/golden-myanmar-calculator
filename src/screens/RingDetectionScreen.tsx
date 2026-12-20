@@ -4,7 +4,7 @@ import { Capacitor } from "@capacitor/core";
 import { detectRingCloud, type RingCloudPrediction } from "@/lib/ringDetectionCloud";
 import { ArCoreDiagnostics, type ArCoreDiagnosticResult, type ArCoreDepthFrameEvent } from "@/lib/arCoreDiagnostics";
 import { getClosestMyanmarRingSize, getMyanmarRingSizeTable } from "@/lib/ringSizing";
-import { estimateDepthInDetection, RingDepthMedianFilter } from "@/lib/ringDepthAssociation";
+
 
 type DisplayBox = RingCloudPrediction & { imageX: number; imageY: number; imageWidth: number; imageHeight: number; arDepthMm?: number | null; arDepthValidPercent?: number };
 type ImagePoint = { x: number; y: number };
@@ -29,7 +29,6 @@ export function RingDetectionScreen() {
   const liveVideoRef = useRef<HTMLVideoElement>(null);
   const liveStreamRef = useRef<MediaStream | null>(null);
   const liveInferenceBusyRef = useRef(false);
-  const depthFiltersRef = useRef<Map<number, RingDepthMedianFilter>>(new Map());
   const liveArCoreCloudRef = useRef(false);
   const [liveAiRunning, setLiveAiRunning] = useState(false);
   const [liveAiDetections, setLiveAiDetections] = useState<DisplayBox[]>([]);
@@ -87,6 +86,7 @@ export function RingDetectionScreen() {
     liveStreamRef.current = null;
     if (liveVideoRef.current) liveVideoRef.current.srcObject = null;
     setLiveAiDetections([]);
+    if (Capacitor.isNativePlatform()) void ArCoreDiagnostics.updateRingDetections([]).catch(() => undefined);
     setLiveAiMessage("Live Cloud AI Camera ပိတ်ထားသည်။");
   };
 
@@ -222,32 +222,16 @@ export function RingDetectionScreen() {
         const frameWidth = event.width || result.image?.width || 640;
         const frameHeight = event.height || result.image?.height || 480;
         const mapped = result.predictions.filter((p) => (p.class || "Ring").toLowerCase() === "ring").map((p) => mapToOriginalImage(p, frameWidth, frameHeight));
-        const gridWidth = event.depthMapGridWidth || 24;
-        const gridHeight = event.depthMapGridHeight || 24;
-        const associated = mapped.map((box, index) => {
-          const estimate = estimateDepthInDetection(
-            { x: box.imageX, y: box.imageY, width: box.imageWidth, height: box.imageHeight },
-            event.depthMapMm || [], gridWidth, gridHeight, event.validSamplePercent,
-          );
-          let filter = depthFiltersRef.current.get(index);
-          if (!filter) {
-            filter = new RingDepthMedianFilter(5);
-            depthFiltersRef.current.set(index, filter);
-          }
-          const stableDepth = estimate.status === "ESTIMATE_AVAILABLE"
-            ? filter.push(estimate.distanceMm)
-            : null;
-          return { ...box, arDepthMm: stableDepth, arDepthValidPercent: estimate.validSamplePercent };
-        });
-        if (!associated.length) depthFiltersRef.current.clear();
-        setLiveAiDetections(associated);
+        setLiveAiDetections(mapped);
+        void ArCoreDiagnostics.updateRingDetections(mapped.map((box) => ({
+          x: box.imageX, y: box.imageY, width: box.imageWidth,
+          height: box.imageHeight, confidence: box.confidence,
+        }))).catch(() => undefined);
         setLiveAiInferenceMs(typeof result.time === "number" ? result.time * 1000 : null);
         const frameId = event.frameId || `${event.capturedAtMs ?? Date.now()}-${event.frameCount ?? "unknown"}`;
-        const depthSummary = associated.filter((box) => box.arDepthMm !== null && box.arDepthMm !== undefined)
-          .map((box, index) => "Ring " + (index + 1) + ": ~" + box.arDepthMm!.toFixed(0) + " mm").join(" · ");
-        const status = associated.length
-          ? `ARCore Frame #${event.frameCount ?? "?"} | Ring ${associated.length} ခု | ${depthSummary || "Depth sample မလုံလောက်"} | EXPERIMENTAL`
-          : `ARCore Frame #${event.frameCount ?? "?"} | Cloud AI မှ Ring မတွေ့ | Depth တွဲဖက်ရရှိသည်`;
+        const status = mapped.length
+          ? `ARCore Frame #${event.frameCount ?? "?"} | Ring ${mapped.length} ခု တွေ့ရှိ | Native Overlay ပြထားသည် | Depth Pixel Mapping စစ်ဆေးဆဲ`
+          : `ARCore Frame #${event.frameCount ?? "?"} | Cloud AI မှ Ring မတွေ့ | Depth Mapping စစ်ဆေးဆဲ`;
         setLiveAiMessage(status);
         setCloudUploadStatus("uploading");
         try {
@@ -310,9 +294,9 @@ export function RingDetectionScreen() {
                 bboxWidth: box.width,
                 bboxHeight: box.height,
                 normalizedBox: { x: box.imageX, y: box.imageY, width: box.imageWidth, height: box.imageHeight },
-                coarseDepthEstimateMm: box.arDepthMm ?? null,
-                depthBoxValidSamplePercent: box.arDepthValidPercent ?? null,
-                depthAssociationStatus: "COARSE_NORMALIZED_GRID_ONLY_NOT_PIXEL_REPROJECTED",
+                coarseDepthEstimateMm: null,
+                depthBoxValidSamplePercent: null,
+                depthAssociationStatus: "PIXEL_REPROJECTION_PENDING",
               })),
             },
             frameAlignment: {
@@ -351,7 +335,7 @@ export function RingDetectionScreen() {
           const detail = uploadError instanceof Error ? uploadError.message : "Cloud report upload မအောင်မြင်ပါ။";
           setLiveAiMessage(`${status} | Cloud Save Error: ${detail}`);
         }
-        const nativeStatus = status + "\\nDepth estimate သည် 24×24 grid median ဖြစ်ပြီး pixel reprojection မအတည်ပြုရသေးပါ။ အရွယ်အစားတိုင်းတာမှုအဖြစ် မသုံးပါနှင့်။";
+        const nativeStatus = status + "\\nDepth distance ကို pixel mapping မအတည်ပြုမချင်း မပြသပါ။";
         void ArCoreDiagnostics.updateCloudDetectionStatus(nativeStatus).catch(() => undefined);
       } catch (error) {
         const status = error instanceof Error ? error.message : "ARCore Frame Cloud AI inference မအောင်မြင်ပါ။";

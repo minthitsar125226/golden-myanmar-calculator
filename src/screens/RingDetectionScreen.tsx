@@ -29,7 +29,6 @@ export function RingDetectionScreen() {
   const liveStreamRef = useRef<MediaStream | null>(null);
   const liveInferenceBusyRef = useRef(false);
   const liveArCoreCloudRef = useRef(false);
-  const confidenceRef = useRef(confidence);
   const [liveAiRunning, setLiveAiRunning] = useState(false);
   const [liveAiDetections, setLiveAiDetections] = useState<DisplayBox[]>([]);
   const [liveAiInferenceMs, setLiveAiInferenceMs] = useState<number | null>(null);
@@ -40,6 +39,7 @@ export function RingDetectionScreen() {
   const [detections, setDetections] = useState<DisplayBox[]>([]);
   const [busy, setBusy] = useState(false);
   const [confidence, setConfidence] = useState(0.5);
+  const confidenceRef = useRef(confidence);
   const [message, setMessage] = useState("");
   const [inferenceMs, setInferenceMs] = useState<number | null>(null);
   const [depthCheck, setDepthCheck] = useState<ArCoreDiagnosticResult | null>(null);

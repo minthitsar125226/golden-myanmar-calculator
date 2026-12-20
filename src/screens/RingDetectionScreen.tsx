@@ -96,7 +96,7 @@ export function RingDetectionScreen() {
         const result = await ArCoreDiagnostics.startLiveDepthTest();
         setLiveDepthRunning(true);
         setLiveAiRunning(true);
-        setLiveAiMessage("ARCore Camera ကို Cloud AI Frame Source အဖြစ် အသုံးပြုနေသည်။ 1.8 စက္ကန့်ခြား Snapshot များကို Cloud သို့ပို့မည်။");
+        setLiveAiMessage("ARCore Frame တစ်ခုတည်းမှ Camera Image + Depth ကို Cloud AI သို့ပို့ပြီး AI Result နှင့်အတူ Cloud D1 တွင် သိမ်းဆည်းမည်။ 1.8 စက္ကန့်ခြားစီ စမ်းသပ် Snapshot တင်မည်။");
         setDepthMessage(result.message);
       } catch (error) {
         liveArCoreCloudRef.current = false;
@@ -312,8 +312,9 @@ export function RingDetectionScreen() {
             }),
           });
           const payload = await response.json();
-          if (!response.ok || !payload?.ok || !payload?.id) {
-            throw new Error(payload?.error || `Cloud report upload failed (HTTP ${response.status})`);
+          if (!response.ok || !payload?.ok || !payload?.id ||
+              payload?.assets?.imageStored !== true || payload?.assets?.depthStored !== true) {
+            throw new Error(payload?.error || "Cloud Report ထဲတွင် Image / Depth Asset နှစ်ခုလုံး မသိမ်းနိုင်ပါ။");
           }
           setCloudReportId(String(payload.id));
           const reportUrl = new URL(String(payload.reportUrl));
@@ -685,7 +686,7 @@ export function RingDetectionScreen() {
           {cloudReportId && <p className="break-all text-foreground">Report ID: {cloudReportId}</p>}
           {cloudReportUrl && <a href={cloudReportUrl} target="_blank" rel="noreferrer" className="text-primary underline">Image + Depth ပါသော Cloud Report ဖွင့်ရန်</a>}
         </div>}
-        <p className="text-[10px] leading-relaxed text-amber-600">သတိ — Live Video ကို device ပေါ်တွင်ပြပြီး 1.8s ခြားစီ still frame များကို cloud inference လုပ်သည်။ Frame rate သည် Internet/Worker response ပေါ်မူတည်သည်။ Android တွင် ARCore Camera session တစ်ခုတည်းမှ Cloud AI snapshot နှင့် Depth event ကို ရယူသည်။</p>
+        <p className="text-[10px] leading-relaxed text-amber-600">သတိ — Live Camera ဖွင့်ထားချိန်တွင် 1.8s ခြားစီ ရရှိသော Camera Image၊ Depth Grid နှင့် AI ရလဒ်များကို Cloud D1 တွင် သိမ်းဆည်းမည်။ Cloud Report link သည် ထိုပုံနှင့် Depth Data ကို ပြန်ဖတ်နိုင်သော သီးသန့် Report Link ဖြစ်သောကြောင့် အများသို့ မမျှဝေပါနှင့်။</p>
       </div>
 
       <label className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-primary/50 bg-primary/5 px-4 py-5 text-sm font-medium text-primary cursor-pointer">

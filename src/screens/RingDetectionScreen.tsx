@@ -278,7 +278,6 @@ export function RingDetectionScreen() {
         }
         const metrics = {
           measurementType: "assisted-four-point-ring-inner-diameter",
-          measurementMethod: "photo-calibration-manual-four-point",
           measurementMethod: "photo-calibration-manual-four-point-with-arcore-depth-context",
           integration: {
             mode: "hybrid-context",

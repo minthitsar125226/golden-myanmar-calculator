@@ -372,11 +372,12 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
             float[][] boxes = mappedBoxes;
             for (int i = 0; i < boxes.length; i++) {
                 float[] box = boxes[i];
-                if (box == null || box.length < 5) continue;
+                if (box == null || box.length < 6) continue;
                 RectF rect = new RectF(box[0], box[1], box[2], box[3]);
                 if (rect.width() < 2 || rect.height() < 2) continue;
                 canvas.drawRoundRect(rect, 10f, 10f, boxPaint);
-                String label = "Ring " + Math.round(Math.max(0f, Math.min(1f, box[4])) * 100f) + "%";
+                String label = "Ring " + Math.round(Math.max(0f, Math.min(1f, box[4])) * 100f) +
+                    "%" + (box[5] > 0 ? " · ~" + Math.round(box[5]) + " mm" : " · Depth --");
                 canvas.drawText(label, Math.max(8f, rect.left), Math.max(38f, rect.top - 12f), labelPaint);
             }
         }
@@ -634,11 +635,17 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
             }
         }
 
-        void setRingBoxes(JSONArray boxes) {
+        JSONArray setRingBoxes(JSONArray boxes, String frameId) {
             float[][] parsed = new float[boxes.length()][];
+            JSONArray estimates = new JSONArray();
+            DepthSnapshot snapshot;
+            synchronized (depthSnapshots) { snapshot = depthSnapshots.get(frameId); }
             for (int i = 0; i < boxes.length(); i++) {
                 JSONObject box = boxes.optJSONObject(i);
-                if (box == null) continue;
+                if (box == null) {
+                    estimates.put(depthUnavailable("INVALID_BOX"));
+                    continue;
+                }
                 float x = (float) box.optDouble("x", -1);
                 float y = (float) box.optDouble("y", -1);
                 float width = (float) box.optDouble("width", -1);
@@ -646,10 +653,88 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
                 float confidence = (float) box.optDouble("confidence", 0);
                 if (!Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(width) ||
                     !Float.isFinite(height) || x < 0 || y < 0 || width <= 0 || height <= 0 ||
-                    x + width > 1.001f || y + height > 1.001f) continue;
-                parsed[i] = new float[]{x, y, width, height, confidence};
+                    x + width > 1.001f || y + height > 1.001f) {
+                    estimates.put(depthUnavailable("INVALID_BOX"));
+                    continue;
+                }
+                JSObject estimate = snapshot == null
+                    ? depthUnavailable("FRAME_SNAPSHOT_EXPIRED")
+                    : sampleRingDepth(snapshot, x, y, width, height);
+                float distanceMm = (float) estimate.optDouble("distanceMm", 0);
+                parsed[i] = new float[]{x, y, width, height, confidence, distanceMm};
+                estimates.put(estimate);
             }
             ringBoxes = parsed;
+            return estimates;
+        }
+
+        private JSObject depthUnavailable(String status) {
+            JSObject result = new JSObject();
+            result.put("status", status);
+            result.put("distanceMm", JSONObject.NULL);
+            result.put("medianDepthMm", JSONObject.NULL);
+            result.put("validSamplePercent", 0);
+            result.put("validSampleCount", 0);
+            result.put("sampleCount", 16);
+            return result;
+        }
+
+        private JSObject sampleRingDepth(DepthSnapshot snapshot, float x, float y, float width, float height) {
+            java.util.ArrayList<Integer> samples = new java.util.ArrayList<>();
+            int candidates = 0;
+            // Sample around the ring contour rather than its hollow center.
+            for (int point = 0; point < 16; point++) {
+                double angle = (Math.PI * 2.0 * point) / 16.0;
+                float u = x + width * (0.5f + (float) Math.cos(angle) * 0.38f);
+                float v = y + height * (0.5f + (float) Math.sin(angle) * 0.38f);
+                float[] uv = snapshot.mapImageNormalizedToDepthUv(u, v);
+                if (uv == null || uv[0] < 0 || uv[0] >= 1 || uv[1] < 0 || uv[1] >= 1) continue;
+                candidates++;
+                int cx = Math.min(snapshot.depthWidth - 1, Math.max(0, (int) (uv[0] * snapshot.depthWidth)));
+                int cy = Math.min(snapshot.depthHeight - 1, Math.max(0, (int) (uv[1] * snapshot.depthHeight)));
+                int[] patch = new int[9];
+                int count = 0;
+                for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
+                    int px = Math.max(0, Math.min(snapshot.depthWidth - 1, cx + dx));
+                    int py = Math.max(0, Math.min(snapshot.depthHeight - 1, cy + dy));
+                    int value = snapshot.depthMm[py * snapshot.depthWidth + px];
+                    if (value >= 50 && value <= 10000) patch[count++] = value;
+                }
+                if (count >= 3) {
+                    java.util.Arrays.sort(patch, 0, count);
+                    samples.add(patch[count / 2]);
+                }
+            }
+            double validPercent = candidates == 0 ? 0 : samples.size() * 100.0 / candidates;
+            JSObject result = new JSObject();
+            result.put("sampleCount", candidates);
+            result.put("validSampleCount", samples.size());
+            result.put("validSamplePercent", validPercent);
+            if (candidates < 8 || samples.size() < 6 || validPercent < 50) {
+                result.put("status", "INSUFFICIENT_RING_DEPTH_SAMPLES");
+                result.put("distanceMm", JSONObject.NULL);
+                result.put("medianDepthMm", JSONObject.NULL);
+                return result;
+            }
+            java.util.Collections.sort(samples);
+            int middle = samples.size() / 2;
+            float medianDepthMm = samples.size() % 2 == 1 ? samples.get(middle)
+                : (samples.get(middle - 1) + samples.get(middle)) / 2f;
+            float centerU = (x + width * 0.5f) * (snapshot.cameraImageWidth - 1);
+            float centerV = (y + height * 0.5f) * (snapshot.cameraImageHeight - 1);
+            float zMeters = medianDepthMm / 1000f;
+            float pointX = (centerU - snapshot.cx) / snapshot.fx * zMeters;
+            float pointY = (centerV - snapshot.cy) / snapshot.fy * zMeters;
+            float distanceMm = (float) (Math.sqrt(pointX * pointX + pointY * pointY + zMeters * zMeters) * 1000f);
+            result.put("medianDepthMm", medianDepthMm);
+            if (medianDepthMm < 500 || medianDepthMm > 5000) {
+                result.put("status", "OUTSIDE_ARCORE_OPTIMAL_RANGE");
+                result.put("distanceMm", JSONObject.NULL);
+            } else {
+                result.put("status", "DEPTH_ESTIMATE_AVAILABLE_UNVALIDATED");
+                result.put("distanceMm", distanceMm);
+            }
+            return result;
         }
 
         private void updateRingOverlay(Frame frame) {
@@ -681,7 +766,7 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
                 }
                 if (Float.isFinite(minX) && Float.isFinite(minY) &&
                     Float.isFinite(maxX) && Float.isFinite(maxY)) {
-                    mapped[i] = new float[]{minX, minY, maxX, maxY, box[4]};
+                    mapped[i] = new float[]{minX, minY, maxX, maxY, box[4], box[5]};
                 }
             }
             overlayView.setMappedBoxes(mapped);

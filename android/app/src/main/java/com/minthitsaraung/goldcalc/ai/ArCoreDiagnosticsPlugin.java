@@ -462,6 +462,7 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
                             data.put("averageDepthMm", averageMm);
                             data.put("centerDepthMm", centerMm);
                             data.put("reticleDepthMm", reticleDepthMm);
+                            attachCameraGeometry(data, frame);
                             notifyListeners("depthFrame", data);
                             updateStatus("Depth ရရှိနေသည် | Reticle: " + (reticleDepthMm > 0 ? reticleDepthMm + " mm" : "မရသေး")
                                 + "\nValid: " + String.format(java.util.Locale.US, "%.1f%%", validPercent)
@@ -485,7 +486,8 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
                                 automatic.put("reticleDepthMm", reticleDepthMm);
                                 automatic.put("reticleXNormalized", reticleUv[0]);
                                 automatic.put("reticleYNormalized", reticleUv[1]);
-                                automatic.put("note", "Stable center-reticle surface range in millimeters; not object dimensions or ring inner diameter");
+                                attachCameraGeometry(automatic, frame);
+                                automatic.put("note", "Stable center-reticle surface range in millimeters; camera intrinsics/pose metadata attached for later calibrated geometry; not ring diameter");
                                 notifyListeners("depthFrame", automatic);
                                 updateStatus("Reticle Auto Record ပြီးပါပြီ\n" + reticleDepthMm + " mm | Cloud သို့ ပို့နေသည်...");
                             }
@@ -507,6 +509,30 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
             } catch (Exception e) {
                 emitError(e.getMessage());
                 updateStatus("ARCore Error\n" + (e.getMessage() == null ? "မသိရှိသော အမှား" : e.getMessage()));
+            }
+        }
+
+        private void attachCameraGeometry(JSObject data, Frame frame) {
+            try {
+                float[] focalLength = new float[2];
+                float[] principalPoint = new float[2];
+                int[] imageDimensions = new int[2];
+                frame.getCamera().getImageIntrinsics().getFocalLength(focalLength, 0);
+                frame.getCamera().getImageIntrinsics().getPrincipalPoint(principalPoint, 0);
+                frame.getCamera().getImageIntrinsics().getImageDimensions(imageDimensions, 0);
+                float[] poseMatrix = new float[16];
+                frame.getCamera().getPose().toMatrix(poseMatrix, 0);
+                data.put("cameraFocalLengthPxX", focalLength[0]);
+                data.put("cameraFocalLengthPxY", focalLength[1]);
+                data.put("cameraPrincipalPointPxX", principalPoint[0]);
+                data.put("cameraPrincipalPointPxY", principalPoint[1]);
+                data.put("cameraImageWidth", imageDimensions[0]);
+                data.put("cameraImageHeight", imageDimensions[1]);
+                data.put("cameraPoseMatrix4x4", java.util.Arrays.toString(poseMatrix));
+                data.put("cameraGeometryAvailable", true);
+            } catch (Exception e) {
+                data.put("cameraGeometryAvailable", false);
+                data.put("cameraGeometryError", e.getMessage() == null ? "Camera intrinsics/pose unavailable" : e.getMessage());
             }
         }
 

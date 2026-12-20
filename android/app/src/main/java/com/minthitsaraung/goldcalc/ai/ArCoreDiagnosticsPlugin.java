@@ -383,6 +383,33 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
         }
     }
 
+    private static final class DepthSnapshot {
+        final int depthWidth, depthHeight, cameraImageWidth, cameraImageHeight;
+        final int[] depthMm;
+        final float[] depthUvCorners;
+        final float fx, fy, cx, cy;
+
+        DepthSnapshot(int depthWidth, int depthHeight, int cameraImageWidth, int cameraImageHeight,
+            int[] depthMm, float[] depthUvCorners, float fx, float fy, float cx, float cy) {
+            this.depthWidth = depthWidth;
+            this.depthHeight = depthHeight;
+            this.cameraImageWidth = cameraImageWidth;
+            this.cameraImageHeight = cameraImageHeight;
+            this.depthMm = depthMm;
+            this.depthUvCorners = depthUvCorners;
+            this.fx = fx; this.fy = fy; this.cx = cx; this.cy = cy;
+        }
+
+        float[] mapImageNormalizedToDepthUv(float u, float v) {
+            float[] c = depthUvCorners;
+            float topU = c[0] * (1 - u) + c[2] * u;
+            float topV = c[1] * (1 - u) + c[3] * u;
+            float bottomU = c[4] * (1 - u) + c[6] * u;
+            float bottomV = c[5] * (1 - u) + c[7] * u;
+            return new float[]{topU * (1 - v) + bottomU * v, topV * (1 - v) + bottomV * v};
+        }
+    }
+
     private final class DepthRenderer implements GLSurfaceView.Renderer {
         private static final String VERTEX =
             "attribute vec4 aPosition; attribute vec2 aTexCoord; varying vec2 vTexCoord; " +
@@ -396,6 +423,7 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
         private final RingOverlayView overlayView;
         private volatile float[][] ringBoxes = new float[0][];
         private long lastOverlayUpdateMs = 0;
+        private final java.util.LinkedHashMap<String, DepthSnapshot> depthSnapshots = new java.util.LinkedHashMap<>();
         private final AtomicBoolean closed = new AtomicBoolean(false);
         private final FloatBuffer vertices = ByteBuffer.allocateDirect(8 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
         private final FloatBuffer texCoords = ByteBuffer.allocateDirect(8 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
@@ -817,11 +845,35 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
                 int depthWidth = depthImage.getWidth(), depthHeight = depthImage.getHeight();
                 JSONArray depthGrid = buildDepthGrid(depthBytes, depthPlane.getRowStride(),
                     depthPlane.getPixelStride(), depthWidth, depthHeight, 24, 24);
+                String frameId = capturedAtMs + "-" + capturedFrameCount;
+
+                // Capture the official ARCore CPU-image -> depth-texture coordinate transform
+                // for this exact frame. A different image/depth aspect ratio implies cropping.
+                float[] cpuCorners = new float[]{0, 0, width - 1, 0, 0, height - 1, width - 1, height - 1};
+                float[] depthUvCorners = new float[8];
+                frame.transformCoordinates2d(com.google.ar.core.Coordinates2d.IMAGE_PIXELS,
+                    cpuCorners, com.google.ar.core.Coordinates2d.TEXTURE_NORMALIZED, depthUvCorners);
+                int[] depthPixels = new int[depthWidth * depthHeight];
+                for (int dy = 0; dy < depthHeight; dy++) for (int dx = 0; dx < depthWidth; dx++) {
+                    depthPixels[dy * depthWidth + dx] = readDepthMm(depthBytes,
+                        depthPlane.getRowStride(), depthPlane.getPixelStride(), dx, dy);
+                }
+                float[] focal = frame.getCamera().getImageIntrinsics().getFocalLength();
+                float[] principal = frame.getCamera().getImageIntrinsics().getPrincipalPoint();
+                DepthSnapshot snapshot = new DepthSnapshot(depthWidth, depthHeight, width, height,
+                    depthPixels, depthUvCorners, focal[0], focal[1], principal[0], principal[1]);
+                synchronized (depthSnapshots) {
+                    depthSnapshots.put(frameId, snapshot);
+                    while (depthSnapshots.size() > 8) {
+                        String oldest = depthSnapshots.keySet().iterator().next();
+                        depthSnapshots.remove(oldest);
+                    }
+                }
 
                 JSObject event = new JSObject();
                 event.put("status", "ARCORE_CLOUD_FRAME");
                 event.put("frameCount", capturedFrameCount);
-                event.put("frameId", capturedAtMs + "-" + capturedFrameCount);
+                event.put("frameId", frameId);
                 event.put("frameTimestampNs", frame.getTimestamp());
                 event.put("capturedAtMs", capturedAtMs);
                 event.put("width", Math.min(width, Math.round(width * scale)));

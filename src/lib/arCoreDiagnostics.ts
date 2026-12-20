@@ -22,6 +22,15 @@ export interface ArCoreDepthFrameEvent {
   reticleDepthMm?: number;
   reticleXNormalized?: number;
   reticleYNormalized?: number;
+  cameraFocalLengthPxX?: number;
+  cameraFocalLengthPxY?: number;
+  cameraPrincipalPointPxX?: number;
+  cameraPrincipalPointPxY?: number;
+  cameraImageWidth?: number;
+  cameraImageHeight?: number;
+  cameraPoseMatrix4x4?: string;
+  cameraGeometryAvailable?: boolean;
+  cameraGeometryError?: string;
   message?: string;
   tap1DepthMm?: number;
   tap2DepthMm?: number;

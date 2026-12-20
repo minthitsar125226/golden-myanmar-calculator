@@ -25,6 +25,13 @@ function distance(a: ImagePoint, b: ImagePoint): number {
 
 export function RingDetectionScreen() {
   const imageRef = useRef<HTMLImageElement>(null);
+  const liveVideoRef = useRef<HTMLVideoElement>(null);
+  const liveStreamRef = useRef<MediaStream | null>(null);
+  const liveInferenceBusyRef = useRef(false);
+  const [liveAiRunning, setLiveAiRunning] = useState(false);
+  const [liveAiDetections, setLiveAiDetections] = useState<DisplayBox[]>([]);
+  const [liveAiInferenceMs, setLiveAiInferenceMs] = useState<number | null>(null);
+  const [liveAiMessage, setLiveAiMessage] = useState("");
   const [previewUrl, setPreviewUrl] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [imageReady, setImageReady] = useState(false);
@@ -64,6 +71,66 @@ export function RingDetectionScreen() {
   const closestSize = diameterMm === null ? null : getClosestMyanmarRingSize(diameterMm);
 
   useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
+
+  useEffect(() => () => { liveStreamRef.current?.getTracks().forEach((track) => track.stop()); }, []);
+
+  const stopLiveAiCamera = () => {
+    setLiveAiRunning(false);
+    liveStreamRef.current?.getTracks().forEach((track) => track.stop());
+    liveStreamRef.current = null;
+    if (liveVideoRef.current) liveVideoRef.current.srcObject = null;
+    setLiveAiDetections([]);
+    setLiveAiMessage("Live Cloud AI Camera ပိတ်ထားသည်။");
+  };
+
+  const startLiveAiCamera = async () => {
+    if (!navigator.mediaDevices?.getUserMedia) { setLiveAiMessage("ဤ Android WebView တွင် Camera API မရနိုင်ပါ။ HTTPS / Camera permission ကို စစ်ပါ။"); return; }
+    try {
+      if (liveDepthRunning) await stopLiveDepthTest();
+      setLiveAiDetections([]);
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+      liveStreamRef.current = stream;
+      if (!liveVideoRef.current) throw new Error("Camera Preview element မရရှိပါ။");
+      liveVideoRef.current.srcObject = stream;
+      await liveVideoRef.current.play();
+      setLiveAiRunning(true);
+      setLiveAiMessage("Live Camera ဖွင့်ပြီးပါပြီ။ Cloud AI ကို 1.8 စက္ကန့်ခြားစီ frame ပို့စစ်နေသည်။");
+    } catch (error) {
+      liveStreamRef.current?.getTracks().forEach((track) => track.stop());
+      liveStreamRef.current = null;
+      setLiveAiRunning(false);
+      setLiveAiMessage(error instanceof Error ? error.message : "Live Camera ဖွင့်မရပါ။ Permission ကိုစစ်ပါ။");
+    }
+  };
+
+  useEffect(() => {
+    if (!liveAiRunning) return;
+    const interval = window.setInterval(async () => {
+      const video = liveVideoRef.current;
+      if (!video || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !video.videoWidth || !video.videoHeight || liveInferenceBusyRef.current) return;
+      liveInferenceBusyRef.current = true;
+      try {
+        const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+        canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+        const ctx = canvas.getContext("2d");
+        if (!ctx) throw new Error("Camera frame canvas မရရှိပါ။");
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((value) => value ? resolve(value) : reject(new Error("Camera frame JPEG ပြောင်းမရပါ။")), "image/jpeg", 0.72));
+        const frameFile = new File([blob], `live-ring-${Date.now()}.jpg`, { type: "image/jpeg" });
+        const result = await detectRingCloud(frameFile, confidence);
+        const mapped = result.predictions.filter((p) => (p.class || "Ring").toLowerCase() === "ring").map((p) => mapToOriginalImage(p, canvas.width, canvas.height));
+        setLiveAiDetections(mapped);
+        setLiveAiInferenceMs(typeof result.time === "number" ? result.time * 1000 : null);
+        setLiveAiMessage(mapped.length ? `Cloud AI က Live frame တွင် Ring ${mapped.length} ခု တွေ့သည်။ Confidence ${Math.round(confidence * 100)}%` : "Live frame တွင် Ring မတွေ့ပါ။ ကင်မရာကို ငြိမ်ငြိမ်ထားပြီး အလင်းကောင်းအောင်လုပ်ပါ။");
+      } catch (error) {
+        setLiveAiMessage(error instanceof Error ? error.message : "Live Cloud AI inference မအောင်မြင်ပါ။");
+      } finally { liveInferenceBusyRef.current = false; }
+    }, 1800);
+    return () => window.clearInterval(interval);
+  }, [liveAiRunning, confidence]);
+
 
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
@@ -483,7 +550,20 @@ export function RingDetectionScreen() {
       </div>
 
       <div className="rounded-2xl border border-border bg-card p-4 space-y-3">
-        <label className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-primary/50 bg-primary/5 px-4 py-5 text-sm font-medium text-primary cursor-pointer">
+        <div className="rounded-2xl border border-primary/30 bg-card p-4 space-y-3">
+        <div><h2 className="text-sm font-semibold text-foreground">Live Camera + Cloud AI Ring Detection</h2><p className="text-xs text-muted-foreground">ဖုန်း Camera preview ကို 1.8 စက္ကန့်ခြားစီ frame snapshot အဖြစ် Cloud Roboflow သို့ပို့ပြီး detection overlay ပြမည်။ Internet/Data အသုံးပြုမည်။</p></div>
+        <div className="relative overflow-hidden rounded-xl bg-black">
+          <video ref={liveVideoRef} autoPlay playsInline muted className="block w-full aspect-video object-contain" />
+          {liveAiRunning && liveAiDetections.map((box, index) => <div key={index} className="absolute border-2 border-emerald-400 pointer-events-none" style={{ left: (box.imageX * 100) + "%", top: (box.imageY * 100) + "%", width: (box.imageWidth * 100) + "%", height: (box.imageHeight * 100) + "%" }}><span className="absolute -top-6 left-0 whitespace-nowrap rounded bg-emerald-500 px-1.5 py-0.5 text-[10px] font-semibold text-black">Ring {(box.confidence * 100).toFixed(1)}%</span></div>)}
+          {!liveAiRunning && <div className="absolute inset-0 flex items-center justify-center text-xs text-white/70">Live Camera ပိတ်ထားသည်</div>}
+        </div>
+        <div className="grid grid-cols-2 gap-2"><button type="button" onClick={startLiveAiCamera} disabled={liveAiRunning || liveAiBusy} className="rounded-xl bg-primary px-3 py-3 text-xs font-semibold text-primary-foreground disabled:opacity-50">Live AI Camera ဖွင့်မည်</button><button type="button" onClick={stopLiveAiCamera} disabled={!liveAiRunning} className="rounded-xl border border-border px-3 py-3 text-xs font-semibold disabled:opacity-50">Camera ပိတ်မည်</button></div>
+        {liveAiInferenceMs !== null && <p className="text-[11px] text-muted-foreground">Cloud inference: {liveAiInferenceMs.toFixed(0)} ms · frame size max 640px</p>}
+        {liveAiMessage && <p role="status" className="text-xs leading-relaxed text-muted-foreground">{liveAiMessage}</p>}
+        <p className="text-[10px] leading-relaxed text-amber-600">သတိ — Live Video ကို device ပေါ်တွင်ပြပြီး 1.8s ခြားစီ still frame များကို cloud inference လုပ်သည်။ Frame rate သည် Internet/Worker response ပေါ်မူတည်သည်။ ARCore Depth Camera နှင့်တစ်ချိန်တည်းဖွင့်မရနိုင်သဖြင့် Live AI Camera ဖွင့်ချိန် Depth စမ်းသပ်မှုကို ရပ်ထားမည်။</p>
+      </div>
+
+      <label className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-primary/50 bg-primary/5 px-4 py-5 text-sm font-medium text-primary cursor-pointer">
           <Camera size={18} />ဓာတ်ပုံရိုက်ရန် / ပုံရွေးရန်
           <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={handleImage} />
         </label>

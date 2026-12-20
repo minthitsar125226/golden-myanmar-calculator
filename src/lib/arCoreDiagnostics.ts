@@ -22,7 +22,9 @@ export interface ArCoreDepthFrameEvent {
   reticleDepthMm?: number;
   reticleXNormalized?: number;
   reticleYNormalized?: number;
-  depthMapGridWidth?: number;\n  depthMapGridHeight?: number;\n  depthMapMm?: number[];
+  depthMapGridWidth?: number;
+  depthMapGridHeight?: number;
+  depthMapMm?: number[];
   cameraFocalLengthPxX?: number;
   cameraFocalLengthPxY?: number;
   cameraPrincipalPointPxX?: number;

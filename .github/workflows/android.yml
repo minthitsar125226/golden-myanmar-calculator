@@ -23,6 +23,9 @@ jobs:
       - name: Install Dependencies
         run: npm install
 
+      - name: Run Unit Tests
+        run: npm test -- --reporter=dot
+
       - name: Build Web Project
         run: npm run build
 

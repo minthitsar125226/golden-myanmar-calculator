@@ -28,6 +28,8 @@ export function RingDetectionScreen() {
   const liveVideoRef = useRef<HTMLVideoElement>(null);
   const liveStreamRef = useRef<MediaStream | null>(null);
   const liveInferenceBusyRef = useRef(false);
+  const liveArCoreCloudRef = useRef(false);
+  const confidenceRef = useRef(confidence);
   const [liveAiRunning, setLiveAiRunning] = useState(false);
   const [liveAiDetections, setLiveAiDetections] = useState<DisplayBox[]>([]);
   const [liveAiInferenceMs, setLiveAiInferenceMs] = useState<number | null>(null);
@@ -73,8 +75,11 @@ export function RingDetectionScreen() {
   useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
 
   useEffect(() => () => { liveStreamRef.current?.getTracks().forEach((track) => track.stop()); }, []);
+  useEffect(() => { confidenceRef.current = confidence; }, [confidence]);
 
   const stopLiveAiCamera = () => {
+    liveArCoreCloudRef.current = false;
+    if (Capacitor.isNativePlatform()) void ArCoreDiagnostics.stopLiveDepthTest();
     setLiveAiRunning(false);
     liveStreamRef.current?.getTracks().forEach((track) => track.stop());
     liveStreamRef.current = null;
@@ -84,6 +89,22 @@ export function RingDetectionScreen() {
   };
 
   const startLiveAiCamera = async () => {
+    if (Capacitor.isNativePlatform()) {
+      try {
+        liveArCoreCloudRef.current = true;
+        setLiveAiDetections([]);
+        const result = await ArCoreDiagnostics.startLiveDepthTest();
+        setLiveDepthRunning(true);
+        setLiveAiRunning(true);
+        setLiveAiMessage("ARCore Camera ကို Cloud AI Frame Source အဖြစ် အသုံးပြုနေသည်။ 1.8 စက္ကန့်ခြား Snapshot များကို Cloud သို့ပို့မည်။");
+        setDepthMessage(result.message);
+      } catch (error) {
+        liveArCoreCloudRef.current = false;
+        setLiveAiRunning(false);
+        setLiveAiMessage(error instanceof Error ? error.message : "ARCore Cloud AI Camera မစတင်နိုင်ပါ။");
+      }
+      return;
+    }
     if (!navigator.mediaDevices?.getUserMedia) { setLiveAiMessage("ဤ Android WebView တွင် Camera API မရနိုင်ပါ။ HTTPS / Camera permission ကို စစ်ပါ။"); return; }
     try {
       if (liveDepthRunning) await stopLiveDepthTest();
@@ -135,6 +156,7 @@ export function RingDetectionScreen() {
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
     let handle: { remove: () => Promise<void> } | null = null;
+    let cloudHandle: { remove: () => Promise<void> } | null = null;
     let active = true;
     ArCoreDiagnostics.addDepthFrameListener((event) => {
       if (!active) return;
@@ -188,7 +210,30 @@ export function RingDetectionScreen() {
         }).catch(() => setCloudUploadStatus("error"));
       }
     }).then((listener) => { handle = listener; }).catch(() => undefined);
-    return () => { active = false; if (handle) void handle.remove(); };
+    ArCoreDiagnostics.addCloudFrameListener(async (event) => {
+      if (!active || !liveArCoreCloudRef.current || event.status !== "ARCORE_CLOUD_FRAME" || !event.imageBase64 || liveInferenceBusyRef.current) return;
+      liveInferenceBusyRef.current = true;
+      try {
+        const bytes = Uint8Array.from(atob(event.imageBase64), (char) => char.charCodeAt(0));
+        const frameFile = new File([bytes], `arcore-ring-${event.frameCount ?? Date.now()}.jpg`, { type: "image/jpeg" });
+        const result = await detectRingCloud(frameFile, confidenceRef.current);
+        const frameWidth = event.width || result.image?.width || 640;
+        const frameHeight = event.height || result.image?.height || 480;
+        const mapped = result.predictions.filter((p) => (p.class || "Ring").toLowerCase() === "ring").map((p) => mapToOriginalImage(p, frameWidth, frameHeight));
+        setLiveAiDetections(mapped);
+        setLiveAiInferenceMs(typeof result.time === "number" ? result.time * 1000 : null);
+        const status = mapped.length
+          ? `ARCore Frame #${event.frameCount ?? "?"} | Cloud AI Ring ${mapped.length} ခု | Confidence ${Math.round(confidenceRef.current * 100)}% | Depth တစ်ပြိုင်နက်ရရှိနေသည်`
+          : `ARCore Frame #${event.frameCount ?? "?"} | Cloud AI မှ Ring မတွေ့ | Depth ဆက်လက်ရရှိနေသည်`;
+        setLiveAiMessage(status);
+        void ArCoreDiagnostics.updateCloudDetectionStatus(status).catch(() => undefined);
+      } catch (error) {
+        const status = error instanceof Error ? error.message : "ARCore Frame Cloud AI inference မအောင်မြင်ပါ။";
+        setLiveAiMessage(status);
+        void ArCoreDiagnostics.updateCloudDetectionStatus("Cloud AI Error\n" + status).catch(() => undefined);
+      } finally { liveInferenceBusyRef.current = false; }
+    }).then((listener) => { cloudHandle = listener; }).catch(() => undefined);
+    return () => { active = false; if (handle) void handle.remove(); if (cloudHandle) void cloudHandle.remove(); };
   }, []);
 
   const resetMeasurement = () => {

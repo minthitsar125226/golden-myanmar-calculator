@@ -1,0 +1,19 @@
+name = "depth-test-api"
+main = "src/index.js"
+compatibility_date = "2026-12-19"
+
+[[d1_databases]]
+binding = "TESTS"
+database_name = "goldsmith-depth-tests"
+database_id = "ea9a40ad-dbaf-4349-8100-e42599dd2e50"
+
+[observability]
+enabled = true
+head_sampling_rate = 1
+
+[observability.logs]
+enabled = true
+invocation_logs = true
+
+[observability.traces]
+enabled = true

@@ -50,10 +50,33 @@ export interface ArCoreDepthFrameEvent {
 export interface ArCoreCloudFrameEvent {
   status: string;
   frameCount?: number;
+  frameId?: string;
+  frameTimestampNs?: number;
   capturedAtMs?: number;
   width?: number;
   height?: number;
   imageBase64?: string;
+  depthWidth?: number;
+  depthHeight?: number;
+  depthMapGridWidth?: number;
+  depthMapGridHeight?: number;
+  depthMapMm?: number[];
+  validSamplePercent?: number;
+  averageDepthMm?: number;
+  centerDepthMm?: number;
+  reticleDepthMm?: number;
+  reticleXNormalized?: number;
+  reticleYNormalized?: number;
+  cameraFocalLengthPxX?: number;
+  cameraFocalLengthPxY?: number;
+  cameraPrincipalPointPxX?: number;
+  cameraPrincipalPointPxY?: number;
+  cameraImageWidth?: number;
+  cameraImageHeight?: number;
+  cameraPoseMatrix4x4?: string;
+  cameraGeometryAvailable?: boolean;
+  cameraGeometryError?: string;
+  frameAlignment?: string;
   message?: string;
 }
 

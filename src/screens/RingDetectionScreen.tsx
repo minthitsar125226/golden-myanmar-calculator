@@ -163,7 +163,7 @@ export function RingDetectionScreen() {
       setLiveDepthFrame(event);
       if (event.status === "SESSION_ERROR" || event.status === "STOPPED") setLiveDepthRunning(false);
       if (event.status === "DEPTH_FRAME_AVAILABLE") setLiveDepthRunning(true);
-      if (event.status === "DEPTH_MEASUREMENT_COMPLETE" || event.status === "DEPTH_AUTO_CAPTURED" || event.status === "DEPTH_RETICLE_AUTO_CAPTURED") {
+      if (!liveArCoreCloudRef.current && (event.status === "DEPTH_MEASUREMENT_COMPLETE" || event.status === "DEPTH_AUTO_CAPTURED" || event.status === "DEPTH_RETICLE_AUTO_CAPTURED")) {
         setCloudUploadStatus("uploading");
         setCloudReportId("");
         setCloudReportUrl("");
@@ -222,10 +222,109 @@ export function RingDetectionScreen() {
         const mapped = result.predictions.filter((p) => (p.class || "Ring").toLowerCase() === "ring").map((p) => mapToOriginalImage(p, frameWidth, frameHeight));
         setLiveAiDetections(mapped);
         setLiveAiInferenceMs(typeof result.time === "number" ? result.time * 1000 : null);
+        const frameId = event.frameId || `${event.capturedAtMs ?? Date.now()}-${event.frameCount ?? "unknown"}`;
         const status = mapped.length
-          ? `ARCore Frame #${event.frameCount ?? "?"} | Cloud AI Ring ${mapped.length} ခု | Confidence ${Math.round(confidenceRef.current * 100)}% | Depth တစ်ပြိုင်နက်ရရှိနေသည်`
-          : `ARCore Frame #${event.frameCount ?? "?"} | Cloud AI မှ Ring မတွေ့ | Depth ဆက်လက်ရရှိနေသည်`;
+          ? `ARCore Frame #${event.frameCount ?? "?"} | Cloud AI Ring ${mapped.length} ခု | Confidence ${Math.round(confidenceRef.current * 100)}% | Depth တွဲဖက်ရရှိသည်`
+          : `ARCore Frame #${event.frameCount ?? "?"} | Cloud AI မှ Ring မတွေ့ | Depth တွဲဖက်ရရှိသည်`;
         setLiveAiMessage(status);
+        setCloudUploadStatus("uploading");
+        try {
+          const depthSnapshot = {
+            schema: "goldsmith-arcore-depth-grid-v1",
+            unit: "millimeter",
+            frameId,
+            frameTimestampNs: event.frameTimestampNs ?? null,
+            capturedAtMs: event.capturedAtMs ?? null,
+            depthWidth: event.depthWidth ?? null,
+            depthHeight: event.depthHeight ?? null,
+            gridWidth: event.depthMapGridWidth ?? 24,
+            gridHeight: event.depthMapGridHeight ?? 24,
+            depthMapMm: event.depthMapMm ?? [],
+            validSamplePercent: event.validSamplePercent ?? null,
+            averageDepthMm: event.averageDepthMm ?? null,
+            centerDepthMm: event.centerDepthMm ?? null,
+            reticleDepthMm: event.reticleDepthMm ?? null,
+            reticleXNormalized: event.reticleXNormalized ?? null,
+            reticleYNormalized: event.reticleYNormalized ?? null,
+            cameraFocalLengthPxX: event.cameraFocalLengthPxX ?? null,
+            cameraFocalLengthPxY: event.cameraFocalLengthPxY ?? null,
+            cameraPrincipalPointPxX: event.cameraPrincipalPointPxX ?? null,
+            cameraPrincipalPointPxY: event.cameraPrincipalPointPxY ?? null,
+            cameraImageWidth: event.cameraImageWidth ?? null,
+            cameraImageHeight: event.cameraImageHeight ?? null,
+            cameraPoseMatrix4x4: event.cameraPoseMatrix4x4 ?? null,
+            cameraGeometryAvailable: event.cameraGeometryAvailable ?? false,
+          };
+          if (!event.depthMapMm?.length) throw new Error("ARCore Depth Grid မပါလာပါ။");
+          const depthBase64 = btoa(JSON.stringify(depthSnapshot));
+          const reportMetrics = {
+            reportType: "arcore-cloud-ring-frame-v1",
+            model: "Roboflow RF-DETR Small V2 Cloud",
+            frame: {
+              frameId,
+              frameCount: event.frameCount ?? null,
+              frameTimestampNs: event.frameTimestampNs ?? null,
+              capturedAtMs: event.capturedAtMs ?? null,
+              cameraImageWidth: event.width ?? null,
+              cameraImageHeight: event.height ?? null,
+              depthImageWidth: event.depthWidth ?? null,
+              depthImageHeight: event.depthHeight ?? null,
+              depthGridWidth: event.depthMapGridWidth ?? 24,
+              depthGridHeight: event.depthMapGridHeight ?? 24,
+              validSamplePercent: event.validSamplePercent ?? null,
+              averageDepthMm: event.averageDepthMm ?? null,
+              centerDepthMm: event.centerDepthMm ?? null,
+              reticleDepthMm: event.reticleDepthMm ?? null,
+            },
+            aiDetectionResult: {
+              inferenceTimeMs: typeof result.time === "number" ? Number((result.time * 1000).toFixed(1)) : null,
+              confidenceThreshold: confidenceRef.current,
+              detectionCount: mapped.length,
+              predictions: mapped.map((box) => ({
+                class: box.class || "Ring",
+                confidence: Number(box.confidence.toFixed(5)),
+                bboxCenterX: box.x,
+                bboxCenterY: box.y,
+                bboxWidth: box.width,
+                bboxHeight: box.height,
+                normalizedBox: { x: box.imageX, y: box.imageY, width: box.imageWidth, height: box.imageHeight },
+              })),
+            },
+            frameAlignment: {
+              sameArCoreFrame: true,
+              frameId,
+              frameTimestampNs: event.frameTimestampNs ?? null,
+              status: "SAME_ARCORE_FRAME_PIXEL_REPROJECTION_PENDING",
+              pixelReprojectionValidated: false,
+              note: "Camera image and depth grid originate from the same ARCore Frame. Image-to-depth pixel reprojection is not yet calibrated; do not use this report to claim verified ring diameter.",
+            },
+          };
+          const response = await fetch(depthReportApi, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              metrics: reportMetrics,
+              imageBase64: event.imageBase64,
+              depthBase64,
+              device: navigator.userAgent.slice(0, 120),
+              appVersion: "android-arcore-cloud-ai-v2",
+              testType: "live-arcore-cloud-frame",
+            }),
+          });
+          const payload = await response.json();
+          if (!response.ok || !payload?.ok || !payload?.id) {
+            throw new Error(payload?.error || `Cloud report upload failed (HTTP ${response.status})`);
+          }
+          setCloudReportId(String(payload.id));
+          const reportUrl = new URL(String(payload.reportUrl));
+          reportUrl.searchParams.set("includeAssets", "1");
+          setCloudReportUrl(reportUrl.toString());
+          setCloudUploadStatus("success");
+        } catch (uploadError) {
+          setCloudUploadStatus("error");
+          const detail = uploadError instanceof Error ? uploadError.message : "Cloud report upload မအောင်မြင်ပါ။";
+          setLiveAiMessage(`${status} | Cloud Save Error: ${detail}`);
+        }
         void ArCoreDiagnostics.updateCloudDetectionStatus(status).catch(() => undefined);
       } catch (error) {
         const status = error instanceof Error ? error.message : "ARCore Frame Cloud AI inference မအောင်မြင်ပါ။";
@@ -578,6 +677,14 @@ export function RingDetectionScreen() {
         <div className="grid grid-cols-2 gap-2"><button type="button" onClick={startLiveAiCamera} disabled={liveAiRunning || liveDepthBusy || busy} className="rounded-xl bg-primary px-3 py-3 text-xs font-semibold text-primary-foreground disabled:opacity-50">Live AI + ARCore Camera ဖွင့်မည်</button><button type="button" onClick={stopLiveAiCamera} disabled={!liveAiRunning} className="rounded-xl border border-border px-3 py-3 text-xs font-semibold disabled:opacity-50">Camera ပိတ်မည်</button></div>
         {liveAiInferenceMs !== null && <p className="text-[11px] text-muted-foreground">Cloud inference: {liveAiInferenceMs.toFixed(0)} ms · frame size max 640px</p>}
         {liveAiMessage && <p role="status" className="text-xs leading-relaxed text-muted-foreground">{liveAiMessage}</p>}
+        {cloudUploadStatus !== "idle" && <div className="rounded-lg border border-border p-3 space-y-1 text-[11px]">
+          <p className="font-semibold text-foreground">ARCore Frame + Image + Depth + AI Cloud Report</p>
+          <p className={cloudUploadStatus === "success" ? "text-emerald-600" : cloudUploadStatus === "error" ? "text-red-500" : "text-muted-foreground"}>
+            {cloudUploadStatus === "uploading" ? "တူညီသော ARCore Frame ၏ Image၊ Depth Grid နှင့် AI ရလဒ်ကို Cloud သို့ ပို့နေသည်…" : cloudUploadStatus === "success" ? "Image + Depth + AI ရလဒ်ကို Cloud D1 တွင် သိမ်းဆည်းပြီးပါပြီ။" : "Cloud သိမ်းဆည်းမှု မအောင်မြင်ပါ။ Internet / Worker ကို စစ်ဆေးပါ။"}
+          </p>
+          {cloudReportId && <p className="break-all text-foreground">Report ID: {cloudReportId}</p>}
+          {cloudReportUrl && <a href={cloudReportUrl} target="_blank" rel="noreferrer" className="text-primary underline">Image + Depth ပါသော Cloud Report ဖွင့်ရန်</a>}
+        </div>}
         <p className="text-[10px] leading-relaxed text-amber-600">သတိ — Live Video ကို device ပေါ်တွင်ပြပြီး 1.8s ခြားစီ still frame များကို cloud inference လုပ်သည်။ Frame rate သည် Internet/Worker response ပေါ်မူတည်သည်။ Android တွင် ARCore Camera session တစ်ခုတည်းမှ Cloud AI snapshot နှင့် Depth event ကို ရယူသည်။</p>
       </div>
 

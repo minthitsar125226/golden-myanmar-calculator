@@ -380,7 +380,6 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
             if (closed.get()) return;
             try {
                 Frame frame = session.update();
-                emitCloudFrameFromArCore(frame);
                 vertices.position(0);
                 texCoords.clear();
                 frame.transformCoordinates2d(
@@ -422,6 +421,12 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
                         long stabilityNow = System.currentTimeMillis();
                         float averageMm = valid == 0 ? 0f : (float) sum / valid;
                         double validPercent = valid * 100.0 / Math.max(1, (total + stride - 1) / stride);
+                        // Capture the camera image and depth grid from this exact ARCore Frame.
+                        // The common frame timestamp allows later matching; pixel reprojection still needs validation.
+                        if (stabilityNow - lastCloudFrameMs >= 1800L) {
+                            emitCloudFrameFromArCore(frame, depth, stabilityNow, frameCount,
+                                (float) validPercent, averageMm, centerMm, reticleDepthMm, reticleUv[0], reticleUv[1]);
+                        }
                         boolean depthUsable = validPercent >= 85.0 && centerMm > 0 && averageMm > 0;
                         previousAverageMm = averageMm;
                         previousCenterMm = centerMm;
@@ -556,13 +561,15 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
             }
         }
 
-        // Cloud AI uses snapshots from this exact ARCore camera session (no second WebView camera).
-        // Frame ID and capture timestamp are included so later depth/AI fusion can reject stale results.
-        private void emitCloudFrameFromArCore(Frame frame) {
-            long now = System.currentTimeMillis();
-            if (now - lastCloudFrameMs < 1800) return;
-            lastCloudFrameMs = now;
+        // Camera JPEG and depth grid are emitted from the same ARCore Frame and timestamp.
+        // The shared frame ID is authoritative for capture pairing; image/depth pixel reprojection remains unvalidated.
+        private void emitCloudFrameFromArCore(Frame frame, Image depthImage, long capturedAtMs,
+            int capturedFrameCount, float validSamplePercent, float averageDepthMm,
+            int centerDepthMm, int reticleDepthMm, float reticleX, float reticleY) {
+            if (capturedAtMs - lastCloudFrameMs < 1800L) return;
             Image image = null;
+            Bitmap decoded = null;
+            Bitmap scaled = null;
             try {
                 image = frame.acquireCameraImage();
                 int width = image.getWidth(), height = image.getHeight();
@@ -579,31 +586,63 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
                     nv21[out++] = v.get(row * vRow + col * vPixel);
                     nv21[out++] = u.get(row * uRow + col * uPixel);
                 }
+
                 YuvImage yuv = new YuvImage(nv21, ImageFormat.NV21, width, height, null);
                 ByteArrayOutputStream rawJpeg = new ByteArrayOutputStream();
                 if (!yuv.compressToJpeg(new Rect(0, 0, width, height), 70, rawJpeg)) return;
-                Bitmap decoded = BitmapFactory.decodeByteArray(rawJpeg.toByteArray(), 0, rawJpeg.size());
+                decoded = BitmapFactory.decodeByteArray(rawJpeg.toByteArray(), 0, rawJpeg.size());
                 if (decoded == null) return;
                 int maxEdge = 640;
                 float scale = Math.min(1f, maxEdge / (float)Math.max(decoded.getWidth(), decoded.getHeight()));
-                Bitmap scaled = scale < 1f ? Bitmap.createScaledBitmap(decoded, Math.max(1, Math.round(decoded.getWidth() * scale)), Math.max(1, Math.round(decoded.getHeight() * scale)), true) : decoded;
+                scaled = scale < 1f
+                    ? Bitmap.createScaledBitmap(decoded, Math.max(1, Math.round(decoded.getWidth() * scale)),
+                        Math.max(1, Math.round(decoded.getHeight() * scale)), true)
+                    : decoded;
                 ByteArrayOutputStream jpeg = new ByteArrayOutputStream();
                 scaled.compress(Bitmap.CompressFormat.JPEG, 68, jpeg);
-                if (scaled != decoded) scaled.recycle();
-                decoded.recycle();
+
+                Image.Plane depthPlane = depthImage.getPlanes()[0];
+                ByteBuffer depthBytes = depthPlane.getBuffer().duplicate().order(ByteOrder.LITTLE_ENDIAN);
+                int depthWidth = depthImage.getWidth(), depthHeight = depthImage.getHeight();
+                JSONArray depthGrid = buildDepthGrid(depthBytes, depthPlane.getRowStride(),
+                    depthPlane.getPixelStride(), depthWidth, depthHeight, 24, 24);
+
                 JSObject event = new JSObject();
-                event.put("status", "ARCORE_CLOUD_FRAME"); event.put("frameCount", frameCount);
-                event.put("capturedAtMs", now); event.put("width", Math.min(width, Math.round(width * scale)));
+                event.put("status", "ARCORE_CLOUD_FRAME");
+                event.put("frameCount", capturedFrameCount);
+                event.put("frameId", capturedAtMs + "-" + capturedFrameCount);
+                event.put("frameTimestampNs", frame.getTimestamp());
+                event.put("capturedAtMs", capturedAtMs);
+                event.put("width", Math.min(width, Math.round(width * scale)));
                 event.put("height", Math.min(height, Math.round(height * scale)));
                 event.put("imageBase64", Base64.encodeToString(jpeg.toByteArray(), Base64.NO_WRAP));
+                event.put("depthWidth", depthWidth);
+                event.put("depthHeight", depthHeight);
+                event.put("depthMapGridWidth", 24);
+                event.put("depthMapGridHeight", 24);
+                event.put("depthMapMm", depthGrid);
+                event.put("validSamplePercent", validSamplePercent);
+                event.put("averageDepthMm", averageDepthMm);
+                event.put("centerDepthMm", centerDepthMm);
+                event.put("reticleDepthMm", reticleDepthMm);
+                event.put("reticleXNormalized", reticleX);
+                event.put("reticleYNormalized", reticleY);
+                event.put("frameAlignment", "SAME_ARCORE_FRAME_PIXEL_REPROJECTION_PENDING");
+                attachCameraGeometry(event, frame);
                 notifyListeners("cloudFrame", event);
+                lastCloudFrameMs = capturedAtMs;
             } catch (NotYetAvailableException ignored) {
-                // Camera image can lag the current ARCore frame; retry on the next interval.
+                // Camera image can lag the current ARCore frame; retry on a later frame.
             } catch (Exception e) {
-                JSObject event = new JSObject(); event.put("status", "CLOUD_FRAME_ERROR");
-                event.put("message", e.getMessage() == null ? "ARCore JPEG snapshot failed" : e.getMessage());
+                JSObject event = new JSObject();
+                event.put("status", "CLOUD_FRAME_ERROR");
+                event.put("message", e.getMessage() == null ? "ARCore paired image/depth capture failed" : e.getMessage());
                 notifyListeners("cloudFrame", event);
-            } finally { if (image != null) image.close(); }
+            } finally {
+                if (image != null) image.close();
+                if (scaled != null && scaled != decoded) scaled.recycle();
+                if (decoded != null) decoded.recycle();
+            }
         }
 
         // Compact, evenly sampled depth image snapshot for later 2D ring-mask association.

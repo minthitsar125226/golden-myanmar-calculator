@@ -411,10 +411,18 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
                             FloatBuffer imagePoint = ByteBuffer.allocateDirect(8).order(ByteOrder.nativeOrder()).asFloatBuffer();
                             viewPoint.put(new float[]{tapX * viewWidth, tapY * viewHeight}).position(0);
                             frame.transformCoordinates2d(com.google.ar.core.Coordinates2d.VIEW, viewPoint, com.google.ar.core.Coordinates2d.IMAGE_NORMALIZED, imagePoint);
-                            float imageU = Math.max(0f, Math.min(1f, imagePoint.get(0))), imageV = Math.max(0f, Math.min(1f, imagePoint.get(1)));
+                            float imageU = imagePoint.get(0), imageV = imagePoint.get(1);
+                            // Reject taps transformed outside the camera image instead of silently clamping
+                            // them to an edge pixel, which can produce wildly incorrect 3D points.
+                            if (imageU < 0f || imageU >= 1f || imageV < 0f || imageV >= 1f) {
+                                updateStatus("Tap သည် AR Camera ပုံအပြင်ဘက်သို့ mapping ဖြစ်နေသည်။ Preview အတွင်း ပြန်နှိပ်ပါ။");
+                                continue;
+                            }
                             int tx = Math.max(0, Math.min(depth.getWidth()-1, (int)(imageU * depth.getWidth())));
                             int ty = Math.max(0, Math.min(depth.getHeight()-1, (int)(imageV * depth.getHeight())));
-                            int sample = readDepthMm(depthBytes, rowStride, pixelStride, tx, ty);
+                            // Use local 5x5 median to reduce single-pixel depth noise/holes.
+                            int sample = readMedianDepthMm(depthBytes, rowStride, pixelStride,
+                                depth.getWidth(), depth.getHeight(), imageU, imageV);
                             if (sample > 0) {
                                 com.google.ar.core.Camera camera = frame.getCamera();
                                 float[] focal = camera.getImageIntrinsics().getFocalLength(), principal = camera.getImageIntrinsics().getPrincipalPoint();
@@ -445,8 +453,21 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
                                     measurement.put("point2Ymm", pointY * 1000f);
                                     measurement.put("point2Zmm", z * 1000f);
                                     measurement.put("distanceMm", distanceMm);
+                                    measurement.put("tap1DepthSampling", "5x5_VALID_DEPTH_MEDIAN");
+                                    measurement.put("tap2DepthSampling", "5x5_VALID_DEPTH_MEDIAN");
+                                    measurement.put("tap2ImageUNormalized", imageU);
+                                    measurement.put("tap2ImageVNormalized", imageV);
+                                    measurement.put("tap2DepthPixelX", tx);
+                                    measurement.put("tap2DepthPixelY", ty);
+                                    measurement.put("measurementQuality", distanceMm >= 10f && distanceMm <= 30f
+                                        ? "PLAUSIBLE_RING_SCALE_BUT_UNVALIDATED"
+                                        : "OUTSIDE_RING_SCALE_REVIEW_REQUIRED");
+                                    measurement.put("isRingDiameter", false);
+                                    measurement.put("qualityNote", "3D tap distance is a diagnostic only; plausible 10-30 mm range is not proof of ring inner diameter. Depth is 5x5 valid-pixel median.");
                                     notifyListeners("depthFrame", measurement);
-                                    updateStatus("ARCore 3D point distance: " + String.format(java.util.Locale.US, "%.1f", distanceMm) + " mm\\nCloud သို့ ပို့နေသည်...\\nဤသည် ring diameter တိုင်းတာချက်မဟုတ်ပါ။");
+                                    updateStatus("ARCore 3D tap distance: " + String.format(java.util.Locale.US, "%.1f", distanceMm) + " mm\\n"
+                                        + (distanceMm >= 10f && distanceMm <= 30f ? "Plausible ring-scale range (not validated)" : "Range မဖြစ်နိုင်ပါ — tap/Depth ပြန်စစ်ပါ") 
+                                        + "\\nCloud သို့ ပို့နေသည်...\\nRing diameter အဖြစ် မယူဆပါနှင့်။");
                                 }
                             } else updateStatus("ရွေးထားသောနေရာ Depth မရပါ။ နောက်နေရာနှိပ်ပါ");
                         }

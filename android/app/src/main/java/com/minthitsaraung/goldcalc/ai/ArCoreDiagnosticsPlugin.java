@@ -261,13 +261,16 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
     @PluginMethod
     public void updateRingDetections(PluginCall call) {
         String boxesJson = call.getString("boxesJson", "[]");
+        String frameId = call.getString("frameId", "");
         try {
             JSONArray boxes = new JSONArray(boxesJson);
             DepthRenderer currentRenderer = renderer;
-            if (currentRenderer != null) currentRenderer.setRingBoxes(boxes);
+            JSONArray depthEstimates = currentRenderer == null
+                ? new JSONArray() : currentRenderer.setRingBoxes(boxes, frameId);
             JSObject result = new JSObject();
             result.put("status", currentRenderer == null ? "CAMERA_NOT_RUNNING" : "OVERLAY_UPDATED");
             result.put("count", boxes.length());
+            result.put("depthEstimates", depthEstimates);
             call.resolve(result);
         } catch (Exception e) {
             call.reject("Ring overlay data မမှန်ပါ: " + e.getMessage(), e);

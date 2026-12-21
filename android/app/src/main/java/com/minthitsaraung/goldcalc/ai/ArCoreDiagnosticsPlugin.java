@@ -822,12 +822,22 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
             float pointY = (centerV - snapshot.cy) / snapshot.fy * zMeters;
             float distanceMm = (float) (Math.sqrt(pointX * pointX + pointY * pointY + zMeters * zMeters) * 1000f);
             result.put("medianDepthMm", medianDepthMm);
-            if (medianDepthMm < 500 || medianDepthMm > 5000) {
-                result.put("status", "OUTSIDE_ARCORE_OPTIMAL_RANGE");
+            // Close-up jewelry work often places the ring closer than ARCore's
+            // preferred 0.5–5 m depth range. Keep usable raw estimates visible,
+            // but explicitly mark sub-500 mm values as lower-confidence/unvalidated.
+            if (medianDepthMm < 100 || medianDepthMm > 5000) {
+                result.put("status", "OUTSIDE_SUPPORTED_DEPTH_RANGE");
                 result.put("distanceMm", JSONObject.NULL);
+                result.put("rangeQuality", "OUTSIDE_100_TO_5000_MM");
+            } else if (medianDepthMm < 500) {
+                result.put("status", "DEPTH_ESTIMATE_AVAILABLE_UNVALIDATED_CLOSE_RANGE");
+                result.put("distanceMm", distanceMm);
+                result.put("rangeQuality", "BELOW_ARCORE_OPTIMAL_RANGE_500_MM");
+                result.put("qualityNote", "Raw ARCore depth estimate at close range (<500 mm); not physically calibrated and not ring diameter.");
             } else {
                 result.put("status", "DEPTH_ESTIMATE_AVAILABLE_UNVALIDATED");
                 result.put("distanceMm", distanceMm);
+                result.put("rangeQuality", "ARCORE_OPTIMAL_RANGE_500_TO_5000_MM");
             }
             return result;
         }

@@ -5,6 +5,7 @@ import { detectRingCloud, type RingCloudPrediction } from "@/lib/ringDetectionCl
 import { ArCoreDiagnostics, type ArCoreDiagnosticResult, type ArCoreDepthFrameEvent } from "@/lib/arCoreDiagnostics";
 import { getClosestMyanmarRingSize, getMyanmarRingSizeTable } from "@/lib/ringSizing";
 import { RingDepthMedianFilter } from "@/lib/ringDepthAssociation";
+import { findInnerCircleCandidate, type InnerCircleCandidate } from "@/lib/innerCircleCandidate";
 
 
 type DisplayBox = RingCloudPrediction & { imageX: number; imageY: number; imageWidth: number; imageHeight: number; arDepthMm?: number | null; arDepthValidPercent?: number };
@@ -40,6 +41,7 @@ export function RingDetectionScreen() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [imageReady, setImageReady] = useState(false);
   const [detections, setDetections] = useState<DisplayBox[]>([]);
+  const [innerCircleCandidate, setInnerCircleCandidate] = useState<InnerCircleCandidate | null>(null);
   const [busy, setBusy] = useState(false);
   const [confidence, setConfidence] = useState(0.5);
   const confidenceRef = useRef(confidence);
@@ -411,6 +413,7 @@ export function RingDetectionScreen() {
     setPreviewUrl(URL.createObjectURL(file));
     setImageReady(false);
     setDetections([]);
+    setInnerCircleCandidate(null);
     setInferenceMs(null);
     resetMeasurement();
     setMessage("");
@@ -761,6 +764,7 @@ export function RingDetectionScreen() {
                   <text x={point.x + 10} y={point.y - 10} fill={group.color} fontSize={Math.max(20, (imageRef.current?.naturalWidth || 600) * 0.04)} fontWeight="700">{index + 1}</text>
                 </g>)}
               </g>)}
+              {innerCircleCandidate && innerCircleCandidate.diameterPx > 0 && <ellipse cx={innerCircleCandidate.centerX} cy={innerCircleCandidate.centerY} rx={innerCircleCandidate.radiusX} ry={innerCircleCandidate.radiusY} fill="none" stroke={innerCircleCandidate.status === "CANDIDATE" ? "#42e89a" : "#ffb703"} strokeWidth={Math.max(4, (imageRef.current?.naturalWidth || 600) * 0.006)} strokeDasharray="10 7" />}
             </svg>
           </div>}
         </div>}
@@ -784,6 +788,12 @@ export function RingDetectionScreen() {
         <p className="text-[11px] text-muted-foreground">ID-1 ဘဏ်ကတ်၏ အလျားကို အသုံးပြုပါက 85.60 mm ဖြစ်သည်။ Reference နှင့် လက်စွပ်သည် တစ်ပြင်တည်းရှိပြီး ကင်မရာကို မျက်နှာပြင်နှင့် တတ်နိုင်သမျှ ထောင့်မှန်ထားပါ။</p>
         <label className="block space-y-1 text-xs"><span className="font-medium">Caliper ဖြင့် တိုင်းထားသော အတွင်းအချင်း (mm) — အမှန်တကယ် Reference</span><input type="number" inputMode="decimal" min="10" max="30" step="0.01" value={caliperMm} onChange={(event) => setCaliperMm(event.target.value)} className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground" placeholder="ဥပမာ 17.25" /><span className="text-[10px] text-muted-foreground">Measurement report တင်ချိန်တွင် ထည့်ပါ။ App-Caliper ကွာခြားချက်ကို Cloud Report ထဲတွင် သိမ်းမည်။</span></label>
         {diameterMm !== null && caliperValid && <div className="rounded-lg border border-primary/20 bg-primary/5 p-3 text-xs space-y-1"><p>App နှင့် Caliper ကွာခြားချက်: <strong>{Math.abs(diameterMm - caliperValue).toFixed(3)} mm ({caliperErrorPercent?.toFixed(2)}%)</strong></p><p>Signed Error: {caliperErrorMm?.toFixed(3)} mm (App − Caliper)</p><p className={Math.abs(diameterMm - caliperValue) <= 0.2 ? "text-emerald-600 font-semibold" : "text-amber-600 font-semibold"}>{Math.abs(diameterMm - caliperValue) <= 0.2 ? "≤ 0.20 mm စမ်းသပ် threshold အတွင်း" : "0.20 mm threshold ကျော် — calibration/point selection ပြန်စစ်ပါ"}</p></div>}
+        <div className="rounded-xl border border-primary/20 bg-primary/5 p-3 space-y-2">
+          <p className="text-xs font-semibold">Experimental AI Box + Inner Circle Edge Scan</p>
+          <p className="text-[11px] text-muted-foreground">AI Ring box အတွင်း pixel luminance edge များကို radial scan လုပ်၍ အတွင်းအပေါက် candidate ကို ခန့်မှန်းမည်။ OpenCV/AI segmentation မဟုတ်သေးသော heuristic စမ်းသပ်မှုဖြစ်ပြီး အလိုအလျောက် mm တိုင်းတာချက်အဖြစ် မယူဆပါနှင့်။</p>
+          <button type="button" disabled={!imageReady || detections.length === 0} onClick={() => { const image = imageRef.current; if (!image || !detections[0]) { setMessage("AI Ring detection ကို အရင်လုပ်ပါ။"); return; } const candidate = findInnerCircleCandidate(image, detections[0]); setInnerCircleCandidate(candidate); setMessage(candidate.status === "CANDIDATE" ? "Inner Circle candidate တွေ့သည်။ Caliper ဖြင့် အတည်ပြုပါ။" : "Inner Circle candidate ယုံကြည်မှုနည်း / မတွေ့ပါ။"); }} className="w-full rounded-xl border border-primary/40 px-3 py-2.5 text-xs font-semibold disabled:opacity-40">③ AI Box အတွင်း Inner Circle Candidate ရှာမည်</button>
+          {innerCircleCandidate && <div className="text-xs space-y-1"><p>Status: <strong>{innerCircleCandidate.status}</strong> · Candidate confidence {(innerCircleCandidate.confidence * 100).toFixed(0)}%</p><p>Candidate diameter: {innerCircleCandidate.diameterPx.toFixed(1)} px · valid rays {innerCircleCandidate.validRayPercent.toFixed(0)}%</p><p className="text-muted-foreground">{innerCircleCandidate.note}</p></div>}
+        </div>
         <div className="grid grid-cols-2 gap-2">
           <button type="button" onClick={() => { setCalibrationPoints([]); setInnerPoints([]); setPixelsPerMm(0); setDiameterMm(null); setDiameterAxes(null); setMeasureMode("calibration"); setMessage("Reference ပစ္စည်း၏ အစွန်းနှစ်ဖက်ကို ပုံပေါ်တွင် တစ်ချက်စီနှိပ်ပါ။"); }} className={`rounded-xl px-3 py-2.5 text-xs font-semibold ${measureMode === "calibration" ? "bg-primary text-primary-foreground" : "border border-border"}`}>① Reference အမှတ်ပေးရန်</button>
           <button type="button" disabled={!pixelsPerMm} onClick={() => { setInnerPoints([]); setDiameterMm(null); setDiameterAxes(null); setMeasureMode("inner"); setMessage("ဘယ်/ညာ အတွင်းအစွန်း ၂ မှတ်၊ ပြီးလျှင် အပေါ်/အောက် အတွင်းအစွန်း ၂ မှတ်ကို အစဉ်လိုက်ရွေးပါ။"); }} className={`rounded-xl px-3 py-2.5 text-xs font-semibold disabled:opacity-40 ${measureMode === "inner" ? "bg-primary text-primary-foreground" : "border border-border"}`}>② အတွင်းအချင်းရွေးရန်</button>

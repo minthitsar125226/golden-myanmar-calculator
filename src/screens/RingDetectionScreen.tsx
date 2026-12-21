@@ -27,6 +27,30 @@ function distance(a: ImagePoint, b: ImagePoint): number {
   return Math.hypot(b.x - a.x, b.y - a.y);
 }
 
+function samplePolygonUniformly(points: ImagePoint[], count = 48): ImagePoint[] {
+  if (points.length < 3 || count < 12) return [];
+  const edges = points.map((point, index) => ({ a: point, b: points[(index + 1) % points.length] }));
+  const lengths = edges.map(({ a, b }) => distance(a, b));
+  const perimeter = lengths.reduce((sum, value) => sum + value, 0);
+  if (!Number.isFinite(perimeter) || perimeter < 12) return [];
+  return Array.from({ length: count }, (_, sampleIndex) => {
+    const target = perimeter * sampleIndex / count;
+    let traversed = 0;
+    for (let edgeIndex = 0; edgeIndex < edges.length; edgeIndex += 1) {
+      const edgeLength = lengths[edgeIndex];
+      if (target <= traversed + edgeLength || edgeIndex === edges.length - 1) {
+        const t = edgeLength > 0 ? Math.max(0, Math.min(1, (target - traversed) / edgeLength)) : 0;
+        return {
+          x: edges[edgeIndex].a.x + (edges[edgeIndex].b.x - edges[edgeIndex].a.x) * t,
+          y: edges[edgeIndex].a.y + (edges[edgeIndex].b.y - edges[edgeIndex].a.y) * t,
+        };
+      }
+      traversed += edgeLength;
+    }
+    return points[0];
+  });
+}
+
 export function RingDetectionScreen() {
   const imageRef = useRef<HTMLImageElement>(null);
   const liveVideoRef = useRef<HTMLVideoElement>(null);
@@ -38,6 +62,9 @@ export function RingDetectionScreen() {
   const [liveAiDetections, setLiveAiDetections] = useState<DisplayBox[]>([]);
   const [liveAiInferenceMs, setLiveAiInferenceMs] = useState<number | null>(null);
   const [liveAiMessage, setLiveAiMessage] = useState("");
+  const [latestArCoreFrame, setLatestArCoreFrame] = useState<{ file: File; frameId: string; width: number; height: number; capturedAtMs: number } | null>(null);
+  const [autoMeasureBusy, setAutoMeasureBusy] = useState(false);
+  const [autoMeasureResults, setAutoMeasureResults] = useState<Array<{ ring: number; confidence: number; status: string; diameterMm: number | null; majorDiameterMm?: number | null; minorDiameterMm?: number | null; axisRatio?: number; validPointPercent?: number; size: number | null; note?: string }>>([]);
   const [previewUrl, setPreviewUrl] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [imageReady, setImageReady] = useState(false);
@@ -94,6 +121,8 @@ export function RingDetectionScreen() {
     liveStreamRef.current = null;
     if (liveVideoRef.current) liveVideoRef.current.srcObject = null;
     setLiveAiDetections([]);
+    setLatestArCoreFrame(null);
+    setAutoMeasureResults([]);
     depthFiltersRef.current.clear();
     if (Capacitor.isNativePlatform()) void ArCoreDiagnostics.updateRingDetections([], "").catch(() => undefined);
     setLiveAiMessage("Live Cloud AI Camera ပိတ်ထားသည်။");
@@ -260,6 +289,8 @@ export function RingDetectionScreen() {
         });
         if (!associated.length) depthFiltersRef.current.clear();
         setLiveAiDetections(associated);
+        setLatestArCoreFrame({ file: frameFile, frameId, width: frameWidth, height: frameHeight, capturedAtMs: event.capturedAtMs ?? Date.now() });
+        setAutoMeasureResults([]);
         setLiveAiInferenceMs(typeof result.time === "number" ? result.time * 1000 : null);
         const depthSummary = associated.filter((box) => box.arDepthMm !== null && box.arDepthMm !== undefined)
           .map((box, index) => "Ring " + (index + 1) + ": ~" + box.arDepthMm!.toFixed(0) + " mm").join(" · ");
@@ -475,9 +506,9 @@ export function RingDetectionScreen() {
     } finally { setDepthBusy(false); }
   };
 
-  const runSegmentationForBoxes = async (image: HTMLImageElement, boxes: DisplayBox[]) => {
-    if (!boxes.length) { setSegmentationMessage("Model 1 မှ လက်စွပ် Bounding Box မတွေ့ပါ။"); return; }
-    if (!image.naturalWidth || !image.naturalHeight) { setSegmentationMessage("မူရင်းပုံကို ဖတ်မရပါ။"); return; }
+  const runSegmentationForBoxes = async (image: HTMLImageElement, boxes: DisplayBox[]): Promise<RingSegmentationPrediction[]> => {
+    if (!boxes.length) { setSegmentationMessage("Model 1 မှ လက်စွပ် Bounding Box မတွေ့ပါ။"); return []; }
+    if (!image.naturalWidth || !image.naturalHeight) { setSegmentationMessage("မူရင်းပုံကို ဖတ်မရပါ။"); return []; }
     setSegmentationBusy(true);
     setSegmentationMessage("Model 1 Bounding Box များအလိုက် လက်စွပ်တစ်ကွင်းချင်း Crop လုပ်ပြီး Model 2 ကို ပို့နေသည်…");
     setSegmentationPredictions([]);
@@ -531,7 +562,68 @@ export function RingDetectionScreen() {
       const inner = merged.filter((item) => item.class === "inner-ring").length;
       const successRings = new Set(merged.map((item) => item.detection_id?.split("-").slice(0, 2).join("-"))).size;
       setSegmentationMessage(`Auto Crop ${boxes.length} ကွင်း | Mask: Outer ${outer}, Inner ${inner} | Mask ရရှိသည့် Ring ${successRings} ကွင်း${failures.length ? ` | မအောင်မြင်မှု: ${failures.join(" ; ")}` : ""}`);
+      return merged;
     } finally { setSegmentationBusy(false); }
+  };
+
+  const handleAutomaticInnerMeasurement = async () => {
+    if (!Capacitor.isNativePlatform()) { setLiveAiMessage("ARCore 3D mm တိုင်းတာမှုကို Android APK ထဲတွင်သာ အသုံးပြုနိုင်သည်။"); return; }
+    const frame = latestArCoreFrame;
+    if (!frame || Date.now() - frame.capturedAtMs > 12000) {
+      setLiveAiMessage("နောက်ဆုံး ARCore frame သက်တမ်းကုန်သွားပါပြီ။ Camera ကိုဖွင့်ပြီး frame အသစ်ရအောင် စောင့်ပါ။");
+      return;
+    }
+    const eligible = liveAiDetections.filter((box) => box.confidence > 0.9);
+    if (!eligible.length) {
+      setLiveAiMessage("Confidence 90% ထက်မြင့်သော Ring မရှိပါ။ Model 1 က ပိုရှင်းလင်းစွာဖမ်းမိအောင် ချိန်ပါ။");
+      return;
+    }
+    setAutoMeasureBusy(true);
+    setAutoMeasureResults([]);
+    setLiveAiMessage("90% အထက် Ring များကိုသာ crop လုပ်ပြီး Model 2 Inner Mask နှင့် ARCore 3D တိုင်းတာမှု စတင်နေသည်…");
+    try {
+      const image = new Image();
+      const imageUrl = URL.createObjectURL(frame.file);
+      try {
+        image.src = imageUrl;
+        await new Promise<void>((resolve, reject) => {
+          image.onload = () => resolve();
+          image.onerror = () => reject(new Error("ARCore frame ပုံကို decode မလုပ်နိုင်ပါ။"));
+        });
+        const results: Array<{ ring: number; confidence: number; status: string; diameterMm: number | null; majorDiameterMm?: number | null; minorDiameterMm?: number | null; axisRatio?: number; validPointPercent?: number; size: number | null; note?: string }> = [];
+        for (let index = 0; index < eligible.length; index += 1) {
+          const box = eligible[index];
+          const predictions = await runSegmentationForBoxes(image, [box]);
+          const innerMasks = predictions.filter((prediction) => prediction.class.toLowerCase() === "inner-ring" && prediction.points?.length >= 12);
+          const selectedMask = innerMasks.sort((left, right) => {
+            const area = (points: ImagePoint[]) => Math.abs(points.reduce((sum, point, pointIndex) => {
+              const next = points[(pointIndex + 1) % points.length];
+              return sum + point.x * next.y - next.x * point.y;
+            }, 0)) / 2;
+            return area(right.points) - area(left.points);
+          })[0];
+          if (!selectedMask) {
+            results.push({ ring: index + 1, confidence: box.confidence, status: "INNER_MASK_NOT_FOUND", diameterMm: null, size: null, note: "Model 2 မှ inner-ring mask မရရှိပါ။" });
+            continue;
+          }
+          const sampled = samplePolygonUniformly(selectedMask.points, 48);
+          const normalized = sampled.map((point) => ({ x: point.x / frame.width, y: point.y / frame.height }));
+          if (normalized.length < 12) {
+            results.push({ ring: index + 1, confidence: box.confidence, status: "INSUFFICIENT_MASK_POINTS", diameterMm: null, size: null });
+            continue;
+          }
+          const measured = await ArCoreDiagnostics.measureInnerMask(normalized, frame.frameId);
+          const diameter = typeof measured.diameterMm === "number" && Number.isFinite(measured.diameterMm) ? measured.diameterMm : null;
+          const size = diameter !== null && diameter >= 10 && diameter <= 30 ? getClosestMyanmarRingSize(diameter).size : null;
+          results.push({ ring: index + 1, confidence: box.confidence, status: measured.status, diameterMm: diameter, majorDiameterMm: measured.majorDiameterMm, minorDiameterMm: measured.minorDiameterMm, axisRatio: measured.axisRatio, validPointPercent: measured.validPointPercent, size, note: measured.note });
+        }
+        setAutoMeasureResults(results);
+        const ok = results.filter((item) => item.diameterMm !== null).length;
+        setLiveAiMessage(`အလိုအလျောက်တိုင်းတာမှု ပြီးပါပြီ။ ${ok}/${results.length} ကွင်းတွင် 3D diameter estimate ရရှိသည်။ ရလဒ်များသည် device/caliper validation မပြုရသေးပါ။`);
+      } finally { URL.revokeObjectURL(imageUrl); }
+    } catch (error) {
+      setLiveAiMessage(error instanceof Error ? error.message : "Automatic inner-ring measurement မအောင်မြင်ပါ။");
+    } finally { setAutoMeasureBusy(false); }
   };
 
   const handleSegment = async () => {
@@ -813,6 +905,17 @@ export function RingDetectionScreen() {
         <div className="grid grid-cols-2 gap-2"><button type="button" onClick={startLiveAiCamera} disabled={liveAiRunning || liveDepthBusy || busy} className="rounded-xl bg-primary px-3 py-3 text-xs font-semibold text-primary-foreground disabled:opacity-50">Live AI + ARCore Camera ဖွင့်မည်</button><button type="button" onClick={stopLiveAiCamera} disabled={!liveAiRunning} className="rounded-xl border border-border px-3 py-3 text-xs font-semibold disabled:opacity-50">Camera ပိတ်မည်</button></div>
         {liveAiInferenceMs !== null && <p className="text-[11px] text-muted-foreground">Cloud inference: {liveAiInferenceMs.toFixed(0)} ms · frame size max 640px</p>}
         {liveAiMessage && <p role="status" className="text-xs leading-relaxed text-muted-foreground">{liveAiMessage}</p>}
+        <button type="button" onClick={handleAutomaticInnerMeasurement} disabled={!liveAiRunning || !latestArCoreFrame || autoMeasureBusy || segmentationBusy} className="w-full rounded-xl bg-emerald-600 px-3 py-3 text-xs font-semibold text-white disabled:opacity-50">{autoMeasureBusy ? "Model 2 + ARCore တိုင်းတာနေသည်…" : "90% အထက် Ring များကို Auto Inner mm တိုင်းမည်"}</button>
+        {autoMeasureResults.length > 0 && <div className="space-y-2 rounded-xl border border-border p-3">
+          <p className="text-xs font-semibold text-foreground">Automatic Inner Diameter / Ring Size Estimate</p>
+          {autoMeasureResults.map((item) => <div key={item.ring} className="rounded-lg bg-muted/40 p-2 text-[11px] space-y-1">
+            <p className="font-semibold text-foreground">Ring {item.ring} · Model 1 {(item.confidence * 100).toFixed(1)}%</p>
+            <p>အတွင်းအချင်း: <strong>{item.diameterMm !== null ? item.diameterMm.toFixed(2) + " mm" : "--"}</strong> · Myanmar Size: <strong>{item.size !== null ? item.size : "--"}</strong></p>
+            <p className="text-muted-foreground">Status: {item.status}{item.axisRatio !== undefined ? ` · Axis ratio ${item.axisRatio.toFixed(3)}` : ""}{item.validPointPercent !== undefined ? ` · Valid ${item.validPointPercent.toFixed(0)}%` : ""}</p>
+            {item.note && <p className="text-muted-foreground">{item.note}</p>}
+          </div>)}
+          <p className="text-[10px] leading-relaxed text-amber-600">သတိပြုရန် — ARCore depth alignment နှင့် physical caliper တိုင်းတာချက်ကို ဖုန်းပေါ်တွင် အတည်မပြုရသေးသော experimental estimate ဖြစ်သည်။ Myanmar Size table သည် လက်ရှိ project calibration anchor ကိုသာ အသုံးပြုထားသည်။</p>
+        </div>}
         {cloudUploadStatus !== "idle" && <div className="rounded-lg border border-border p-3 space-y-1 text-[11px]">
           <p className="font-semibold text-foreground">ARCore Frame + Image + Depth + AI Cloud Report</p>
           <p className={cloudUploadStatus === "success" ? "text-emerald-600" : cloudUploadStatus === "error" ? "text-red-500" : "text-muted-foreground"}>

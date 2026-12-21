@@ -239,9 +239,18 @@ export function RingDetectionScreen() {
             filter = new RingDepthMedianFilter(5);
             depthFiltersRef.current.set(index, filter);
           }
-          const stableDepth = estimate?.status === "DEPTH_ESTIMATE_AVAILABLE_UNVALIDATED" &&
-            typeof estimate.distanceMm === "number" ? filter.push(estimate.distanceMm) : null;
-          return { ...box, arDepthMm: stableDepth, arDepthValidPercent: estimate?.validSamplePercent ?? 0 };
+          const depthStatus = estimate?.status;
+          const depthAvailable = depthStatus === "DEPTH_ESTIMATE_AVAILABLE_UNVALIDATED" ||
+            depthStatus === "DEPTH_ESTIMATE_AVAILABLE_UNVALIDATED_CLOSE_RANGE";
+          const stableDepth = depthAvailable && typeof estimate.distanceMm === "number"
+            ? filter.push(estimate.distanceMm) : null;
+          return {
+            ...box,
+            arDepthMm: stableDepth,
+            arDepthValidPercent: estimate?.validSamplePercent ?? 0,
+            arDepthStatus: depthStatus ?? "DEPTH_STATUS_UNAVAILABLE",
+            arDepthRangeQuality: estimate?.rangeQuality ?? null,
+          };
         });
         if (!associated.length) depthFiltersRef.current.clear();
         setLiveAiDetections(associated);
@@ -316,8 +325,13 @@ export function RingDetectionScreen() {
                 coarseDepthEstimateMm: box.arDepthMm ?? null,
                 depthBoxValidSamplePercent: box.arDepthValidPercent ?? null,
                 depthAssociationStatus: box.arDepthMm !== null && box.arDepthMm !== undefined
-                  ? "ARCORE_COORDINATE_REPROJECTION_APPLIED_UNVALIDATED"
-                  : "NO_VALID_RING_DEPTH_SAMPLE",
+                  ? box.arDepthStatus === "DEPTH_ESTIMATE_AVAILABLE_UNVALIDATED_CLOSE_RANGE"
+                    ? "ARCORE_DEPTH_SAMPLE_AVAILABLE_CLOSE_RANGE_UNVALIDATED"
+                    : "ARCORE_COORDINATE_REPROJECTION_APPLIED_UNVALIDATED"
+                  : box.arDepthStatus === "OUTSIDE_SUPPORTED_DEPTH_RANGE"
+                    ? "RING_DEPTH_OUTSIDE_SUPPORTED_RANGE"
+                    : "NO_VALID_RING_DEPTH_SAMPLE",
+                depthRangeQuality: box.arDepthRangeQuality,
               })),
             },
             frameAlignment: {

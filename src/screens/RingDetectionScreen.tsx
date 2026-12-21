@@ -58,6 +58,7 @@ export function RingDetectionScreen() {
   const liveInferenceBusyRef = useRef(false);
   const depthFiltersRef = useRef<Map<number, RingDepthMedianFilter>>(new Map());
   const liveArCoreCloudRef = useRef(false);
+  const autoMeasureHandlerRef = useRef<() => void>(() => undefined);
   const [liveAiRunning, setLiveAiRunning] = useState(false);
   const [liveAiDetections, setLiveAiDetections] = useState<DisplayBox[]>([]);
   const [liveAiInferenceMs, setLiveAiInferenceMs] = useState<number | null>(null);
@@ -201,6 +202,7 @@ export function RingDetectionScreen() {
     let handle: { remove: () => Promise<void> } | null = null;
     let cloudHandle: { remove: () => Promise<void> } | null = null;
     let active = true;
+    let autoMeasureHandle: { remove: () => Promise<void> } | null = null;
     ArCoreDiagnostics.addDepthFrameListener((event) => {
       if (!active) return;
       setLiveDepthFrame(event);
@@ -253,6 +255,9 @@ export function RingDetectionScreen() {
         }).catch(() => setCloudUploadStatus("error"));
       }
     }).then((listener) => { handle = listener; }).catch(() => undefined);
+    ArCoreDiagnostics.addAutoMeasureListener(() => {
+      if (active) autoMeasureHandlerRef.current();
+    }).then((listener) => { autoMeasureHandle = listener; }).catch(() => undefined);
     ArCoreDiagnostics.addCloudFrameListener(async (event) => {
       if (!active || !liveArCoreCloudRef.current || event.status !== "ARCORE_CLOUD_FRAME" || !event.imageBase64 || liveInferenceBusyRef.current) return;
       liveInferenceBusyRef.current = true;
@@ -426,7 +431,7 @@ export function RingDetectionScreen() {
         void ArCoreDiagnostics.updateCloudDetectionStatus("Cloud AI Error\n" + status).catch(() => undefined);
       } finally { liveInferenceBusyRef.current = false; }
     }).then((listener) => { cloudHandle = listener; }).catch(() => undefined);
-    return () => { active = false; if (handle) void handle.remove(); if (cloudHandle) void cloudHandle.remove(); };
+    return () => { active = false; if (handle) void handle.remove(); if (cloudHandle) void cloudHandle.remove(); if (autoMeasureHandle) void autoMeasureHandle.remove(); };
   }, []);
 
   const resetMeasurement = () => {
@@ -583,6 +588,7 @@ export function RingDetectionScreen() {
     setAutoMeasureBusy(true);
     setAutoMeasureResults([]);
     setLiveAiMessage("90% အထက် Ring များကိုသာ crop လုပ်ပြီး Model 2 Inner Mask နှင့် ARCore 3D တိုင်းတာမှု စတင်နေသည်…");
+    void ArCoreDiagnostics.updateCloudDetectionStatus("Auto Inner mm: Model 2 mask စစ်ဆေးနေသည်…").catch(() => undefined);
     try {
       const image = new Image();
       const imageUrl = URL.createObjectURL(frame.file);
@@ -622,11 +628,14 @@ export function RingDetectionScreen() {
         setAutoMeasureResults(results);
         const ok = results.filter((item) => item.diameterMm !== null).length;
         setLiveAiMessage(`အလိုအလျောက်တိုင်းတာမှု ပြီးပါပြီ။ ${ok}/${results.length} ကွင်းတွင် 3D diameter estimate ရရှိသည်။ ရလဒ်များသည် device/caliper validation မပြုရသေးပါ။`);
+        void ArCoreDiagnostics.updateCloudDetectionStatus(results.map((item) => item.diameterMm !== null ? `Ring ${item.ring}: ${item.diameterMm.toFixed(2)} mm · Size ${item.size ?? "--"} · ${item.status}` : `Ring ${item.ring}: ${item.status}`).join("\n") || "Auto Inner mm: result မရရှိပါ").catch(() => undefined);
       } finally { URL.revokeObjectURL(imageUrl); }
     } catch (error) {
       setLiveAiMessage(error instanceof Error ? error.message : "Automatic inner-ring measurement မအောင်မြင်ပါ။");
     } finally { setAutoMeasureBusy(false); }
   };
+
+  autoMeasureHandlerRef.current = () => { void handleAutomaticInnerMeasurement(); };
 
   const handleSegment = async () => {
     if (!selectedFile || !imageReady) { setSegmentationMessage("ဓာတ်ပုံကို အရင်ရွေးချယ်ပါ။"); return; }

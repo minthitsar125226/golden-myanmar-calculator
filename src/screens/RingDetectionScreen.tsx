@@ -475,19 +475,17 @@ export function RingDetectionScreen() {
     } finally { setDepthBusy(false); }
   };
 
-  const handleSegment = async () => {
-    if (!selectedFile || !imageReady) { setSegmentationMessage("ဓာတ်ပုံကို အရင်ရွေးချယ်ပါ။"); return; }
-    if (!detections.length) { setSegmentationMessage("Model 1 ကို အရင်စစ်ဆေးပြီး လက်စွပ် Bounding Box များ ရှာဖွေပါ။"); return; }
-    const image = imageRef.current;
-    if (!image?.naturalWidth || !image.naturalHeight) { setSegmentationMessage("မူရင်းပုံကို ဖတ်မရပါ။"); return; }
+  const runSegmentationForBoxes = async (sourceFile: File, image: HTMLImageElement, boxes: DisplayBox[]) => {
+    if (!boxes.length) { setSegmentationMessage("Model 1 မှ လက်စွပ် Bounding Box မတွေ့ပါ။"); return; }
+    if (!image.naturalWidth || !image.naturalHeight) { setSegmentationMessage("မူရင်းပုံကို ဖတ်မရပါ။"); return; }
     setSegmentationBusy(true);
     setSegmentationMessage("Model 1 Bounding Box များအလိုက် လက်စွပ်တစ်ကွင်းချင်း Crop လုပ်ပြီး Model 2 ကို ပို့နေသည်…");
     setSegmentationPredictions([]);
     const merged: RingSegmentationPrediction[] = [];
     const failures: string[] = [];
     try {
-      for (let index = 0; index < detections.length; index += 1) {
-        const box = detections[index];
+      for (let index = 0; index < boxes.length; index += 1) {
+        const box = boxes[index];
         const padX = Math.max(8, box.imageWidth * image.naturalWidth * 0.18);
         const padY = Math.max(8, box.imageHeight * image.naturalHeight * 0.18);
         const left = Math.max(0, Math.floor(box.imageX * image.naturalWidth - padX));
@@ -532,9 +530,15 @@ export function RingDetectionScreen() {
       const outer = merged.filter((item) => item.class === "outer-ring").length;
       const inner = merged.filter((item) => item.class === "inner-ring").length;
       const successRings = new Set(merged.map((item) => item.detection_id?.split("-").slice(0, 2).join("-"))).size;
-      setSegmentationMessage(`Auto Crop ${detections.length} ကွင်း | Mask: Outer ${outer}, Inner ${inner} | Mask ရရှိသည့် Ring ${successRings} ကွင်း${failures.length ? ` | မအောင်မြင်မှု: ${failures.join(" ; ")}` : ""}`);
+      setSegmentationMessage(`Auto Crop ${boxes.length} ကွင်း | Mask: Outer ${outer}, Inner ${inner} | Mask ရရှိသည့် Ring ${successRings} ကွင်း${failures.length ? ` | မအောင်မြင်မှု: ${failures.join(" ; ")}` : ""}`);
     } finally { setSegmentationBusy(false); }
   };
+
+  const handleSegment = async () => {
+    if (!selectedFile || !imageReady) { setSegmentationMessage("ဓာတ်ပုံကို အရင်ရွေးချယ်ပါ။"); return; }
+    const image = imageRef.current;
+    if (!image) { setSegmentationMessage("မူရင်းပုံကို ဖတ်မရပါ။"); return; }
+    await runSegmentationForBoxes(selectedFile, image, detections);
 
   const handleDetect = async () => {
     if (!apiConfigured) { setMessage("Cloud API URL မသတ်မှတ်ရသေးပါ။"); return; }
@@ -552,6 +556,13 @@ export function RingDetectionScreen() {
         .filter((item) => (item.class || "Ring").toLowerCase() === "ring")
         .map((item) => mapToOriginalImage(item, image.naturalWidth, image.naturalHeight));
       setDetections(mapped);
+      setSegmentationPredictions([]);
+      setSegmentationMessage("");
+      if (mapped.length) {
+        await runSegmentationForBoxes(selectedFile, image, mapped);
+      } else {
+        setSegmentationMessage("Model 1 မှ လက်စွပ် မတွေ့သဖြင့် Model 2 ကို မခေါ်ခဲ့ပါ။");
+      }
       if (typeof result.time === "number" && Number.isFinite(result.time)) setInferenceMs(result.time * 1000);
       setRingCloudStatus("uploading"); setRingCloudReportId(""); setRingCloudReportUrl("");
       void fetch(depthReportApi, {

@@ -249,6 +249,23 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
                     FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
                 zoomParams.topMargin = 48;
                 liveContainer.addView(zoomControls, zoomParams);
+                TextView autoMeasureButton = new TextView(getContext());
+                autoMeasureButton.setText("◎  Auto Inner mm တိုင်းမည်");
+                autoMeasureButton.setTextColor(Color.WHITE);
+                autoMeasureButton.setTextSize(14);
+                autoMeasureButton.setGravity(Gravity.CENTER);
+                autoMeasureButton.setPadding(24, 14, 24, 14);
+                autoMeasureButton.setBackgroundColor(0xDD087F5B);
+                FrameLayout.LayoutParams autoMeasureParams = new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+                    Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+                autoMeasureParams.topMargin = 112;
+                liveContainer.addView(autoMeasureButton, autoMeasureParams);
+                autoMeasureButton.setOnClickListener(v -> {
+                    JSObject request = new JSObject();
+                    request.put("source", "native_arcore_overlay");
+                    notifyListeners("autoMeasureRequested", request);
+                });
                 zoomOut.setOnClickListener(v -> changeLiveZoom(-0.25f));
                 zoomIn.setOnClickListener(v -> changeLiveZoom(0.25f));
                 reticleView = new TextView(getContext());

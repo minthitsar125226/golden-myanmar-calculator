@@ -477,17 +477,62 @@ export function RingDetectionScreen() {
 
   const handleSegment = async () => {
     if (!selectedFile || !imageReady) { setSegmentationMessage("ဓာတ်ပုံကို အရင်ရွေးချယ်ပါ။"); return; }
+    if (!detections.length) { setSegmentationMessage("Model 1 ကို အရင်စစ်ဆေးပြီး လက်စွပ် Bounding Box များ ရှာဖွေပါ။"); return; }
+    const image = imageRef.current;
+    if (!image?.naturalWidth || !image.naturalHeight) { setSegmentationMessage("မူရင်းပုံကို ဖတ်မရပါ။"); return; }
     setSegmentationBusy(true);
-    setSegmentationMessage("");
+    setSegmentationMessage("Model 1 Bounding Box များအလိုက် လက်စွပ်တစ်ကွင်းချင်း Crop လုပ်ပြီး Model 2 ကို ပို့နေသည်…");
     setSegmentationPredictions([]);
+    const merged: RingSegmentationPrediction[] = [];
+    const failures: string[] = [];
     try {
-      const result = await segmentRingCloud(selectedFile, confidence);
-      setSegmentationPredictions(result.predictions);
-      const outer = result.predictions.filter((item) => item.class === "outer-ring").length;
-      const inner = result.predictions.filter((item) => item.class === "inner-ring").length;
-      setSegmentationMessage(`Segmentation ပြီးပါပြီ — Outer ${outer} ခု၊ Inner ${inner} ခု။ Polygon mask များကို ပုံပေါ်တွင် ပြထားသည်။`);
-    } catch (error) {
-      setSegmentationMessage(error instanceof Error ? error.message : "Roboflow Segmentation API မအောင်မြင်ပါ။");
+      for (let index = 0; index < detections.length; index += 1) {
+        const box = detections[index];
+        const padX = Math.max(8, box.imageWidth * image.naturalWidth * 0.18);
+        const padY = Math.max(8, box.imageHeight * image.naturalHeight * 0.18);
+        const left = Math.max(0, Math.floor(box.imageX * image.naturalWidth - padX));
+        const top = Math.max(0, Math.floor(box.imageY * image.naturalHeight - padY));
+        const right = Math.min(image.naturalWidth, Math.ceil((box.imageX + box.imageWidth) * image.naturalWidth + padX));
+        const bottom = Math.min(image.naturalHeight, Math.ceil((box.imageY + box.imageHeight) * image.naturalHeight + padY));
+        const cropWidth = right - left;
+        const cropHeight = bottom - top;
+        if (cropWidth < 24 || cropHeight < 24) { failures.push(`Ring ${index + 1}: Crop အရွယ်အစား မလုံလောက်`); continue; }
+        const canvas = document.createElement("canvas");
+        canvas.width = cropWidth;
+        canvas.height = cropHeight;
+        const context = canvas.getContext("2d");
+        if (!context) { failures.push(`Ring ${index + 1}: Canvas မရရှိ`); continue; }
+        context.drawImage(image, left, top, cropWidth, cropHeight, 0, 0, cropWidth, cropHeight);
+        const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
+        if (!blob) { failures.push(`Ring ${index + 1}: Crop ပုံဖန်တီးမရ`); continue; }
+        const cropFile = new File([blob], `ring-crop-${index + 1}.jpg`, { type: "image/jpeg" });
+        try {
+          const result = await segmentRingCloud(cropFile, confidence);
+          const resultWidth = result.image?.width || cropWidth;
+          const resultHeight = result.image?.height || cropHeight;
+          const scaleX = cropWidth / resultWidth;
+          const scaleY = cropHeight / resultHeight;
+          for (const prediction of result.predictions) {
+            merged.push({
+              ...prediction,
+              detection_id: `ring-${index + 1}-${prediction.detection_id || merged.length}`,
+              x: left + prediction.x * scaleX,
+              y: top + prediction.y * scaleY,
+              width: prediction.width * scaleX,
+              height: prediction.height * scaleY,
+              points: (prediction.points || []).map((point) => ({ x: left + point.x * scaleX, y: top + point.y * scaleY })),
+            });
+          }
+          if (!result.predictions.length) failures.push(`Ring ${index + 1}: Model 2 မှ Mask မတွေ့`);
+        } catch (error) {
+          failures.push(`Ring ${index + 1}: ${error instanceof Error ? error.message : "Segmentation မအောင်မြင်"}`);
+        }
+      }
+      setSegmentationPredictions(merged);
+      const outer = merged.filter((item) => item.class === "outer-ring").length;
+      const inner = merged.filter((item) => item.class === "inner-ring").length;
+      const successRings = new Set(merged.map((item) => item.detection_id?.split("-").slice(0, 2).join("-"))).size;
+      setSegmentationMessage(`Auto Crop ${detections.length} ကွင်း | Mask: Outer ${outer}, Inner ${inner} | Mask ရရှိသည့် Ring ${successRings} ကွင်း${failures.length ? ` | မအောင်မြင်မှု: ${failures.join(" ; ")}` : ""}`);
     } finally { setSegmentationBusy(false); }
   };
 
@@ -806,8 +851,8 @@ export function RingDetectionScreen() {
         <button onClick={handleDetect} disabled={!imageReady || busy} className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-semibold text-primary-foreground disabled:opacity-50">
           {busy ? <RefreshCw size={16} className="animate-spin" /> : <ScanSearch size={16} />}{busy ? "Cloud AI စစ်ဆေးနေသည်…" : "လက်စွပ် ရှာဖွေမည်"}
         </button>
-        <button type="button" onClick={handleSegment} disabled={!imageReady || segmentationBusy} className="flex w-full items-center justify-center gap-2 rounded-xl border border-sky-500/50 bg-sky-500/10 py-3 text-sm font-semibold text-foreground disabled:opacity-50">
-          {segmentationBusy ? <RefreshCw size={16} className="animate-spin" /> : <ScanSearch size={16} />}{segmentationBusy ? "Roboflow Segmentation စစ်ဆေးနေသည်…" : "② Inner / Outer Ring Segmentation"}
+        <button type="button" onClick={handleSegment} disabled={!imageReady || !detections.length || segmentationBusy} className="flex w-full items-center justify-center gap-2 rounded-xl border border-sky-500/50 bg-sky-500/10 py-3 text-sm font-semibold text-foreground disabled:opacity-50">
+          {segmentationBusy ? <RefreshCw size={16} className="animate-spin" /> : <ScanSearch size={16} />}{segmentationBusy ? "Roboflow Segmentation စစ်ဆေးနေသည်…" : "② Model 1 Box → Auto Crop → Model 2"}
         </button>
         {segmentationMessage && <p role="status" className="text-xs leading-relaxed text-muted-foreground">{segmentationMessage}</p>}
         {segmentationPredictions.length > 0 && <p className="text-[11px] text-muted-foreground">Polygon mask: {segmentationPredictions.filter((item) => item.class === "outer-ring").length} Outer · {segmentationPredictions.filter((item) => item.class === "inner-ring").length} Inner</p>}

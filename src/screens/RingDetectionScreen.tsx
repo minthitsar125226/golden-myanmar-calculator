@@ -475,16 +475,16 @@ export function RingDetectionScreen() {
     } finally { setDepthBusy(false); }
   };
 
-  const runSegmentationForBoxes = async (sourceFile: File, image: HTMLImageElement, boxes: DisplayBox[]) => {
+  const runSegmentationForBoxes = async (image: HTMLImageElement, boxes: DisplayBox[]) => {
     if (!boxes.length) { setSegmentationMessage("Model 1 မှ လက်စွပ် Bounding Box မတွေ့ပါ။"); return; }
     if (!image.naturalWidth || !image.naturalHeight) { setSegmentationMessage("မူရင်းပုံကို ဖတ်မရပါ။"); return; }
     setSegmentationBusy(true);
     setSegmentationMessage("Model 1 Bounding Box များအလိုက် လက်စွပ်တစ်ကွင်းချင်း Crop လုပ်ပြီး Model 2 ကို ပို့နေသည်…");
     setSegmentationPredictions([]);
     const merged: RingSegmentationPrediction[] = [];
-    const failures: string[] = [];
+    const failures: string[] = boxes.length > 10 ? [`ကျန် Ring ${boxes.length - 10} ကွင်းကို Worker rate limit ကာကွယ်ရန် ယခုအကြိမ် မပို့ပါ`] : [];
     try {
-      for (let index = 0; index < boxes.length; index += 1) {
+      for (let index = 0; index < Math.min(boxes.length, 10); index += 1) {
         const box = boxes[index];
         const padX = Math.max(8, box.imageWidth * image.naturalWidth * 0.18);
         const padY = Math.max(8, box.imageHeight * image.naturalHeight * 0.18);
@@ -538,7 +538,7 @@ export function RingDetectionScreen() {
     if (!selectedFile || !imageReady) { setSegmentationMessage("ဓာတ်ပုံကို အရင်ရွေးချယ်ပါ။"); return; }
     const image = imageRef.current;
     if (!image) { setSegmentationMessage("မူရင်းပုံကို ဖတ်မရပါ။"); return; }
-    await runSegmentationForBoxes(selectedFile, image, detections);
+    await runSegmentationForBoxes(image, detections);
 
   const handleDetect = async () => {
     if (!apiConfigured) { setMessage("Cloud API URL မသတ်မှတ်ရသေးပါ။"); return; }
@@ -559,7 +559,7 @@ export function RingDetectionScreen() {
       setSegmentationPredictions([]);
       setSegmentationMessage("");
       if (mapped.length) {
-        await runSegmentationForBoxes(selectedFile, image, mapped);
+        await runSegmentationForBoxes(image, mapped);
       } else {
         setSegmentationMessage("Model 1 မှ လက်စွပ် မတွေ့သဖြင့် Model 2 ကို မခေါ်ခဲ့ပါ။");
       }

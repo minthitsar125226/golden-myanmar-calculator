@@ -50,6 +50,14 @@ button.primary{width:100%;border:0;border-radius:13px;padding:14px;background:li
  <div class="resultList" id="predictions"></div>
 </section>
 
+<section class="card" id="segmentationCard" hidden>
+ <div class="row"><span class="sectionTitle">Model 2 · Ring Segmentation</span><span class="status" id="segStatus">စောင့်နေသည်</span></div>
+ <p class="muted">Model 1 က ရှာတွေ့သော လက်စွပ်တစ်ကွင်းချင်းကို Bounding Box အတိုင်း Crop လုပ်ပြီး Model 2 (RF-DETR Seg Medium v3) သို့ အလိုအလျောက်ပို့ကာ Outer Ring / Inner Hole Mask များရှာဖွေပါမည်။</p>
+ <div class="resultGrid"><div class="metric"><strong id="segOuter">0</strong><span>Outer Mask</span></div><div class="metric"><strong id="segInner">0</strong><span>Inner Mask</span></div><div class="metric"><strong id="segRings">0</strong><span>Mask ရသောကွင်း</span></div></div>
+ <div class="resultList" id="segPredictions"></div>
+ <p class="hint">သတိပြုရန် — Ring တစ်ကွင်းလျှင် Model 2 Cloud Inference တစ်ကြိမ် အသုံးပြုသည်။ Roboflow Usage/Credits သုံးစွဲနိုင်သည်။ တစ်ပုံလျှင် အများဆုံး 10 ကွင်းသာ ပို့မည်။</p>
+</section>
+
 <section class="card" id="measureCard" hidden>
  <div class="row"><span class="sectionTitle">လက်စွပ် အရွယ်အစားတိုင်းတာရန်</span><span class="status">Assisted Measurement</span></div>
  <p class="muted">AI က လက်စွပ်နေရာကို ရှာပေးပြီးနောက် Reference အကွာအဝေးနှင့် လက်စွပ်အတွင်းအချင်းကို ပုံပေါ်တွင် ကိုယ်တိုင်အမှတ်ပေး၍ mm တွက်ချက်ပါမည်။</p>
@@ -85,11 +93,40 @@ function drawPredictions(data){const w=preview.naturalWidth,h=preview.naturalHei
  const label=document.createElementNS(ns,"text");label.setAttribute("x",Math.max(0,x));label.setAttribute("y",Math.max(22,y-7));label.setAttribute("fill","#07180f");label.setAttribute("font-size",Math.max(18,w*.035));label.setAttribute("font-weight","700");label.textContent=(p.class||"Ring")+" "+(p.confidence*100).toFixed(1)+"%";const bg=document.createElementNS(ns,"rect");bg.setAttribute("x",Math.max(0,x));bg.setAttribute("y",Math.max(0,y-28));bg.setAttribute("width",Math.max(100,label.textContent.length*w*.018));bg.setAttribute("height",Math.max(25,w*.045));bg.setAttribute("fill","#39e58b");overlay.appendChild(bg);overlay.appendChild(label);
  });overlay.hidden=false;
 }
+
+async function runModel2ForRings(data,preds){
+ const card=document.querySelector("#segmentationCard"),segStatus=document.querySelector("#segStatus"),list=document.querySelector("#segPredictions");
+ card.hidden=preds.length===0;list.innerHTML="";document.querySelector("#segOuter").textContent="0";document.querySelector("#segInner").textContent="0";document.querySelector("#segRings").textContent="0";
+ if(!preds.length)return;
+ segStatus.textContent="လုပ်ဆောင်နေသည်";const sourceW=data.image?.width||preview.naturalWidth,sourceH=data.image?.height||preview.naturalHeight,sx=preview.naturalWidth/sourceW,sy=preview.naturalHeight/sourceH;
+ let outer=0,inner=0,success=0;const max=Math.min(preds.length,10);
+ for(let i=0;i<max;i++){
+  const p=preds[i];const cx=p.x*sx,cy=p.y*sy,bw=p.width*sx,bh=p.height*sy,padX=Math.max(8,bw*.18),padY=Math.max(8,bh*.18);
+  const left=Math.max(0,Math.floor(cx-bw/2-padX)),top=Math.max(0,Math.floor(cy-bh/2-padY)),right=Math.min(preview.naturalWidth,Math.ceil(cx+bw/2+padX)),bottom=Math.min(preview.naturalHeight,Math.ceil(cy+bh/2+padY));
+  const cw=right-left,ch=bottom-top;const row=document.createElement("div");row.className="prediction";const label=document.createElement("span");label.textContent="Ring #"+(i+1)+" · Crop "+cw+"×"+ch;const result=document.createElement("b");result.textContent="ပို့နေသည်…";row.append(label,result);list.appendChild(row);
+  try{
+   if(cw<24||ch<24)throw new Error("Crop အရွယ်အစား မလုံလောက်");
+   const canvas=document.createElement("canvas");canvas.width=cw;canvas.height=ch;const ctx=canvas.getContext("2d");if(!ctx)throw new Error("Canvas မရရှိ");ctx.drawImage(preview,left,top,cw,ch,0,0,cw,ch);
+   const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",.92));if(!blob)throw new Error("Crop ပုံဖန်တီးမရ");
+   const form=new FormData();form.append("file",blob,"ring-crop-"+(i+1)+".jpg");form.append("confidence",String(Number(confidence.value)/100));
+   const response=await fetch(WORKER+"/segment",{method:"POST",body:form});const body=await response.json();if(!response.ok)throw new Error(body.error||body.providerMessage||("HTTP "+response.status));
+   const preds2=Array.isArray(body.predictions)?body.predictions:[];let ringOuter=0,ringInner=0;
+   const ns="http://www.w3.org/2000/svg";preds2.forEach(m=>{const cls=String(m.class||"").toLowerCase();if(cls==="outer-ring")ringOuter++;if(cls==="inner-ring")ringInner++;
+    const pts=Array.isArray(m.points)?m.points:[];if(pts.length>=3){const poly=document.createElementNS(ns,"polygon");poly.setAttribute("points",pts.map(q=>(left+q.x*cw/(body.image?.width||cw))+","+(top+q.y*ch/(body.image?.height||ch))).join(" "));poly.setAttribute("fill",cls==="inner-ring"?"#42e89a55":"#ffd16630");poly.setAttribute("stroke",cls==="inner-ring"?"#42e89a":"#ffd166");poly.setAttribute("stroke-width",Math.max(2,preview.naturalWidth*.003));poly.setAttribute("stroke-linejoin","round");overlay.appendChild(poly)}
+   });outer+=ringOuter;inner+=ringInner;if(ringOuter||ringInner)success++;
+   result.textContent="Outer "+ringOuter+" · Inner "+ringInner;result.style.color=(ringOuter||ringInner)?"#39d98a":"#ffca72";
+  }catch(e){result.textContent="မအောင်မြင်: "+(e instanceof Error?e.message:String(e));result.style.color="#ff9b86"}
+ }
+ document.querySelector("#segOuter").textContent=outer;document.querySelector("#segInner").textContent=inner;document.querySelector("#segRings").textContent=success;
+ if(preds.length>10){const row=document.createElement("div");row.className="prediction";row.textContent="ကျန် Ring "+(preds.length-10)+" ကွင်းကို တစ်ပုံလျှင် 10 ကွင်းကန့်သတ်ချက်ကြောင့် မပို့ခဲ့ပါ။";list.appendChild(row)}
+ segStatus.textContent="ပြီးပါပြီ";
+}
+
 run.addEventListener("click",async()=>{if(!selectedFile)return;run.disabled=true;run.innerHTML='<span class="spinner"></span> &nbsp; Cloud AI စစ်ဆေးနေသည်…';status.textContent="ဓာတ်ပုံကို AI သို့ ပို့ပြီး စစ်ဆေးနေပါသည်။";status.className="message";resultCard.hidden=true;
  try{const bytes=new Uint8Array(await selectedFile.arrayBuffer());let binary="";for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768));const imageBase64=btoa(binary);
  const response=await fetch(WORKER+"/detect",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({imageBase64,confidence:Number(confidence.value)/100})});
  const data=await response.json();if(!response.ok)throw new Error(data.error||data.providerMessage||("Server error HTTP "+response.status));
- const preds=(data.predictions||[]).filter(p=>(p.class||"Ring").toLowerCase()==="ring");drawPredictions({...data,predictions:preds});document.querySelector("#measureCard").hidden=preds.length===0;resetMeasurement();document.querySelector("#measureStatus").textContent=preds.length?"တိုင်းတာရန် Reference ကို ဓာတ်ပုံထဲတွင် မြင်ရအောင်ထားပါ။":"လက်စွပ် မတွေ့ရှိသဖြင့် တိုင်းတာမှု မရနိုင်ပါ။";
+ const preds=(data.predictions||[]).filter(p=>(p.class||"Ring").toLowerCase()==="ring");drawPredictions({...data,predictions:preds});await runModel2ForRings(data,preds);document.querySelector("#measureCard").hidden=preds.length===0;resetMeasurement();document.querySelector("#measureStatus").textContent=preds.length?"တိုင်းတာရန် Reference ကို ဓာတ်ပုံထဲတွင် မြင်ရအောင်ထားပါ။":"လက်စွပ် မတွေ့ရှိသဖြင့် တိုင်းတာမှု မရနိုင်ပါ။";
  document.querySelector("#count").textContent=preds.length;document.querySelector("#best").textContent=preds.length?Math.max(...preds.map(p=>p.confidence*100)).toFixed(1)+"%":"—";document.querySelector("#latency").textContent=typeof data.time==="number"?(data.time*1000).toFixed(0)+" ms":"—";
  const list=document.querySelector("#predictions");list.innerHTML="";preds.forEach((p,i)=>{const item=document.createElement("div");item.className="prediction";const name=document.createElement("span");name.textContent="လက်စွပ် #"+(i+1);const score=document.createElement("b");score.textContent=(p.confidence*100).toFixed(1)+"%";item.append(name,score);list.appendChild(item)});
  resultCard.hidden=false;status.textContent=preds.length?"ပြီးပါပြီ — လက်စွပ် "+preds.length+" ကွင်း တွေ့ရှိသည်။ ပုံပေါ်ရှိ အစိမ်းရောင်ဘောင်ကို ကြည့်ပါ။":"ပြီးပါပြီ — လက်စွပ် မတွေ့ရှိပါ။ Confidence ကို လျှော့ပြီး ထပ်စမ်းကြည့်ပါ။";status.className="message";

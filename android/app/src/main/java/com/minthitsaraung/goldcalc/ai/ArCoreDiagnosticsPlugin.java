@@ -813,8 +813,13 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
                 cloud.add(new double[]{x, y, z});
             }
             double validPercent = candidates == 0 ? 0 : cloud.size() * 100.0 / candidates;
-            if (candidates < 12 || cloud.size() < 10 || validPercent < 60)
-                return maskMeasurementUnavailable("INSUFFICIENT_INNER_MASK_DEPTH") .put("validPointCount", cloud.size()).put("validPointPercent", validPercent);
+            if (candidates < 12 || cloud.size() < 10 || validPercent < 60) {
+                JSObject unavailable = maskMeasurementUnavailable("INSUFFICIENT_INNER_MASK_DEPTH");
+                unavailable.put("candidatePointCount", candidates);
+                unavailable.put("validPointCount", cloud.size());
+                unavailable.put("validPointPercent", validPercent);
+                return unavailable;
+            }
 
             // Fit a 3D plane by the smallest eigenvector of the point covariance.
             double[] center = new double[3];

@@ -133,6 +133,8 @@ export function RingDetectionScreen() {
       try {
         liveArCoreCloudRef.current = true;
         setLiveAiDetections([]);
+        setLatestArCoreFrame(null);
+        setAutoMeasureResults([]);
         depthFiltersRef.current.clear();
         const result = await ArCoreDiagnostics.startLiveDepthTest();
         setLiveDepthRunning(true);

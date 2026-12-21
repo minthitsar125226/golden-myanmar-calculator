@@ -293,6 +293,8 @@ export function RingDetectionScreen() {
           const depthBase64 = btoa(JSON.stringify(depthSnapshot));
           const reportMetrics = {
             reportType: "arcore-cloud-ring-frame-v1",
+            depthSamplingAlgorithm: "ring-roi-elliptical-bands-32pt-patch3x3-median-v1",
+            codeRevisionLabel: "ring-depth-roi32-v1",
             model: "Roboflow RF-DETR Small V2 Cloud",
             frame: {
               frameId,
@@ -324,6 +326,9 @@ export function RingDetectionScreen() {
                 normalizedBox: { x: box.imageX, y: box.imageY, width: box.imageWidth, height: box.imageHeight },
                 coarseDepthEstimateMm: box.arDepthMm ?? null,
                 depthBoxValidSamplePercent: box.arDepthValidPercent ?? null,
+                depthSamplingPointCount: depthEstimates[index]?.sampleCount ?? null,
+                depthSamplingValidPointCount: depthEstimates[index]?.validSampleCount ?? null,
+                ringMedianDepthMm: depthEstimates[index]?.medianDepthMm ?? null,
                 depthAssociationStatus: box.arDepthMm !== null && box.arDepthMm !== undefined
                   ? box.arDepthStatus === "DEPTH_ESTIMATE_AVAILABLE_UNVALIDATED_CLOSE_RANGE"
                     ? "ARCORE_DEPTH_SAMPLE_AVAILABLE_CLOSE_RANGE_UNVALIDATED"
@@ -352,7 +357,7 @@ export function RingDetectionScreen() {
               imageBase64: event.imageBase64,
               depthBase64,
               device: navigator.userAgent.slice(0, 120),
-              appVersion: "android-arcore-cloud-ai-v2",
+              appVersion: "android-arcore-cloud-ai-v3-ring-roi32",
               testType: "live-arcore-cloud-frame",
             }),
           });

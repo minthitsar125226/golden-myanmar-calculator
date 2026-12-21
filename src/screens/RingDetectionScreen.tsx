@@ -629,6 +629,8 @@ export function RingDetectionScreen() {
         const ok = results.filter((item) => item.diameterMm !== null).length;
         setLiveAiMessage(`အလိုအလျောက်တိုင်းတာမှု ပြီးပါပြီ။ ${ok}/${results.length} ကွင်းတွင် 3D diameter estimate ရရှိသည်။ ရလဒ်များသည် device/caliper validation မပြုရသေးပါ။`);
         void ArCoreDiagnostics.updateCloudDetectionStatus(results.map((item) => item.diameterMm !== null ? `Ring ${item.ring}: ${item.diameterMm.toFixed(2)} mm · Size ${item.size ?? "--"} · ${item.status}` : `Ring ${item.ring}: ${item.status}`).join("\n") || "Auto Inner mm: result မရရှိပါ").catch(() => undefined);
+        const compactResult = results.map((item) => item.diameterMm !== null ? `R${item.ring} ${item.diameterMm.toFixed(1)}mm S${item.size ?? "--"}` : `R${item.ring} --`).join(" | ").slice(0, 54);
+        void ArCoreDiagnostics.updateAutoMeasureLabel(compactResult || "Auto Inner mm: --").catch(() => undefined);
       } finally { URL.revokeObjectURL(imageUrl); }
     } catch (error) {
       setLiveAiMessage(error instanceof Error ? error.message : "Automatic inner-ring measurement မအောင်မြင်ပါ။");

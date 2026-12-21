@@ -32,7 +32,6 @@ export function RingDetectionScreen() {
   const liveVideoRef = useRef<HTMLVideoElement>(null);
   const liveStreamRef = useRef<MediaStream | null>(null);
   const liveInferenceBusyRef = useRef(false);
-  const liveSegmentationDoneRef = useRef(false);
   const depthFiltersRef = useRef<Map<number, RingDepthMedianFilter>>(new Map());
   const liveArCoreCloudRef = useRef(false);
   const [liveAiRunning, setLiveAiRunning] = useState(false);
@@ -89,7 +88,6 @@ export function RingDetectionScreen() {
 
   const stopLiveAiCamera = () => {
     liveArCoreCloudRef.current = false;
-    liveSegmentationDoneRef.current = false;
     if (Capacitor.isNativePlatform()) void ArCoreDiagnostics.stopLiveDepthTest();
     setLiveAiRunning(false);
     liveStreamRef.current?.getTracks().forEach((track) => track.stop());
@@ -105,7 +103,6 @@ export function RingDetectionScreen() {
     if (Capacitor.isNativePlatform()) {
       try {
         liveArCoreCloudRef.current = true;
-        liveSegmentationDoneRef.current = false;
         setLiveAiDetections([]);
         depthFiltersRef.current.clear();
         const result = await ArCoreDiagnostics.startLiveDepthTest();
@@ -234,8 +231,7 @@ export function RingDetectionScreen() {
         const result = await detectRingCloud(frameFile, confidenceRef.current);
         const frameWidth = event.width || result.image?.width || 640;
         const frameHeight = event.height || result.image?.height || 480;
-        const allRingPredictions = result.predictions.filter((p) => (p.class || "Ring").toLowerCase() === "ring");
-        const mapped = allRingPredictions.map((p) => mapToOriginalImage(p, frameWidth, frameHeight));
+        const mapped = result.predictions.filter((p) => (p.class || "Ring").toLowerCase() === "ring").map((p) => mapToOriginalImage(p, frameWidth, frameHeight));
         const frameId = event.frameId || `${event.capturedAtMs ?? Date.now()}-${event.frameCount ?? "unknown"}`;
         const overlayResult = await ArCoreDiagnostics.updateRingDetections(mapped.map((box) => ({
           x: box.imageX, y: box.imageY, width: box.imageWidth,
@@ -265,77 +261,12 @@ export function RingDetectionScreen() {
         if (!associated.length) depthFiltersRef.current.clear();
         setLiveAiDetections(associated);
         setLiveAiInferenceMs(typeof result.time === "number" ? result.time * 1000 : null);
-
-        // Run companion segmentation once per live-camera session to avoid repeated cloud usage.
-        // Only Model 1 detections strictly above 90% confidence are cropped and sent to Model 2.
-        let automaticMeasurements: string[] = [];
-        const eligible = mapped.map((box, index) => ({ box, index }))
-          .filter(({ box }) => box.confidence > 0.90).slice(0, 10);
-        if (!liveSegmentationDoneRef.current && eligible.length > 0) {
-          liveSegmentationDoneRef.current = true;
-          const objectUrl = URL.createObjectURL(frameFile);
-          try {
-            const frameImage = new Image();
-            frameImage.src = objectUrl;
-            await frameImage.decode();
-            for (const { box, index } of eligible) {
-              const padX = Math.max(8, box.imageWidth * frameWidth * 0.18);
-              const padY = Math.max(8, box.imageHeight * frameHeight * 0.18);
-              const left = Math.max(0, Math.floor(box.imageX * frameWidth - padX));
-              const top = Math.max(0, Math.floor(box.imageY * frameHeight - padY));
-              const right = Math.min(frameWidth, Math.ceil((box.imageX + box.imageWidth) * frameWidth + padX));
-              const bottom = Math.min(frameHeight, Math.ceil((box.imageY + box.imageHeight) * frameHeight + padY));
-              const cropWidth = right - left, cropHeight = bottom - top;
-              if (cropWidth < 24 || cropHeight < 24) {
-                automaticMeasurements.push(`Ring ${index + 1}: Crop မလုံလောက်`);
-                continue;
-              }
-              const cropCanvas = document.createElement("canvas");
-              cropCanvas.width = cropWidth; cropCanvas.height = cropHeight;
-              const cropContext = cropCanvas.getContext("2d");
-              if (!cropContext) { automaticMeasurements.push(`Ring ${index + 1}: Canvas မရ`); continue; }
-              cropContext.drawImage(frameImage, left, top, cropWidth, cropHeight, 0, 0, cropWidth, cropHeight);
-              const cropBlob = await new Promise<Blob | null>((resolve) => cropCanvas.toBlob(resolve, "image/jpeg", 0.92));
-              if (!cropBlob) { automaticMeasurements.push(`Ring ${index + 1}: Crop ပုံမရ`); continue; }
-              const cropFile = new File([cropBlob], `arcore-ring-${index + 1}.jpg`, { type: "image/jpeg" });
-              const segmentation = await segmentRingCloud(cropFile, Math.max(0.5, confidenceRef.current));
-              const innerMasks = segmentation.predictions.filter((mask) =>
-                mask.class === "inner-ring" && Array.isArray(mask.points) && mask.points.length >= 12
-              );
-              const polygonArea = (points: Array<{ x: number; y: number }>) => Math.abs(points.reduce((sum, point, pointIndex) => {
-                const next = points[(pointIndex + 1) % points.length];
-                return sum + point.x * next.y - next.x * point.y;
-              }, 0) / 2);
-              innerMasks.sort((a, b) => polygonArea(b.points) - polygonArea(a.points));
-              const innerMask = innerMasks[0];
-              if (!innerMask) { automaticMeasurements.push(`Ring ${index + 1}: Inner Mask မတွေ့`); continue; }
-              const maskImageWidth = segmentation.image?.width || cropWidth;
-              const maskImageHeight = segmentation.image?.height || cropHeight;
-              const normalizedContour = innerMask.points.map((point) => ({
-                x: (left + point.x * cropWidth / maskImageWidth) / frameWidth,
-                y: (top + point.y * cropHeight / maskImageHeight) / frameHeight,
-              }));
-              const measured = await ArCoreDiagnostics.measureInnerMask(normalizedContour, frameId);
-              if (measured.status === "AUTO_3D_INNER_MASK_DIAMETER_UNVALIDATED" &&
-                  typeof measured.diameterMm === "number" && Number.isFinite(measured.diameterMm)) {
-                automaticMeasurements.push(`Ring ${index + 1}: Inner Ø ${measured.diameterMm.toFixed(2)} mm (စမ်းသပ်ဆဲ)`);
-              } else {
-                automaticMeasurements.push(`Ring ${index + 1}: Depth မလုံလောက် (${measured.status})`);
-              }
-            }
-          } finally {
-            URL.revokeObjectURL(objectUrl);
-          }
-        }
         const depthSummary = associated.filter((box) => box.arDepthMm !== null && box.arDepthMm !== undefined)
           .map((box, index) => "Ring " + (index + 1) + ": ~" + box.arDepthMm!.toFixed(0) + " mm").join(" · ");
         const status = associated.length
           ? `ARCore Frame #${event.frameCount ?? "?"} | Ring ${associated.length} ခု | ${depthSummary || "Depth sample မလုံလောက် / အကွာအဝေး မပြသ"} | Native Overlay`
           : `ARCore Frame #${event.frameCount ?? "?"} | Cloud AI မှ Ring မတွေ့`;
-        const measurementSummary = automaticMeasurements.length
-          ? ` | Auto Inner: ${automaticMeasurements.join(" · ")}`
-          : (eligible.length === 0 ? " | Confidence 90% ကျော် Ring မရှိသေးပါ" : "");
-        setLiveAiMessage(status + measurementSummary);
+        setLiveAiMessage(status);
         setCloudUploadStatus("uploading");
         try {
           const depthSnapshot = {

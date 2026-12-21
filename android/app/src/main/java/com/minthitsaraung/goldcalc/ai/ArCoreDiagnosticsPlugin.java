@@ -63,6 +63,7 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
     private TextView reticleView;
     private RingOverlayView ringOverlayView;
     private TextView zoomLabelView;
+    private TextView autoMeasureButtonView;
 
     @PluginMethod
     public void checkDepthSupport(PluginCall call) {
@@ -249,19 +250,19 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
                     FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
                 zoomParams.topMargin = 48;
                 liveContainer.addView(zoomControls, zoomParams);
-                TextView autoMeasureButton = new TextView(getContext());
-                autoMeasureButton.setText("◎  Auto Inner mm တိုင်းမည်");
-                autoMeasureButton.setTextColor(Color.WHITE);
-                autoMeasureButton.setTextSize(14);
-                autoMeasureButton.setGravity(Gravity.CENTER);
-                autoMeasureButton.setPadding(24, 14, 24, 14);
-                autoMeasureButton.setBackgroundColor(0xDD087F5B);
+                autoMeasureButtonView = new TextView(getContext());
+                autoMeasureButtonView.setText("◎  Auto Inner mm တိုင်းမည်");
+                autoMeasureButtonView.setTextColor(Color.WHITE);
+                autoMeasureButtonView.setTextSize(14);
+                autoMeasureButtonView.setGravity(Gravity.CENTER);
+                autoMeasureButtonView.setPadding(24, 14, 24, 14);
+                autoMeasureButtonView.setBackgroundColor(0xDD087F5B);
                 FrameLayout.LayoutParams autoMeasureParams = new FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
                     Gravity.TOP | Gravity.CENTER_HORIZONTAL);
                 autoMeasureParams.topMargin = 112;
-                liveContainer.addView(autoMeasureButton, autoMeasureParams);
-                autoMeasureButton.setOnClickListener(v -> {
+                liveContainer.addView(autoMeasureButtonView, autoMeasureParams);
+                autoMeasureButtonView.setOnClickListener(v -> {
                     JSObject request = new JSObject();
                     request.put("source", "native_arcore_overlay");
                     notifyListeners("autoMeasureRequested", request);
@@ -369,6 +370,17 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void updateAutoMeasureLabel(PluginCall call) {
+        String text = call.getString("text", "◎  Auto Inner mm တိုင်းမည်");
+        getActivity().runOnUiThread(() -> {
+            if (autoMeasureButtonView != null) autoMeasureButtonView.setText(text);
+            JSObject result = new JSObject();
+            result.put("status", autoMeasureButtonView == null ? "CAMERA_NOT_RUNNING" : "UPDATED");
+            call.resolve(result);
+        });
+    }
+
+    @PluginMethod
     public void stopLiveDepthTest(PluginCall call) {
         getActivity().runOnUiThread(() -> {
             stopLiveSessionInternal();
@@ -411,6 +423,7 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
         liveContainer = null;
         closeButton = null;
         depthStatusView = null;
+        autoMeasureButtonView = null;
         renderer = null;
     }
 

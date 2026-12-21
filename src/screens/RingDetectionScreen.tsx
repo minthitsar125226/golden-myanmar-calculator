@@ -418,6 +418,8 @@ export function RingDetectionScreen() {
     setImageReady(false);
     setDetections([]);
     setInnerCircleCandidate(null);
+    setSegmentationPredictions([]);
+    setSegmentationMessage("");
     setInferenceMs(null);
     resetMeasurement();
     setMessage("");
@@ -766,10 +768,16 @@ export function RingDetectionScreen() {
         <p className="text-[10px] leading-relaxed text-amber-600">သတိ — Live Camera ဖွင့်ထားချိန်တွင် 1.8s ခြားစီ ရရှိသော Camera Image၊ Depth Grid နှင့် AI ရလဒ်များကို Cloud D1 တွင် သိမ်းဆည်းမည်။ Cloud Report link သည် ထိုပုံနှင့် Depth Data ကို ပြန်ဖတ်နိုင်သော သီးသန့် Report Link ဖြစ်သောကြောင့် အများသို့ မမျှဝေပါနှင့်။</p>
       </div>
 
-      <label className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-primary/50 bg-primary/5 px-4 py-5 text-sm font-medium text-primary cursor-pointer">
-          <Camera size={18} />ဓာတ်ပုံရိုက်ရန် / ပုံရွေးရန်
+      <div className="grid grid-cols-2 gap-2">
+        <label className="flex min-h-14 items-center justify-center gap-2 rounded-xl border border-dashed border-primary/50 bg-primary/5 px-3 py-3 text-center text-xs font-semibold text-primary cursor-pointer">
+          <ScanSearch size={17} />ဖုန်းထဲမှ ပုံရွေးရန်
+          <input type="file" accept="image/*" className="sr-only" onChange={handleImage} />
+        </label>
+        <label className="flex min-h-14 items-center justify-center gap-2 rounded-xl border border-border bg-muted/40 px-3 py-3 text-center text-xs font-semibold text-foreground cursor-pointer">
+          <Camera size={17} />ကင်မရာဖြင့် ရိုက်ရန်
           <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={handleImage} />
         </label>
+      </div>
         {previewUrl && <div className="relative overflow-hidden rounded-xl bg-black">
           <img ref={imageRef} src={previewUrl} alt="Ring detection input" className="block h-auto w-full" onLoad={() => setImageReady(true)} onError={() => { setImageReady(false); setMessage("ဓာတ်ပုံကို ဖွင့်မရပါ။"); }} />
           {imageReady && <div className="absolute inset-0">

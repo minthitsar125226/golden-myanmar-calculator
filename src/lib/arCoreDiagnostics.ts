@@ -96,6 +96,10 @@ interface ArCoreDiagnosticsNativePlugin {
     eventName: "cloudFrame",
     listenerFunc: (event: ArCoreCloudFrameEvent) => void,
   ): Promise<PluginListenerHandle>;
+  addListener(
+    eventName: "autoMeasureRequested",
+    listenerFunc: () => void,
+  ): Promise<PluginListenerHandle>;
 }
 
 const NativeArCoreDiagnostics = registerPlugin<ArCoreDiagnosticsNativePlugin>("ArCoreDiagnostics");
@@ -114,4 +118,6 @@ export const ArCoreDiagnostics = {
     NativeArCoreDiagnostics.addListener("depthFrame", listener),
   addCloudFrameListener: (listener: (event: ArCoreCloudFrameEvent) => void) =>
     NativeArCoreDiagnostics.addListener("cloudFrame", listener),
+  addAutoMeasureListener: (listener: () => void) =>
+    NativeArCoreDiagnostics.addListener("autoMeasureRequested", listener),
 };

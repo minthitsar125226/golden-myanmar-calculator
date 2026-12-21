@@ -318,7 +318,7 @@ export function RingDetectionScreen() {
               inferenceTimeMs: typeof result.time === "number" ? Number((result.time * 1000).toFixed(1)) : null,
               confidenceThreshold: confidenceRef.current,
               detectionCount: mapped.length,
-              predictions: mapped.map((box) => ({
+              predictions: mapped.map((box, index) => ({
                 class: box.class || "Ring",
                 confidence: Number(box.confidence.toFixed(5)),
                 bboxCenterX: box.x,

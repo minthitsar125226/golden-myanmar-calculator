@@ -762,35 +762,40 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
             result.put("medianDepthMm", JSONObject.NULL);
             result.put("validSamplePercent", 0);
             result.put("validSampleCount", 0);
-            result.put("sampleCount", 16);
+            result.put("sampleCount", 32);
             return result;
         }
 
         private JSObject sampleRingDepth(DepthSnapshot snapshot, float x, float y, float width, float height) {
             java.util.ArrayList<Integer> samples = new java.util.ArrayList<>();
             int candidates = 0;
-            // Sample around the ring contour rather than its hollow center.
-            for (int point = 0; point < 16; point++) {
-                double angle = (Math.PI * 2.0 * point) / 16.0;
-                float u = x + width * (0.5f + (float) Math.cos(angle) * 0.38f);
-                float v = y + height * (0.5f + (float) Math.sin(angle) * 0.38f);
-                float[] uv = snapshot.mapImageNormalizedToDepthUv(u, v);
-                if (uv == null || !Float.isFinite(uv[0]) || !Float.isFinite(uv[1]) ||
-                    uv[0] < 0 || uv[0] >= 1 || uv[1] < 0 || uv[1] >= 1) continue;
-                candidates++;
-                int cx = Math.min(snapshot.depthWidth - 1, Math.max(0, (int) (uv[0] * snapshot.depthWidth)));
-                int cy = Math.min(snapshot.depthHeight - 1, Math.max(0, (int) (uv[1] * snapshot.depthHeight)));
-                int[] patch = new int[9];
-                int count = 0;
-                for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
-                    int px = Math.max(0, Math.min(snapshot.depthWidth - 1, cx + dx));
-                    int py = Math.max(0, Math.min(snapshot.depthHeight - 1, cy + dy));
-                    int value = snapshot.depthMm[py * snapshot.depthWidth + px];
-                    if (value >= 50 && value <= 10000) patch[count++] = value;
-                }
-                if (count >= 3) {
-                    java.util.Arrays.sort(patch, 0, count);
-                    samples.add(patch[count / 2]);
+            // Probe two elliptical bands around the predicted ring boundary (32 points total).
+            // This gives sparse ARCore depth grids more chances to intersect the ring surface
+            // while avoiding the usually hollow center of a ring detection box.
+            final float[] radii = new float[]{0.36f, 0.47f};
+            for (float radius : radii) {
+                for (int point = 0; point < 16; point++) {
+                    double angle = (Math.PI * 2.0 * point) / 16.0;
+                    float u = x + width * (0.5f + (float) Math.cos(angle) * radius);
+                    float v = y + height * (0.5f + (float) Math.sin(angle) * radius);
+                    float[] uv = snapshot.mapImageNormalizedToDepthUv(u, v);
+                    if (uv == null || !Float.isFinite(uv[0]) || !Float.isFinite(uv[1]) ||
+                        uv[0] < 0 || uv[0] >= 1 || uv[1] < 0 || uv[1] >= 1) continue;
+                    candidates++;
+                    int cx = Math.min(snapshot.depthWidth - 1, Math.max(0, (int) (uv[0] * snapshot.depthWidth)));
+                    int cy = Math.min(snapshot.depthHeight - 1, Math.max(0, (int) (uv[1] * snapshot.depthHeight)));
+                    int[] patch = new int[9];
+                    int count = 0;
+                    for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
+                        int px = Math.max(0, Math.min(snapshot.depthWidth - 1, cx + dx));
+                        int py = Math.max(0, Math.min(snapshot.depthHeight - 1, cy + dy));
+                        int value = snapshot.depthMm[py * snapshot.depthWidth + px];
+                        if (value >= 50 && value <= 10000) patch[count++] = value;
+                    }
+                    if (count >= 3) {
+                        java.util.Arrays.sort(patch, 0, count);
+                        samples.add(patch[count / 2]);
+                    }
                 }
             }
             double validPercent = candidates == 0 ? 0 : samples.size() * 100.0 / candidates;
@@ -798,7 +803,7 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
             result.put("sampleCount", candidates);
             result.put("validSampleCount", samples.size());
             result.put("validSamplePercent", validPercent);
-            if (candidates < 8 || samples.size() < 6 || validPercent < 50) {
+            if (candidates < 16 || samples.size() < 10 || validPercent < 50) {
                 result.put("status", "INSUFFICIENT_RING_DEPTH_SAMPLES");
                 result.put("distanceMm", JSONObject.NULL);
                 result.put("medianDepthMm", JSONObject.NULL);

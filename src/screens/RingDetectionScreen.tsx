@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ChangeEvent, type MouseEvent } from "
 import { Camera, ScanSearch, RefreshCw, Cloud, WifiOff, Ruler, RotateCcw } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
 import { detectRingCloud, type RingCloudPrediction } from "@/lib/ringDetectionCloud";
+import { segmentRingCloud, type RingSegmentationPrediction } from "@/lib/ringSegmentationCloud";
 import { ArCoreDiagnostics, type ArCoreDiagnosticResult, type ArCoreDepthFrameEvent } from "@/lib/arCoreDiagnostics";
 import { getClosestMyanmarRingSize, getMyanmarRingSizeTable } from "@/lib/ringSizing";
 import { RingDepthMedianFilter } from "@/lib/ringDepthAssociation";
@@ -42,6 +43,9 @@ export function RingDetectionScreen() {
   const [imageReady, setImageReady] = useState(false);
   const [detections, setDetections] = useState<DisplayBox[]>([]);
   const [innerCircleCandidate, setInnerCircleCandidate] = useState<InnerCircleCandidate | null>(null);
+  const [segmentationPredictions, setSegmentationPredictions] = useState<RingSegmentationPrediction[]>([]);
+  const [segmentationBusy, setSegmentationBusy] = useState(false);
+  const [segmentationMessage, setSegmentationMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [confidence, setConfidence] = useState(0.5);
   const confidenceRef = useRef(confidence);
@@ -469,6 +473,22 @@ export function RingDetectionScreen() {
     } finally { setDepthBusy(false); }
   };
 
+  const handleSegment = async () => {
+    if (!selectedFile || !imageReady) { setSegmentationMessage("ဓာတ်ပုံကို အရင်ရွေးချယ်ပါ။"); return; }
+    setSegmentationBusy(true);
+    setSegmentationMessage("");
+    setSegmentationPredictions([]);
+    try {
+      const result = await segmentRingCloud(selectedFile, confidence);
+      setSegmentationPredictions(result.predictions);
+      const outer = result.predictions.filter((item) => item.class === "outer-ring").length;
+      const inner = result.predictions.filter((item) => item.class === "inner-ring").length;
+      setSegmentationMessage(`Segmentation ပြီးပါပြီ — Outer ${outer} ခု၊ Inner ${inner} ခု။ Polygon mask များကို ပုံပေါ်တွင် ပြထားသည်။`);
+    } catch (error) {
+      setSegmentationMessage(error instanceof Error ? error.message : "Roboflow Segmentation API မအောင်မြင်ပါ။");
+    } finally { setSegmentationBusy(false); }
+  };
+
   const handleDetect = async () => {
     if (!apiConfigured) { setMessage("Cloud API URL မသတ်မှတ်ရသေးပါ။"); return; }
     if (!selectedFile || !imageReady) { setMessage("ဓာတ်ပုံကို အရင်ရွေးချယ်ပါ။"); return; }
@@ -764,6 +784,7 @@ export function RingDetectionScreen() {
                   <text x={point.x + 10} y={point.y - 10} fill={group.color} fontSize={Math.max(20, (imageRef.current?.naturalWidth || 600) * 0.04)} fontWeight="700">{index + 1}</text>
                 </g>)}
               </g>)}
+              {segmentationPredictions.map((prediction, index) => prediction.points?.length > 2 && <polygon key={prediction.detection_id || `seg-${index}`} points={prediction.points.map((point) => `${point.x},${point.y}`).join(" ")} fill={prediction.class === "inner-ring" ? "rgba(59,130,246,0.16)" : "rgba(16,185,129,0.12)"} stroke={prediction.class === "inner-ring" ? "#60a5fa" : "#34d399"} strokeWidth={Math.max(2, (imageRef.current?.naturalWidth || 600) * 0.003)} />)}
               {innerCircleCandidate && innerCircleCandidate.diameterPx > 0 && <ellipse cx={innerCircleCandidate.centerX} cy={innerCircleCandidate.centerY} rx={innerCircleCandidate.radiusX} ry={innerCircleCandidate.radiusY} fill="none" stroke={innerCircleCandidate.status === "CANDIDATE" ? "#42e89a" : "#ffb703"} strokeWidth={Math.max(4, (imageRef.current?.naturalWidth || 600) * 0.006)} strokeDasharray="10 7" />}
             </svg>
           </div>}
@@ -777,6 +798,11 @@ export function RingDetectionScreen() {
         <button onClick={handleDetect} disabled={!imageReady || busy} className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-semibold text-primary-foreground disabled:opacity-50">
           {busy ? <RefreshCw size={16} className="animate-spin" /> : <ScanSearch size={16} />}{busy ? "Cloud AI စစ်ဆေးနေသည်…" : "လက်စွပ် ရှာဖွေမည်"}
         </button>
+        <button type="button" onClick={handleSegment} disabled={!imageReady || segmentationBusy} className="flex w-full items-center justify-center gap-2 rounded-xl border border-sky-500/50 bg-sky-500/10 py-3 text-sm font-semibold text-foreground disabled:opacity-50">
+          {segmentationBusy ? <RefreshCw size={16} className="animate-spin" /> : <ScanSearch size={16} />}{segmentationBusy ? "Roboflow Segmentation စစ်ဆေးနေသည်…" : "② Inner / Outer Ring Segmentation"}
+        </button>
+        {segmentationMessage && <p role="status" className="text-xs leading-relaxed text-muted-foreground">{segmentationMessage}</p>}
+        {segmentationPredictions.length > 0 && <p className="text-[11px] text-muted-foreground">Polygon mask: {segmentationPredictions.filter((item) => item.class === "outer-ring").length} Outer · {segmentationPredictions.filter((item) => item.class === "inner-ring").length} Inner</p>}
         {inferenceMs !== null && <p className="text-[11px] text-muted-foreground">Server inference time: {inferenceMs.toFixed(0)} ms</p>}
         {message && <p role="status" className="text-xs leading-relaxed text-muted-foreground">{message}</p>}
       </div>

@@ -642,6 +642,7 @@ export function RingDetectionScreen() {
     const image = imageRef.current;
     if (!image) { setSegmentationMessage("မူရင်းပုံကို ဖတ်မရပါ။"); return; }
     await runSegmentationForBoxes(image, detections);
+  };
 
   const handleDetect = async () => {
     if (!apiConfigured) { setMessage("Cloud API URL မသတ်မှတ်ရသေးပါ။"); return; }

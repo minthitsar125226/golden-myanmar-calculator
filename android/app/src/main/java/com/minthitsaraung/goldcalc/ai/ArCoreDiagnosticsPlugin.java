@@ -333,6 +333,25 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void measureInnerMask(PluginCall call) {
+        String frameId = call.getString("frameId", "");
+        String pointsJson = call.getString("pointsJson", "[]");
+        try {
+            JSONArray points = new JSONArray(pointsJson);
+            DepthRenderer currentRenderer = renderer;
+            JSObject result = currentRenderer == null
+                ? new JSObject() : currentRenderer.measureInnerMask(points, frameId);
+            if (currentRenderer == null) {
+                result.put("status", "CAMERA_NOT_RUNNING");
+                result.put("diameterMm", JSONObject.NULL);
+            }
+            call.resolve(result);
+        } catch (Exception e) {
+            call.reject("Inner mask depth measurement မအောင်မြင်ပါ: " + e.getMessage(), e);
+        }
+    }
+
+    @PluginMethod
     public void stopLiveDepthTest(PluginCall call) {
         getActivity().runOnUiThread(() -> {
             stopLiveSessionInternal();
@@ -753,6 +772,121 @@ public class ArCoreDiagnosticsPlugin extends Plugin {
             }
             ringBoxes = parsed;
             return estimates;
+        }
+
+        JSObject measureInnerMask(JSONArray points, String frameId) {
+            DepthSnapshot snapshot;
+            synchronized (depthSnapshots) { snapshot = depthSnapshots.get(frameId); }
+            if (snapshot == null) return maskMeasurementUnavailable("FRAME_SNAPSHOT_EXPIRED");
+            if (points == null || points.length() < 12) return maskMeasurementUnavailable("INSUFFICIENT_MASK_POINTS");
+            if (!Float.isFinite(snapshot.fx) || !Float.isFinite(snapshot.fy) ||
+                snapshot.fx <= 0 || snapshot.fy <= 0 || snapshot.cameraImageWidth <= 0 ||
+                snapshot.cameraImageHeight <= 0) return maskMeasurementUnavailable("CAMERA_INTRINSICS_UNAVAILABLE");
+
+            java.util.ArrayList<double[]> cloud = new java.util.ArrayList<>();
+            int candidates = 0;
+            for (int i = 0; i < points.length(); i++) {
+                JSONObject point = points.optJSONObject(i);
+                if (point == null) continue;
+                double u = point.optDouble("x", -1), v = point.optDouble("y", -1);
+                if (!Double.isFinite(u) || !Double.isFinite(v) || u < 0 || u > 1 || v < 0 || v > 1) continue;
+                float[] uv = snapshot.mapImageNormalizedToDepthUv((float)u, (float)v);
+                if (uv == null || !Float.isFinite(uv[0]) || !Float.isFinite(uv[1]) ||
+                    uv[0] < 0 || uv[0] >= 1 || uv[1] < 0 || uv[1] >= 1) continue;
+                candidates++;
+                int dx = Math.min(snapshot.depthWidth - 1, Math.max(0, (int)(uv[0] * snapshot.depthWidth)));
+                int dy = Math.min(snapshot.depthHeight - 1, Math.max(0, (int)(uv[1] * snapshot.depthHeight)));
+                int[] patch = new int[9]; int count = 0;
+                for (int oy=-1; oy<=1; oy++) for (int ox=-1; ox<=1; ox++) {
+                    int px = Math.max(0, Math.min(snapshot.depthWidth-1, dx+ox));
+                    int py = Math.max(0, Math.min(snapshot.depthHeight-1, dy+oy));
+                    int mm = snapshot.depthMm[py * snapshot.depthWidth + px];
+                    if (mm >= 100 && mm <= 5000) patch[count++] = mm;
+                }
+                if (count < 5) continue;
+                java.util.Arrays.sort(patch, 0, count);
+                double z = patch[count/2] / 1000.0;
+                double imageX = u * (snapshot.cameraImageWidth - 1);
+                double imageY = v * (snapshot.cameraImageHeight - 1);
+                double x = (imageX - snapshot.cx) / snapshot.fx * z;
+                double y = (imageY - snapshot.cy) / snapshot.fy * z;
+                cloud.add(new double[]{x, y, z});
+            }
+            double validPercent = candidates == 0 ? 0 : cloud.size() * 100.0 / candidates;
+            if (candidates < 12 || cloud.size() < 10 || validPercent < 60)
+                return maskMeasurementUnavailable("INSUFFICIENT_INNER_MASK_DEPTH") .put("validPointCount", cloud.size()).put("validPointPercent", validPercent);
+
+            // Fit a 3D plane by the smallest eigenvector of the point covariance.
+            double[] center = new double[3];
+            for (double[] p : cloud) for (int k=0;k<3;k++) center[k] += p[k] / cloud.size();
+            double[][] cov = new double[3][3];
+            for (double[] p : cloud) for (int a=0;a<3;a++) for (int b=0;b<3;b++)
+                cov[a][b] += (p[a]-center[a])*(p[b]-center[b]) / cloud.size();
+            double[][] vectors = {{1,0,0},{0,1,0},{0,0,1}};
+            for (int iter=0; iter<24; iter++) {
+                int p=0,q=1;
+                if (Math.abs(cov[0][2]) > Math.abs(cov[p][q])) { p=0; q=2; }
+                if (Math.abs(cov[1][2]) > Math.abs(cov[p][q])) { p=1; q=2; }
+                if (Math.abs(cov[p][q]) < 1e-12) break;
+                double angle=0.5*Math.atan2(2*cov[p][q], cov[q][q]-cov[p][p]);
+                double c=Math.cos(angle), sn=Math.sin(angle);
+                double app=c*c*cov[p][p]-2*sn*c*cov[p][q]+sn*sn*cov[q][q];
+                double aqq=sn*sn*cov[p][p]+2*sn*c*cov[p][q]+c*c*cov[q][q];
+                for(int k=0;k<3;k++) if(k!=p && k!=q) {
+                    double akp=c*cov[k][p]-sn*cov[k][q], akq=sn*cov[k][p]+c*cov[k][q];
+                    cov[k][p]=cov[p][k]=akp; cov[k][q]=cov[q][k]=akq;
+                }
+                cov[p][p]=app; cov[q][q]=aqq; cov[p][q]=cov[q][p]=0;
+                for(int k=0;k<3;k++) {
+                    double vp=c*vectors[k][p]-sn*vectors[k][q], vq=sn*vectors[k][p]+c*vectors[k][q];
+                    vectors[k][p]=vp; vectors[k][q]=vq;
+                }
+            }
+            int normal=0;
+            if(cov[1][1]<cov[normal][normal]) normal=1;
+            if(cov[2][2]<cov[normal][normal]) normal=2;
+            int axisA=(normal+1)%3, axisB=(normal+2)%3;
+            double[] a={vectors[0][axisA],vectors[1][axisA],vectors[2][axisA]};
+            double[] b={vectors[0][axisB],vectors[1][axisB],vectors[2][axisB]};
+            double meanA=0,meanB=0,varianceA=0,varianceB=0,cross=0;
+            for(double[] point:cloud) {
+                double[] d={point[0]-center[0],point[1]-center[1],point[2]-center[2]};
+                double pa=d[0]*a[0]+d[1]*a[1]+d[2]*a[2], pb=d[0]*b[0]+d[1]*b[1]+d[2]*b[2];
+                meanA+=pa/cloud.size(); meanB+=pb/cloud.size();
+            }
+            for(double[] point:cloud) {
+                double[] d={point[0]-center[0],point[1]-center[1],point[2]-center[2]};
+                double pa=d[0]*a[0]+d[1]*a[1]+d[2]*a[2]-meanA, pb=d[0]*b[0]+d[1]*b[1]+d[2]*b[2]-meanB;
+                varianceA+=pa*pa/cloud.size(); varianceB+=pb*pb/cloud.size(); cross+=pa*pb/cloud.size();
+            }
+            double trace=varianceA+varianceB, disc=Math.sqrt(Math.max(0,(varianceA-varianceB)*(varianceA-varianceB)+4*cross*cross));
+            double lambda1=(trace+disc)/2, lambda2=(trace-disc)/2;
+            if (!(lambda1>0 && lambda2>0)) return maskMeasurementUnavailable("INNER_MASK_ELLIPSE_FIT_FAILED");
+            double majorMm=2*Math.sqrt(2*lambda1)*1000, minorMm=2*Math.sqrt(2*lambda2)*1000;
+            double equivalentMm=Math.sqrt(majorMm*minorMm);
+            JSObject result=new JSObject();
+            result.put("status","AUTO_3D_INNER_MASK_DIAMETER_UNVALIDATED");
+            result.put("diameterMm",equivalentMm);
+            result.put("majorDiameterMm",majorMm);
+            result.put("minorDiameterMm",minorMm);
+            result.put("axisRatio",minorMm/majorMm);
+            result.put("validPointCount",cloud.size());
+            result.put("candidatePointCount",candidates);
+            result.put("validPointPercent",validPercent);
+            result.put("note","3D ellipse estimate from same-frame ARCore depth samples along Model 2 inner-mask contour; requires device/caliper validation.");
+            return result;
+        }
+
+        private JSObject maskMeasurementUnavailable(String status) {
+            JSObject result = new JSObject();
+            result.put("status", status);
+            result.put("diameterMm", JSONObject.NULL);
+            result.put("majorDiameterMm", JSONObject.NULL);
+            result.put("minorDiameterMm", JSONObject.NULL);
+            result.put("validPointCount", 0);
+            result.put("candidatePointCount", 0);
+            result.put("validPointPercent", 0);
+            return result;
         }
 
         private JSObject depthUnavailable(String status) {

@@ -98,12 +98,20 @@ async function runModel2ForRings(data,preds){
  const card=document.querySelector("#segmentationCard"),segStatus=document.querySelector("#segStatus"),list=document.querySelector("#segPredictions");
  card.hidden=preds.length===0;list.innerHTML="";document.querySelector("#segOuter").textContent="0";document.querySelector("#segInner").textContent="0";document.querySelector("#segRings").textContent="0";
  if(!preds.length)return;
- segStatus.textContent="လုပ်ဆောင်နေသည်";const sourceW=data.image?.width||preview.naturalWidth,sourceH=data.image?.height||preview.naturalHeight,sx=preview.naturalWidth/sourceW,sy=preview.naturalHeight/sourceH;
- let outer=0,inner=0,success=0;const max=Math.min(preds.length,10);
+ // Model 2 must receive only high-confidence Model 1 detections (>90%).
+ const eligible=preds.map((p,index)=>({p,index})).filter(item=>Number(item.p.confidence)>0.90);
+ const skipped=preds.length-eligible.length;
+ if(!eligible.length){
+  segStatus.textContent="90% ကျော် မရှိပါ";
+  const row=document.createElement("div");row.className="prediction";row.textContent="Model 1 တွေ့ရှိမှု "+preds.length+" ကွင်းရှိသော်လည်း Confidence 90% ကျော် မရှိသောကြောင့် Crop / Model 2 Inference မလုပ်ပါ။";list.appendChild(row);return;
+ }
+ segStatus.textContent="90% ကျော် "+eligible.length+" ကွင်းကို စစ်ဆေးနေသည်";
+ const sourceW=data.image?.width||preview.naturalWidth,sourceH=data.image?.height||preview.naturalHeight,sx=preview.naturalWidth/sourceW,sy=preview.naturalHeight/sourceH;
+ let outer=0,inner=0,success=0;const max=Math.min(eligible.length,10);
  for(let i=0;i<max;i++){
-  const p=preds[i];const cx=p.x*sx,cy=p.y*sy,bw=p.width*sx,bh=p.height*sy,padX=Math.max(8,bw*.18),padY=Math.max(8,bh*.18);
+  const {p,index}=eligible[i];const cx=p.x*sx,cy=p.y*sy,bw=p.width*sx,bh=p.height*sy,padX=Math.max(8,bw*.18),padY=Math.max(8,bh*.18);
   const left=Math.max(0,Math.floor(cx-bw/2-padX)),top=Math.max(0,Math.floor(cy-bh/2-padY)),right=Math.min(preview.naturalWidth,Math.ceil(cx+bw/2+padX)),bottom=Math.min(preview.naturalHeight,Math.ceil(cy+bh/2+padY));
-  const cw=right-left,ch=bottom-top;const row=document.createElement("div");row.className="prediction";const label=document.createElement("span");label.textContent="Ring #"+(i+1)+" · Crop "+cw+"×"+ch;const result=document.createElement("b");result.textContent="ပို့နေသည်…";row.append(label,result);list.appendChild(row);
+  const cw=right-left,ch=bottom-top;const row=document.createElement("div");row.className="prediction";const label=document.createElement("span");label.textContent="Ring #"+(index+1)+" · "+(p.confidence*100).toFixed(1)+"% · Crop "+cw+"×"+ch;const result=document.createElement("b");result.textContent="ပို့နေသည်…";row.append(label,result);list.appendChild(row);
   try{
    if(cw<24||ch<24)throw new Error("Crop အရွယ်အစား မလုံလောက်");
    const canvas=document.createElement("canvas");canvas.width=cw;canvas.height=ch;const ctx=canvas.getContext("2d");if(!ctx)throw new Error("Canvas မရရှိ");ctx.drawImage(preview,left,top,cw,ch,0,0,cw,ch);
@@ -118,7 +126,8 @@ async function runModel2ForRings(data,preds){
   }catch(e){result.textContent="မအောင်မြင်: "+(e instanceof Error?e.message:String(e));result.style.color="#ff9b86"}
  }
  document.querySelector("#segOuter").textContent=outer;document.querySelector("#segInner").textContent=inner;document.querySelector("#segRings").textContent=success;
- if(preds.length>10){const row=document.createElement("div");row.className="prediction";row.textContent="ကျန် Ring "+(preds.length-10)+" ကွင်းကို တစ်ပုံလျှင် 10 ကွင်းကန့်သတ်ချက်ကြောင့် မပို့ခဲ့ပါ။";list.appendChild(row)}
+ if(eligible.length>10){const row=document.createElement("div");row.className="prediction";row.textContent="90% ကျော် Ring "+(eligible.length-10)+" ကွင်းကို တစ်ပုံလျှင် 10 ကွင်းကန့်သတ်ချက်ကြောင့် မပို့ခဲ့ပါ။";list.appendChild(row)}
+ if(skipped>0){const row=document.createElement("div");row.className="prediction";row.textContent="Confidence 90% နှင့်အောက်ရှိ "+skipped+" ကွင်းကို Crop မလုပ်ဘဲ Model 2 သို့ မပို့ခဲ့ပါ။";list.appendChild(row)}
  segStatus.textContent="ပြီးပါပြီ";
 }
 

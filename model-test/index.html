@@ -98,14 +98,14 @@ async function runModel2ForRings(data,preds){
  const card=document.querySelector("#segmentationCard"),segStatus=document.querySelector("#segStatus"),list=document.querySelector("#segPredictions");
  card.hidden=preds.length===0;list.innerHTML="";document.querySelector("#segOuter").textContent="0";document.querySelector("#segInner").textContent="0";document.querySelector("#segRings").textContent="0";
  if(!preds.length)return;
- // Model 2 must receive only high-confidence Model 1 detections (>90%).
- const eligible=preds.map((p,index)=>({p,index})).filter(item=>Number(item.p.confidence)>0.90);
- const skipped=preds.length-eligible.length;
+ // Send every Model 1 ring prediction to Model 2; the arbitrary >90% gate used to skip valid detections.
+ const eligible=preds.map((p,index)=>({p,index}));
+ const skipped=0;
  if(!eligible.length){
-  segStatus.textContent="90% ကျော် မရှိပါ";
-  const row=document.createElement("div");row.className="prediction";row.textContent="Model 1 တွေ့ရှိမှု "+preds.length+" ကွင်းရှိသော်လည်း Confidence 90% ကျော် မရှိသောကြောင့် Crop / Model 2 Inference မလုပ်ပါ။";list.appendChild(row);return;
+  segStatus.textContent="Model 1 Ring မတွေ့ပါ";
+  const row=document.createElement("div");row.className="prediction";row.textContent="Model 1 မှ Ring detection မရှိသောကြောင့် Model 2 inference မလုပ်နိုင်ပါ။";list.appendChild(row);return;
  }
- segStatus.textContent="90% ကျော် "+eligible.length+" ကွင်းကို စစ်ဆေးနေသည်";
+ segStatus.textContent="Model 2 သို့ "+eligible.length+" ကွင်း ပို့နေသည်";
  const sourceW=data.image?.width||preview.naturalWidth,sourceH=data.image?.height||preview.naturalHeight,sx=preview.naturalWidth/sourceW,sy=preview.naturalHeight/sourceH;
  let outer=0,inner=0,success=0;segmentationInnerContours=[];document.querySelector("#autoInnerBtn").disabled=true;const max=Math.min(eligible.length,10);
  for(let i=0;i<max;i++){

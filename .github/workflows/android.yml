@@ -47,10 +47,9 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          page=1
           deleted=0
           while true; do
-            response=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GH_REPO/actions/artifacts?per_page=100&page=$page")
+            response=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GH_REPO/actions/artifacts?per_page=100&page=1")
             ids=$(echo "$response" | jq -r '.artifacts[].id')
             [ -z "$ids" ] && break
             while read -r id; do
@@ -58,9 +57,6 @@ jobs:
               curl -fsSL -X DELETE -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GH_REPO/actions/artifacts/$id"
               deleted=$((deleted+1))
             done <<< "$ids"
-            count=$(echo "$response" | jq '.artifacts | length')
-            [ "$count" -lt 100 ] && break
-            page=$((page+1))
           done
           echo "Deleted $deleted old build artifacts to free Actions storage."
 

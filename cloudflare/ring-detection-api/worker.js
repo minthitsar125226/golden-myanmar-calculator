@@ -1,4 +1,4 @@
-const SEGMENT_MODEL_ENDPOINT = "https://serverless.roboflow.com/goldsmithsmyanmar/ring-clipping-aslui-3-rfdetr-seg-medium-t1";
+const SEGMENT_MODEL_ENDPOINT = "https://serverless.roboflow.com/goldsmithsmyanmar/ring-clipping-aslui/3";
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 const segmentRate = new Map();
 
@@ -48,7 +48,7 @@ export default {
       if (typeof payload.imageBase64 !== "string" || !payload.imageBase64.length || payload.imageBase64.length > MAX || !/^[A-Za-z0-9+/]+={0,2}$/.test(payload.imageBase64)) {
         return json({ error: "Invalid or oversized base64 image." }, 400);
       }
-      const confidence = typeof payload.confidence === "number" ? Math.max(0.1, Math.min(0.95, payload.confidence / 100)) : 0.5;
+      const confidence = typeof payload.confidence === "number" ? Math.max(0.1, Math.min(0.95, payload.confidence)) : 0.5;
       try {
         const endpoint = new URL(MODEL_ENDPOINT);
         endpoint.searchParams.set("confidence", String(Math.round(confidence * 100)));

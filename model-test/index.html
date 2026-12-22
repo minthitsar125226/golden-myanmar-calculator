@@ -77,15 +77,15 @@ button.primary{width:100%;border:0;border-radius:13px;padding:14px;background:li
 const WORKER="https://ring-detection-api.minthitsaraung06.workers.dev";
 const fileInputs=[document.querySelector("#file"),document.querySelector("#camera")];
 const preview=document.querySelector("#preview"),empty=document.querySelector("#empty"),overlay=document.querySelector("#overlay"),run=document.querySelector("#run"),status=document.querySelector("#status"),resultCard=document.querySelector("#resultCard"),confidence=document.querySelector("#confidence");
-let selectedFile=null,previewUrl="",measurementMode="",calibrationPoints=[],innerPoints=[],pixelsPerMm=0,segmentationInnerContours=[];
+let selectedFile=null,selectedImageBytes=null,previewUrl="",measurementMode="",calibrationPoints=[],innerPoints=[],pixelsPerMm=0,segmentationInnerContours=[];
 const MYANMAR_SIZE_ANCHOR={size:15,diameterMm:17.89};
 const MYANMAR_SIZE_CHART=Array.from({length:27},(_,i)=>{const size=i+1;const diameterMm=MYANMAR_SIZE_ANCHOR.diameterMm+(size-MYANMAR_SIZE_ANCHOR.size)/3;return{size,diameterMm,circumferenceMm:Math.PI*diameterMm}});
 function renderMyanmarSizeChart(activeSize=null){const body=document.querySelector("#myanmarSizeRows");body.innerHTML="";MYANMAR_SIZE_CHART.forEach(row=>{const tr=document.createElement("tr");if(row.size===activeSize)tr.className="active";[String(row.size),row.diameterMm.toFixed(2),row.circumferenceMm.toFixed(2)].forEach((value)=>{const td=document.createElement("td");td.textContent=value;tr.appendChild(td)});body.appendChild(tr)})}
 function updateMyanmarSize(diameterMm){const nearest=MYANMAR_SIZE_CHART.reduce((best,row)=>Math.abs(row.diameterMm-diameterMm)<Math.abs(best.diameterMm-diameterMm)?row:best,MYANMAR_SIZE_CHART[0]);document.querySelector("#sizeValue").textContent="မြန်မာ Size "+nearest.size+" (အနီးစပ်ဆုံး)";document.querySelector("#sizeDelta").textContent="ဇယားအချင်း "+nearest.diameterMm.toFixed(2)+" mm · ကွာခြားချက် "+Math.abs(nearest.diameterMm-diameterMm).toFixed(2)+" mm";renderMyanmarSizeChart(nearest.size)}
 renderMyanmarSizeChart();
 confidence.addEventListener("input",()=>document.querySelector("#val").textContent=confidence.value+"%");
-function setFile(f){if(!f)return;if(!f.type.startsWith("image/")){status.textContent="ဓာတ်ပုံဖိုင်ကိုသာ ရွေးချယ်ပါ။";status.className="message error";return}
- selectedFile=f;if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=URL.createObjectURL(f);preview.src=previewUrl;preview.hidden=false;empty.hidden=true;overlay.hidden=true;overlay.innerHTML="";run.disabled=false;resultCard.hidden=true;status.textContent="ဓာတ်ပုံရွေးပြီးပါပြီ။ AI စစ်ဆေးနိုင်ပါပြီ။";status.className="message";
+async function setFile(f){if(!f)return;if(!f.type.startsWith("image/")){status.textContent="ဓာတ်ပုံဖိုင်ကိုသာ ရွေးချယ်ပါ။";status.className="message error";return}
+ selectedFile=f;selectedImageBytes=null;run.disabled=true;status.textContent="ဓာတ်ပုံဖိုင်ကို ဖတ်ရှုနေပါသည်…";status.className="message";try{selectedImageBytes=new Uint8Array(await f.arrayBuffer());}catch(readError){selectedFile=null;status.textContent="ဓာတ်ပုံဖိုင်ကို ဖတ်မရပါ။ Gallery မှ ပုံကို ပြန်ရွေးပါ။ "+(readError instanceof Error?readError.message:String(readError));status.className="message error";return}if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=URL.createObjectURL(f);preview.src=previewUrl;preview.hidden=false;empty.hidden=true;overlay.hidden=true;overlay.innerHTML="";run.disabled=false;resultCard.hidden=true;status.textContent="ဓာတ်ပုံရွေးပြီးပါပြီ။ AI စစ်ဆေးနိုင်ပါပြီ။";status.className="message";
 }
 fileInputs.forEach(input=>input.addEventListener("change",()=>setFile(input.files&&input.files[0])));
 function drawPredictions(data){const w=preview.naturalWidth,h=preview.naturalHeight,sourceW=data.image?.width||w,sourceH=data.image?.height||h,sx=w/sourceW,sy=h/sourceH;overlay.setAttribute("viewBox","0 0 "+w+" "+h);overlay.setAttribute("preserveAspectRatio","none");overlay.innerHTML="";
@@ -131,8 +131,8 @@ async function runModel2ForRings(data,preds){
  segStatus.textContent="ပြီးပါပြီ";document.querySelector("#autoInnerBtn").disabled=segmentationInnerContours.length===0;
 }
 
-run.addEventListener("click",async()=>{if(!selectedFile)return;run.disabled=true;run.innerHTML='<span class="spinner"></span> &nbsp; Cloud AI စစ်ဆေးနေသည်…';status.textContent="ဓာတ်ပုံကို AI သို့ ပို့ပြီး စစ်ဆေးနေပါသည်။";status.className="message";resultCard.hidden=true;
- try{const bytes=new Uint8Array(await selectedFile.arrayBuffer());let binary="";for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768));const imageBase64=btoa(binary);
+run.addEventListener("click",async()=>{if(!selectedFile||!selectedImageBytes){status.textContent="ဓာတ်ပုံဖိုင်ကို ပြန်ရွေးပါ။";status.className="message error";return;}run.disabled=true;run.innerHTML='<span class="spinner"></span> &nbsp; Cloud AI စစ်ဆေးနေသည်…';status.textContent="ဓာတ်ပုံကို AI သို့ ပို့ပြီး စစ်ဆေးနေပါသည်။";status.className="message";resultCard.hidden=true;
+ try{const bytes=selectedImageBytes;let binary="";for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768));const imageBase64=btoa(binary);
  const response=await fetch(WORKER+"/detect",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({imageBase64,confidence:Number(confidence.value)/100})});
  const data=await response.json();if(!response.ok)throw new Error(data.error||data.providerMessage||("Server error HTTP "+response.status));
  const preds=(data.predictions||[]).filter(p=>(p.class||"Ring").toLowerCase()==="ring");drawPredictions({...data,predictions:preds});await runModel2ForRings(data,preds);document.querySelector("#measureCard").hidden=preds.length===0;resetMeasurement();document.querySelector("#measureStatus").textContent=preds.length?"တိုင်းတာရန် Reference ကို ဓာတ်ပုံထဲတွင် မြင်ရအောင်ထားပါ။":"လက်စွပ် မတွေ့ရှိသဖြင့် တိုင်းတာမှု မရနိုင်ပါ။";

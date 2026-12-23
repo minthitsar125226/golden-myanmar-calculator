@@ -1,0 +1,2 @@
+image_path,ring_id,inner_diameter_mm,inner_axis_a_mm,inner_axis_b_mm,measurement_method,measurement_resolution_mm,operator,camera_model,lens,zoom,view,lighting,background,split,notes
+images/ring_001_top.jpg,R001,,,,digital_caliper,0.01,,TECNO CK7n,rear-main,1x,top,diffuse,matte-white,train,Replace blank diameter fields with measured values

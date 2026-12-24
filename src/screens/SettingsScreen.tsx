@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Settings, Eye, EyeOff, Check, ExternalLink, Globe, Palette } from 'lucide-react';
 import { AppFooter } from '@/components/AppFooter';
 import { APP_THEMES, useAppTheme, type AppThemeId } from '@/components/AppThemeProvider';
+import { checkArCoreDepthSupport, type ArCoreDepthSupport } from '@/lib/arCoreDepth';
 
 const API_KEY_STORAGE_KEY = 'gemini_api_key';
 const LANG_STORAGE_KEY = 'app_language';
@@ -24,6 +25,8 @@ export function SettingsScreen() {
   const [saved, setSaved] = useState(false);
   const [hasExisting, setHasExisting] = useState(false);
   const [language, setLanguage] = useState<'my' | 'en'>(getAppLanguage());
+  const [arDepthResult, setArDepthResult] = useState<ArCoreDepthSupport | null>(null);
+  const [arDepthLoading, setArDepthLoading] = useState(false);
   const { theme, setTheme } = useAppTheme();
 
   useEffect(() => {
@@ -53,6 +56,16 @@ export function SettingsScreen() {
     setHasExisting(false);
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
+  };
+
+  const runArCoreDepthCheck = async () => {
+    setArDepthLoading(true);
+    setArDepthResult(null);
+    try {
+      setArDepthResult(await checkArCoreDepthSupport());
+    } finally {
+      setArDepthLoading(false);
+    }
   };
 
   const toggleLanguage = (next: 'my' | 'en') => {
@@ -209,6 +222,42 @@ export function SettingsScreen() {
         >
           {t.goTo} <ExternalLink size={12} />
         </a>
+      </section>
+
+
+      <section className="bg-card rounded-2xl p-5 space-y-3 border border-border">
+        <div className="space-y-1">
+          <h2 className="text-sm font-semibold text-foreground">
+            {language === 'my' ? 'ARCore Depth စမ်းသပ်မှု' : 'ARCore Depth Compatibility'}
+          </h2>
+          <p className="text-xs text-muted-foreground">
+            {language === 'my'
+              ? 'ဒီစစ်ဆေးမှုက ဖုန်းမှာ ARCore Depth support ရှိမရှိသာ စစ်မယ်။ Depth image ကို မဖတ်သေးပါ။'
+              : 'Checks whether this Android device supports ARCore Depth. It does not capture a depth image yet.'}
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled={arDepthLoading}
+          onClick={runArCoreDepthCheck}
+          className="w-full bg-primary text-primary-foreground py-2.5 rounded-xl text-sm font-medium disabled:opacity-50"
+        >
+          {arDepthLoading
+            ? (language === 'my' ? 'စစ်ဆေးနေသည်…' : 'Checking…')
+            : (language === 'my' ? 'ဖုန်း Support စစ်မည်' : 'Check Device Support')}
+        </button>
+        {arDepthResult && (
+          <div className="rounded-xl bg-background border border-border p-3 text-xs space-y-1">
+            <p className="font-semibold text-foreground">
+              {arDepthResult.depthSupported
+                ? (language === 'my' ? 'Depth API ထောက်ပံ့သည်' : 'Depth API supported')
+                : (language === 'my' ? 'Depth API မထောက်ပံ့ / မစစ်နိုင်' : 'Depth API unsupported / unavailable')}
+            </p>
+            <p className="text-muted-foreground">Status: {arDepthResult.status}</p>
+            {arDepthResult.availability && <p className="text-muted-foreground">ARCore: {arDepthResult.availability}</p>}
+            {arDepthResult.message && <p className="text-destructive break-words">{arDepthResult.message}</p>}
+          </div>
+        )}
       </section>
 
       <p className="text-[10px] text-muted-foreground text-center px-4">{t.privacy}</p>

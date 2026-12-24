@@ -6,6 +6,7 @@ on:
       - main
       - feature/production-calculation-engine
       - feature/financial-market-dashboard
+      - feature/ring-metric-depth-estimation
   workflow_dispatch:
 
 jobs:

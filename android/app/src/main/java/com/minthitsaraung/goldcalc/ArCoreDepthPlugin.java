@@ -42,10 +42,7 @@ public class ArCoreDepthPlugin extends Plugin {
             }
 
             session = new Session(getContext());
-            Config config = new Config(session);
-            config.setDepthMode(Config.DepthMode.AUTOMATIC);
-
-            boolean supported = session.isDepthModeSupported(config);
+            boolean supported = session.isDepthModeSupported(Config.DepthMode.AUTOMATIC);
             result.put("available", true);
             result.put("depthSupported", supported);
             result.put("status", supported ? "supported" : "depth_not_supported");

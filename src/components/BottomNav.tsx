@@ -1,4 +1,4 @@
-import { Home, Calculator, Scale, Settings, TrendingUp, BarChart3, Ruler, Hammer } from 'lucide-react';
+import { Home, Calculator, Scale, Settings, TrendingUp, BarChart3, Ruler } from 'lucide-react';
 import { useAppTheme } from '@/components/AppThemeProvider';
 
 const items = [
@@ -8,7 +8,6 @@ const items = [
   { id: 'finance' as const, icon: BarChart3, label: 'ဈေးကွက်' },
   { id: 'gram' as const, icon: Scale, label: 'ဂရမ်' },
   { id: 'sizing' as const, icon: Ruler, label: 'အတိုင်းအတာ' },
-  { id: 'workshop' as const, icon: Hammer, label: 'အလုပ်ရုံ' },
   { id: 'settings' as const, icon: Settings, label: 'ဆက်တင်' },
 ];
 

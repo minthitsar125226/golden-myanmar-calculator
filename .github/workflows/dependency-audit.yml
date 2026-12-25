@@ -44,13 +44,14 @@ jobs:
             '|---|---:|',
             ...['critical', 'high', 'moderate', 'low', 'info'].map(level => `| ${level} | ${counts[level] ?? 0} |`),
             '',
-            'Full npm audit JSON is attached as a workflow artifact.'
+            'Full npm audit JSON is generated locally; artifact upload is best-effort.'
           ].join('\n');
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + '\n');
           console.log(summary);
           NODE
 
-      - name: Upload full audit report
+      - name: Upload full audit report (best effort)
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: npm-dependency-audit

@@ -466,9 +466,10 @@ export function CalculatorScreen() {
                 </button>
               ))}
             </div>
-            <ResultBox title="ရလဒ်">
-              <p className="text-2xl font-bold text-primary font-mono">{formatWeight(total)}</p>
-              {subFailed && <p className="text-sm text-destructive">⚠️ ပထမရွှေချိန် နည်းနေပါသည်</p>}
+            <ResultBox title={subFailed ? "တွက်ချက်မှု မအောင်မြင်ပါ" : "ရလဒ်"}>
+              {subFailed
+                ? <p role="alert" className="text-sm font-semibold text-destructive">⚠️ နုတ်မည့်ရွှေချိန်သည် ပထမရွှေချိန်ထက် များနေပါသည်။ အလေးချိန်များကို ပြန်စစ်ပါ။</p>
+                : <p className="text-2xl font-bold text-primary font-mono">{formatWeight(total)}</p>}
             </ResultBox>
             {(addSubMode === 'sub' ? weights.slice(0, 2) : weights).map((w, i) => (
               <div key={i} className="bg-card rounded-xl p-4 gold-ring relative">

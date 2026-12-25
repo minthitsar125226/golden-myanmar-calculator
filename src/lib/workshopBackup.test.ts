@@ -62,7 +62,7 @@ describe('workshop backup and restore', () => {
   it('rejects duplicate IDs and invalid datasets before touching storage', () => {
     const storage = memoryStorage({ 'goldsmith-alloy-trials-v1': '[{"kept":true}]' });
     const backup = createWorkshopBackup([trial, { ...trial, name: 'duplicate id' }], [inventory]);
-    expect(() => restoreWorkshopBackup(storage, backup)).toThrow(/သတ္တုစပ်/);
+    expect(() => restoreWorkshopBackup(storage, backup)).toThrow(/ထပ်နေသော ID/);
     expect(storage.getItem('goldsmith-alloy-trials-v1')).toBe('[{"kept":true}]');
   });
   it('restores both datasets into their original storage keys', () => {

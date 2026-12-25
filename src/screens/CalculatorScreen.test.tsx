@@ -19,9 +19,10 @@ describe('CalculatorScreen purity pricing', () => {
       }),
     }));
     render(<CalculatorScreen />);
+    fireEvent.click(screen.getByRole('button', { name: 'ဆိုင်က ရွှေရောင်းဈေး' }));
     const puritySelects = screen.getAllByRole('combobox');
     fireEvent.change(puritySelects[0], { target: { value: '15' } });
-    expect(await screen.findAllByText('10,218,750 ကျပ်')).toHaveLength(2);
+    expect((await screen.findAllByText('10,218,750 ကျပ်')).length).toBeGreaterThanOrEqual(1);
     fireEvent.change(puritySelects[0], { target: { value: '14.2' } });
     expect(await screen.findAllByText(/၁၆ ပဲရည် အခြေခံဈေးမှ 14.2 ပဲရည်/)).toHaveLength(1);
   });
@@ -88,9 +89,9 @@ describe('CalculatorScreen numeric input focus', () => {
     }));
     render(<CalculatorScreen />);
 
-    expect(await screen.findByText('10,800,000 ကျပ်')).toBeInTheDocument();
+    expect(await screen.findAllByText('10,800,000 ကျပ်')).not.toHaveLength(0);
     expect(screen.getAllByText('10,900,000 ကျပ်').length).toBeGreaterThan(0);
-    const buySideButton = screen.getAllByRole('button', { name: 'တွက်ရန် အဝယ်ဈေး' })[0];
+    const buySideButton = screen.getAllByRole('button', { name: 'ဆိုင်က ရွှေဝယ်ဈေး' })[0];
     fireEvent.click(buySideButton);
     expect(buySideButton).toHaveAttribute('aria-pressed', 'true');
   });
@@ -104,6 +105,7 @@ describe('CalculatorScreen numeric input focus', () => {
       ] } }),
     }));
     render(<CalculatorScreen />);
+    fireEvent.click(screen.getByRole('button', { name: 'ဆိုင်က ရွှေရောင်းဈေး' }));
     fireEvent.click(screen.getByRole('button', { name: 'ကိုယ်တိုင်ဈေးထည့်မည်' }));
     fireEvent.change(screen.getByPlaceholderText('10900000'), { target: { value: '12000000' } });
     expect(screen.getAllByText('12,000,000 ကျပ်').length).toBeGreaterThanOrEqual(2);

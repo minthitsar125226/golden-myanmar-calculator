@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Activity, Coins, RefreshCw, TrendingUp, Wallet, WifiOff } from 'lucide-react';
 import { AppFooter } from '@/components/AppFooter';
 
@@ -100,13 +100,17 @@ export function FinancialMarketScreen() {
   const [checkedAt, setCheckedAt] = useState<Date | null>(null);
   const [globalQuotes, setGlobalQuotes] = useState<GlobalMarketQuote[]>([]);
   const [globalCheckedAt, setGlobalCheckedAt] = useState<Date | null>(null);
+  const refreshSequence = useRef(0);
+  const globalRefreshSequence = useRef(0);
 
   const refresh = useCallback(async () => {
+    const requestId = ++refreshSequence.current;
     setLoading(true); setError('');
     const results = await Promise.allSettled([
       fetch(FX_URL, { cache: 'no-store' }).then(async r => { if (!r.ok) throw new Error('SetLive currency API HTTP ' + r.status); return await r.json() as FxPayload; }),
       fetch(GOLD_URL, { cache: 'no-store' }).then(async r => { if (!r.ok) throw new Error('GoldAPI HTTP ' + r.status); return await r.json() as GoldPayload; }),
     ]);
+    if (requestId !== refreshSequence.current) return;
     const f = results[0];
     if (f.status === 'fulfilled' && isValidFxPayload(f.value)) {
       setFx(f.value);
@@ -120,18 +124,21 @@ export function FinancialMarketScreen() {
       setGold(q); setGoldError(q ? '' : 'XAU/USD ကမ္ဘာ့ရွှေဈေး မရရှိသေးပါ။');
       if (q) { try { localStorage.setItem('financial-market-gold-v1', JSON.stringify(q)); } catch { /* optional cache */ } }
     } else setGoldError(g.reason instanceof Error ? g.reason.message : 'ကမ္ဘာ့ရွှေဈေး မရရှိပါ။');
-    setCheckedAt(new Date()); setLoading(false);
+    setCheckedAt(new Date());
+    if (requestId === refreshSequence.current) setLoading(false);
   }, []);
 
   useEffect(() => {
     void refresh();
     const id = window.setInterval(() => { if (document.visibilityState === 'visible') void refresh(); }, 5 * 60_000);
-    return () => window.clearInterval(id);
+    return () => { window.clearInterval(id); refreshSequence.current += 1; };
   }, [refresh]);
 
 
   const refreshGlobal = useCallback(async () => {
+    const requestId = ++globalRefreshSequence.current;
     const quotes = await fetchBiquoteMarkets();
+    if (requestId !== globalRefreshSequence.current) return;
     setGlobalQuotes(quotes);
     setGlobalCheckedAt(new Date());
   }, []);
@@ -141,7 +148,7 @@ export function FinancialMarketScreen() {
     const id = window.setInterval(() => {
       if (document.visibilityState === 'visible') void refreshGlobal();
     }, 60_000);
-    return () => window.clearInterval(id);
+    return () => { window.clearInterval(id); globalRefreshSequence.current += 1; };
   }, [refreshGlobal]);
 
   const selected = fx?.currencies.find(x => x.code === currency);

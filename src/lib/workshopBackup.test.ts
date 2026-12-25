@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createAlloyTrial, type AlloyTrial } from './alloyTrialDatabase';
 import { createInventoryTransaction, type InventoryTransaction } from './workshopInventory';
-import { createJobOrder } from './workshopJobOrders';\nimport { createGoldRecoveryTrial, GOLD_RECOVERY_TRIALS_STORAGE_KEY } from './goldRecoveryTrialDatabase';
+import { createJobOrder } from './workshopJobOrders';
+import { createGoldRecoveryTrial, GOLD_RECOVERY_TRIALS_STORAGE_KEY } from './goldRecoveryTrialDatabase';
 import {
   createWorkshopBackup, parseWorkshopBackup, restoreWorkshopBackup,
   serializeWorkshopBackup,

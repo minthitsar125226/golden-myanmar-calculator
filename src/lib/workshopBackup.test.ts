@@ -31,7 +31,7 @@ describe('workshop backup and restore', () => {
   it('round trips both workshop datasets with a versioned JSON envelope', () => {
     const backup = createWorkshopBackup([trial], [inventory], new Date('2026-01-03T00:00:00.000Z'));
     const restored = parseWorkshopBackup(serializeWorkshopBackup(backup));
-    expect(restored.version).toBe(2);
+    expect(restored.version).toBe(3);
     expect(restored.alloyTrials).toEqual([trial]);
     expect(restored.inventoryTransactions).toEqual([inventory]);
     expect(restored.jobOrders).toEqual([]);

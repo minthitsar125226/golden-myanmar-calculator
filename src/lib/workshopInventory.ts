@@ -17,7 +17,7 @@ export function validateInventoryTransaction(input: Omit<InventoryTransaction, '
   if (!MOVEMENTS.includes(input.movement)) throw new RangeError('Unknown inventory movement');
   if (!Number.isFinite(input.quantityGrams) || input.quantityGrams <= 0) throw new RangeError('Quantity must be greater than zero');
   if (typeof input.note !== 'string') throw new TypeError('Note must be text');
-  if ('jobOrderId' in input && input.jobOrderId !== undefined && (typeof input.jobOrderId !== 'string' || !input.jobOrderId)) throw new TypeError('Job order reference is invalid');
+  if ('jobOrderId' in input && input.jobOrderId !== undefined && (typeof input.jobOrderId !== 'string' || !input.jobOrderId.trim())) throw new TypeError('Job order reference is invalid');
 }
 export function createInventoryTransaction(
   input: Omit<InventoryTransaction, 'id' | 'createdAt'>,
@@ -33,18 +33,25 @@ export function createInventoryTransaction(
 function isTransaction(value: unknown): value is InventoryTransaction {
   if (!value || typeof value !== 'object') return false;
   const item = value as Partial<InventoryTransaction>;
-  return typeof item.id === 'string' && typeof item.createdAt === 'string' &&
+  return typeof item.id === 'string' && !!item.id.trim() &&
+    typeof item.createdAt === 'string' && Number.isFinite(Date.parse(item.createdAt)) &&
     MATERIALS.includes(item.material as InventoryMaterial) &&
     MOVEMENTS.includes(item.movement as InventoryMovement) &&
     typeof item.quantityGrams === 'number' && Number.isFinite(item.quantityGrams) &&
     item.quantityGrams > 0 && typeof item.note === 'string' &&
-    (item.jobOrderId === undefined || (typeof item.jobOrderId === 'string' && !!item.jobOrderId));
+    (item.jobOrderId === undefined || (typeof item.jobOrderId === 'string' && !!item.jobOrderId.trim()));
 }
 export function parseInventoryTransactions(raw: string | null): InventoryTransaction[] {
   if (!raw) return [];
   try {
     const value: unknown = JSON.parse(raw);
-    return Array.isArray(value) ? value.filter(isTransaction) : [];
+    if (!Array.isArray(value)) return [];
+    const seenIds = new Set<string>();
+    return value.filter((item): item is InventoryTransaction => {
+      if (!isTransaction(item) || seenIds.has(item.id)) return false;
+      seenIds.add(item.id);
+      return true;
+    });
   } catch { return []; }
 }
 function isInbound(movement: InventoryMovement): boolean {

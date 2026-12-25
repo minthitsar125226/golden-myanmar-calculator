@@ -188,17 +188,17 @@ export function cashToGold(
 }
 
 export interface GoldDifferenceResult extends GoldWeight {
-  status: 'ပိုအပ်' | 'လိုအပ်' | 'ကိုက်ညီ';
+  status: 'ထပ်ပေးရန်' | 'ပြန်ကျန်' | 'ကိုက်ညီ';
 }
 
-/** Given vs returned + wastage. Positive means customer returned more than given. */
+/** Compare returned item + wastage against gold given. Positive means extra gold is required; negative means gold remains. */
 export function calculateGoldDifference(
   given: GoldWeight, returned: GoldWeight, waste: GoldWeight
 ): GoldDifferenceResult {
   const difference = toTotalPoints(returned) + toTotalPoints(waste) - toTotalPoints(given);
   return {
     ...fromTotalPoints(Math.abs(difference)),
-    status: difference > 0 ? 'ပိုအပ်' : difference < 0 ? 'လိုအပ်' : 'ကိုက်ညီ',
+    status: difference > 0 ? 'ထပ်ပေးရန်' : difference < 0 ? 'ပြန်ကျန်' : 'ကိုက်ညီ',
   };
 }
 

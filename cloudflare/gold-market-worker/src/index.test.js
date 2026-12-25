@@ -5,7 +5,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function currency(code, buy, sell, recordedAt = "2026-12-26T00:00:00.000Z", overrides = {}) {
+function currency(code, buy, sell, recordedAt = new Date(Date.now() - 60_000).toISOString(), overrides = {}) {
   return {
     series: { kind: "currency", code, quote_currency: "MMK", name: { en: code } },
     quote: { recorded_at: recordedAt, buy: String(buy), sell: String(sell), buy_change: "0", sell_change: "0" },
@@ -29,7 +29,7 @@ describe("gold-market Worker currency endpoint", () => {
       currency("GBP", 5500, 5600, "2027-01-01T00:00:00.000Z"),
       currency("JPY1", 30, 31),
       currency("SGD", 3300, 3310, "not-a-date"),
-      currency("THB", 120, 121, "2026-12-26T00:00:00.000Z", {
+      currency("THB", 120, 121, new Date(Date.now() - 60_000).toISOString(), {
         series: { kind: "currency", code: "THB", quote_currency: "USD" },
       }),
     ]);

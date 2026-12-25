@@ -77,7 +77,7 @@ export function parseWorkshopBackup(raw: string): WorkshopBackup {
   if (!parsed.alloyTrials.every(validateTrial)) throw new Error('သတ္တုစပ်စမ်းသပ်မှတ်တမ်းတွင် မမှန်ကန်သောဒေတာ ပါဝင်နေသည်။');
   if (!parsed.inventoryTransactions.every(validateTransaction)) throw new Error('ကုန်ကြမ်းစာရင်းတွင် မမှန်ကန်သောဒေတာ ပါဝင်နေသည်။');
   const jobOrders = parsed.version === 1 ? [] : Array.isArray(parsed.jobOrders) ? parseJobOrders(JSON.stringify(parsed.jobOrders)) : [];
-  if (parsed.version >= 2 && (!Array.isArray(parsed.jobOrders) || jobOrders.length !== parsed.jobOrders.length)) {
+  if ((parsed.version as number) >= 2 && (!Array.isArray(parsed.jobOrders) || jobOrders.length !== parsed.jobOrders.length)) {
     throw new Error('အလုပ်အမိန့်စာရင်းတွင် မမှန်ကန်သောဒေတာ ပါဝင်နေသည်။');
   }
   const recoveryTrials: GoldRecoveryTrial[] = parsed.version < 3

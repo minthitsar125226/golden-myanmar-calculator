@@ -23,6 +23,19 @@ export function isFreshBiquote(tick: BiquoteTick | null, now = Date.now()): bool
   return Number.isFinite(timestamp) && timestampAgeSeconds >= 0 && timestampAgeSeconds <= 300 &&
     (reportedAgeSeconds === undefined || (Number.isFinite(reportedAgeSeconds) && reportedAgeSeconds >= 0 && reportedAgeSeconds <= 300));
 }
+
+/** Return a trustworthy non-negative quote age; null means unknown/contradictory. */
+export function getBiquoteAgeSeconds(tick: BiquoteTick | null, now = Date.now()): number | null {
+  if (!tick) return null;
+  const timestamp = Date.parse(tick.timestamp || '');
+  const timestampAgeSeconds = (now - timestamp) / 1000;
+  if (!Number.isFinite(timestamp) || timestampAgeSeconds < 0) return null;
+  if (tick.quoteAgeSeconds !== undefined) {
+    if (!Number.isFinite(tick.quoteAgeSeconds) || tick.quoteAgeSeconds < 0) return null;
+    return Math.floor(tick.quoteAgeSeconds);
+  }
+  return Math.floor(timestampAgeSeconds);
+}
 const BIQUOTE_SYMBOLS = [
   { symbol: 'XAGUSD', label: 'Silver · XAG/USD' },
   { symbol: 'XPTUSD', label: 'Platinum · XPT/USD' },
@@ -230,11 +243,11 @@ export function FinancialMarketScreen() {
         <div className="space-y-2">
           {globalQuotes.map(item => {
             const q = item.tick;
-            const age = q?.quoteAgeSeconds ?? (q?.timestamp ? Math.max(0, Math.floor((Date.now() - Date.parse(q.timestamp)) / 1000)) : Number.POSITIVE_INFINITY);
+            const age = getBiquoteAgeSeconds(q);
             const fresh = isFreshBiquote(q);
             return <div key={item.symbol} className="rounded-lg border border-border/70 p-3 space-y-2">
               <div className="flex items-center justify-between gap-2"><span className="text-xs font-medium">{item.label}</span><span className={fresh ? 'text-[10px] text-emerald-500' : 'text-[10px] text-amber-500'}>{q ? (q.marketState === 'closed' ? 'Market closed · နောက်ဆုံးဈေး' : fresh ? 'Fresh quote' : 'Stale / အတည်မပြုနိုင်') : 'Quote မရရှိပါ'}</span></div>
-              {q ? <><div className="grid grid-cols-2 gap-3"><div><p className="text-[10px] text-muted-foreground">Bid · အဝယ်</p><p className="font-mono text-sm font-semibold text-emerald-500">{fmt(q.bid, item.symbol === 'USDJPY' ? 3 : 2)}</p></div><div><p className="text-[10px] text-muted-foreground">Ask · အရောင်း</p><p className="font-mono text-sm font-semibold text-primary">{fmt(q.ask, item.symbol === 'USDJPY' ? 3 : 2)}</p></div></div><p className="text-[10px] text-muted-foreground">Source: {q.source || 'Biquote broker feed'} · Quote time: {new Date(q.timestamp).toLocaleString('my-MM')} · Age: {Number.isFinite(age) ? age + 's' : '—'}</p></> : <p className="text-[10px] text-amber-500">{item.error || 'Provider quote မရရှိပါ။'}</p>}
+              {q ? <><div className="grid grid-cols-2 gap-3"><div><p className="text-[10px] text-muted-foreground">Bid · အဝယ်</p><p className="font-mono text-sm font-semibold text-emerald-500">{fmt(q.bid, item.symbol === 'USDJPY' ? 3 : 2)}</p></div><div><p className="text-[10px] text-muted-foreground">Ask · အရောင်း</p><p className="font-mono text-sm font-semibold text-primary">{fmt(q.ask, item.symbol === 'USDJPY' ? 3 : 2)}</p></div></div><p className="text-[10px] text-muted-foreground">Source: {q.source || 'Biquote broker feed'} · Quote time: {new Date(q.timestamp).toLocaleString('my-MM')} · Age: {age !== null ? age + 's' : '—'}</p></> : <p className="text-[10px] text-amber-500">{item.error || 'Provider quote မရရှိပါ။'}</p>}
             </div>;
           })}
           {!globalQuotes.length && <p className="text-xs text-muted-foreground">Biquote Feed ကို ရယူနေပါသည်။</p>}

@@ -71,7 +71,7 @@ export function SettingsScreen() {
     connected: language === 'my' ? 'API Key ချိတ်ဆက်ထားပြီး' : 'API Key connected',
     howTo: language === 'my' ? 'API Key ရယူနည်း' : 'How to get API Key',
     goTo: language === 'my' ? 'Google AI Studio သို့ သွားမည်' : 'Go to Google AI Studio',
-    privacy: language === 'my' ? '🛡️ သင့် API Key ကို ဤစက်ပေါ်တွင်သာ သိမ်းဆည်းထားပြီး မည်သည့်နေရာသို့မျှ မပို့ပါ။' : '🛡️ Your API Key is stored only on this device and never sent anywhere.',
+    privacy: language === 'my' ? '🛡️ API Key ကို ဤစက်ပေါ်တွင် သိမ်းထားသည်။ AI မေးခွန်းပို့သည့်အခါ Google Gemini API သို့ ပေးပို့အသုံးပြုမည်။' : '🛡️ Your API key is stored on this device and sent to Google Gemini when you use the AI assistant.',
     appearance: language === 'my' ? 'အသွင်အပြင်ပုံစံ' : 'App Style',
     appearanceDesc: language === 'my' ? 'ကြိုက်နှစ်သက်ရာ ဒီဇိုင်းကို ရွေးချယ်ပါ။ ချက်ချင်းပြောင်းလဲပါမည်။' : 'Choose a design. Changes apply instantly.',
     lang: language === 'my' ? 'ဘာသာစကား' : 'Language',

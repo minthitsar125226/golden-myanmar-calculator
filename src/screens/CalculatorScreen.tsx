@@ -631,9 +631,10 @@ export function CalculatorScreen() {
               <NumberInput value={carat} onChange={setCarat} label="ကာရက် (Carat)" placeholder="1.5" />
             </div>
             {result && (
-              <ResultBox title="ရွှေအလေးချိန်အဖြစ်">
+              <ResultBox title="ကျောက်ဒြပ်ထုနှင့် ညီမျှသော ရွှေချိန်">
                 <p className="text-2xl font-bold text-primary font-mono">{formatWeight(result)}</p>
                 <p className="text-sm text-muted-foreground font-mono">{result.grams.toFixed(3)} ဂရမ် (၁ ကာရက် = ၀.၂ ဂရမ်)</p>
+                <p className="text-xs text-amber-500">ဤရလဒ်သည် ကျောက်၏ ဒြပ်ထုကို ရွှေချိန်ယူနစ်ဖြင့် ပြောင်းပြထားခြင်းသာဖြစ်ပြီး ကျောက်၏တန်ဖိုး၊ ရွှေသန့်စင်မှု သို့မဟုတ် ရွှေဈေးနှုန်းကို မဆိုလိုပါ။</p>
                 <p className="text-xs text-muted-foreground">ရတီပြောင်းလဲမှုကို ဆိုင်သုံးစံနှုန်း အတည်ပြုပြီးမှ ထည့်သွင်းအသုံးပြုနိုင်ပါသည်။</p>
               </ResultBox>
             )}

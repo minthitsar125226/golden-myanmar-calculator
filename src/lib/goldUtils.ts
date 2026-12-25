@@ -82,15 +82,30 @@ export function subtractWeights(a: GoldWeight, b: GoldWeight): GoldWeight | null
   return difference < 0 ? null : fromTotalPoints(difference);
 }
 
-/** Price including workmanship wastage weight. */
-export function goldToMoney(
+export interface GoldToMoneyResult {
+  goldCost: number;
+  wastageCost: number;
+  totalCost: number;
+}
+
+/** Price gold and wastage separately for a transparent shop quotation. */
+export function calculateGoldToMoney(
   weight: GoldWeight, wastage: GoldWeight, goldPrice16Pae: number, purity: number
-): number {
+): GoldToMoneyResult {
   assertPositive('goldPrice16Pae', goldPrice16Pae);
   assertFinite('purity', purity);
   if (purity <= 0 || purity > 16) throw new RangeError('purity must be in the range (0, 16]');
-  const totalPae = (toTotalPoints(weight) + toTotalPoints(wastage)) / 80;
-  return (goldPrice16Pae / 16) * (purity / 16) * totalPae;
+  const pricePerPae = (goldPrice16Pae / 16) * (purity / 16);
+  const goldCost = (toTotalPoints(weight) / 80) * pricePerPae;
+  const wastageCost = (toTotalPoints(wastage) / 80) * pricePerPae;
+  return { goldCost, wastageCost, totalCost: goldCost + wastageCost };
+}
+
+/** Backward-compatible total price including workmanship wastage weight. */
+export function goldToMoney(
+  weight: GoldWeight, wastage: GoldWeight, goldPrice16Pae: number, purity: number
+): number {
+  return calculateGoldToMoney(weight, wastage, goldPrice16Pae, purity).totalCost;
 }
 
 export interface MoneyToGoldResult {

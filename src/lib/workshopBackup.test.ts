@@ -63,7 +63,7 @@ describe('workshop backup and restore', () => {
   it('migrates legacy version 1 backups without losing their datasets', () => {
     const legacy = { app: 'goldsmith-workshop', version: 1, exportedAt: '2026-01-03T00:00:00.000Z', alloyTrials: [trial], inventoryTransactions: [inventory] };
     const migrated = parseWorkshopBackup(JSON.stringify(legacy));
-    expect(migrated.version).toBe(2);
+    expect(migrated.version).toBe(3);
     expect(migrated.jobOrders).toEqual([]);
     expect(migrated.recoveryTrials).toEqual([]);
     expect(migrated.alloyTrials).toEqual([trial]);

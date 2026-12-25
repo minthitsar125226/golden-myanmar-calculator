@@ -115,7 +115,8 @@ export function FinancialMarketScreen() {
     const g = results[1];
     if (g.status === 'fulfilled') {
       const rows = Array.isArray(g.value.data) ? g.value.data : g.value.data?.data;
-      const candidate = rows?.find(x => x.series?.code === 'XAU/USD') || null;\n      const q = isValidGoldQuote(candidate) ? candidate : null;
+      const candidate = rows?.find(x => x.series?.code === 'XAU/USD') || null;
+      const q = isValidGoldQuote(candidate) ? candidate : null;
       setGold(q); setGoldError(q ? '' : 'XAU/USD ကမ္ဘာ့ရွှေဈေး မရရှိသေးပါ။');
       if (q) { try { localStorage.setItem('financial-market-gold-v1', JSON.stringify(q)); } catch { /* optional cache */ } }
     } else setGoldError(g.reason instanceof Error ? g.reason.message : 'ကမ္ဘာ့ရွှေဈေး မရရှိပါ။');

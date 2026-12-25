@@ -383,13 +383,19 @@ export function CalculatorScreen() {
         return (
           <>
             <ResultBox title={`စုစုပေါင်း ကျသင့်ငွေ (${pur} ပဲရည်)`}>
-              <p className="text-2xl font-bold text-primary font-mono">{formatMMK(cost)} ကျပ်</p>
-              {breakdown && (
-                <div className="mt-2 border-t border-border pt-2 text-xs text-muted-foreground space-y-1">
-                  <p>ရွှေအသားဈေး: {formatMMK(breakdown.goldCost)} ကျပ်</p>
-                  <p>အလျော့တွက်ဈေး: {formatMMK(breakdown.wastageCost)} ကျပ်</p>
-                  <p>စုစုပေါင်း: {formatMMK(breakdown.totalCost)} ကျပ်</p>
-                </div>
+              {breakdown ? (
+                <>
+                  <p className="text-2xl font-bold text-primary font-mono">{formatMMK(cost)} ကျပ်</p>
+                  <div className="mt-2 border-t border-border pt-2 text-xs text-muted-foreground space-y-1">
+                    <p>ရွှေအသားဈေး: {formatMMK(breakdown.goldCost)} ကျပ်</p>
+                    <p>အလျော့တွက်ဈေး: {formatMMK(breakdown.wastageCost)} ကျပ်</p>
+                    <p>စုစုပေါင်း: {formatMMK(breakdown.totalCost)} ကျပ်</p>
+                  </div>
+                </>
+              ) : (
+                <p role="status" className="text-sm font-semibold text-amber-500">
+                  အသုံးပြုနိုင်သော ရွှေဈေးမရရှိသေးပါ။ ဈေးနှုန်းကို ပြန်စစ်ပါ သို့မဟုတ် ကိုယ်တိုင်ဈေးထည့်ပါ။ ၀ ကျပ်ဟု ရလဒ်မပြပါ။
+                </p>
               )}
             </ResultBox>
             {pricePanel}

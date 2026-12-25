@@ -31,6 +31,15 @@ describe('workshop inventory ledger', () => {
     expect(row[0].jobOrderId).toBe('job-123');
     expect(exportInventoryCsv(row)).toContain('job-123');
   });
+  it('rejects whitespace-only job order references', () => {
+    expect(() => validateInventoryTransaction({ ...purchase, jobOrderId: '   ' })).toThrow(/job order/i);
+  });
+  it('drops invalid timestamps and duplicate IDs when parsing persisted records', () => {
+    const valid = createInventoryTransaction(purchase, new Date('2026-01-01T00:00:00.000Z'));
+    const invalidDate = { ...valid, id: 'invalid-date', createdAt: 'not-a-date' };
+    const duplicate = { ...valid, quantityGrams: 99 };
+    expect(parseInventoryTransactions(JSON.stringify([valid, invalidDate, duplicate]))).toEqual([valid]);
+  });
   it('parses damaged storage safely and exports Myanmar CSV with BOM', () => {
     expect(parseInventoryTransactions('{')).toEqual([]);
     const csv = exportInventoryCsv([createInventoryTransaction(purchase)]);

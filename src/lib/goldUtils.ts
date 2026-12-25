@@ -279,7 +279,9 @@ export function calculateRatiPrice(
   assertNonNegative('carat', carat);
   assertNonNegative('pricePerRati', pricePerRati);
   assertPositive('rattiPerCarat', rattiPerCarat);
-  const ratiTotal = round1(carat * rattiPerCarat * 100) / 100;
+  // Ratti is displayed to two decimal places; round the actual ratti value,
+  // rather than rounding a value scaled by 100 to only one decimal place.
+  const ratiTotal = Math.round((carat * rattiPerCarat + Number.EPSILON) * 100) / 100;
   return { ratiTotal, totalPrice: ratiTotal * pricePerRati };
 }
 

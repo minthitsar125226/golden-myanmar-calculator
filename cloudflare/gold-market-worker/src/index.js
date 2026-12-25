@@ -253,6 +253,7 @@ export default {
           throw new Error(payload.message || "SetLive returned no currency market quotes.");
         }
         const now = Date.now();
+        const seenCurrencyCodes = new Set();
         const currencies = rows.filter((item) => {
           const code = String(item?.series?.code || "").toUpperCase();
           const recordedAt = Date.parse(item?.quote?.recorded_at || "");
@@ -264,10 +265,11 @@ export default {
           return item?.series?.kind === "currency" &&
             /^[A-Z]{3}$/.test(code) &&
             item?.series?.quote_currency === "MMK" &&
-            Number.isFinite(recordedAt) && recordedAt <= now + 5 * 60_000 &&
+            Number.isFinite(recordedAt) && recordedAt <= now &&
             Number.isFinite(buy) && buy > 0 &&
             Number.isFinite(sell) && sell >= buy &&
-            validChange(buyChange) && validChange(sellChange);
+            validChange(buyChange) && validChange(sellChange) &&
+            !seenCurrencyCodes.has(code) && (seenCurrencyCodes.add(code), true);
         }).map((item) => ({
           code: String(item.series.code).toUpperCase(),
           name: item.series.name?.my || item.series.name?.en || String(item.series.code).toUpperCase(),

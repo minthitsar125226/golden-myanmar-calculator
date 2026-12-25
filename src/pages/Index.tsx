@@ -9,7 +9,6 @@ const FinancialMarketScreen = lazy(() => import('@/screens/FinancialMarketScreen
 const GramConverterScreen = lazy(() => import('@/screens/GramConverterScreen').then(module => ({ default: module.GramConverterScreen })));
 const SettingsScreen = lazy(() => import('@/screens/SettingsScreen').then(module => ({ default: module.SettingsScreen })));
 const SizingScreen = lazy(() => import('@/screens/SizingScreen').then(module => ({ default: module.SizingScreen })));
-const AlloyWorkshopScreen = lazy(() => import('@/screens/AlloyWorkshopScreen').then(module => ({ default: module.AlloyWorkshopScreen })));
 
 function ScreenLoadingFallback() {
   return (
@@ -34,7 +33,6 @@ const Index = () => {
           {tab === 'finance' && <FinancialMarketScreen />}
           {tab === 'gram' && <GramConverterScreen />}
           {tab === 'sizing' && <SizingScreen />}
-          {tab === 'workshop' && <AlloyWorkshopScreen />}
           {tab === 'settings' && <SettingsScreen />}
         </Suspense>
         <BottomNav active={tab} onChange={setTab} />

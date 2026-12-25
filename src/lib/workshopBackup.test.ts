@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createAlloyTrial, type AlloyTrial } from './alloyTrialDatabase';
 import { createInventoryTransaction, type InventoryTransaction } from './workshopInventory';
-import { createJobOrder } from './workshopJobOrders';
+import { createJobOrder } from './workshopJobOrders';\nimport { createGoldRecoveryTrial, GOLD_RECOVERY_TRIALS_STORAGE_KEY } from './goldRecoveryTrialDatabase';
 import {
   createWorkshopBackup, parseWorkshopBackup, restoreWorkshopBackup,
   serializeWorkshopBackup,
@@ -40,11 +40,31 @@ describe('workshop backup and restore', () => {
     const backup = createWorkshopBackup([trial], [inventory], new Date('2026-01-04T00:00:00.000Z'), [jobOrder]);
     expect(parseWorkshopBackup(serializeWorkshopBackup(backup)).jobOrders).toEqual([jobOrder]);
   });
+  it('includes measured gold recovery trials in version 3 backups and restores them', () => {
+    const recovery = createGoldRecoveryTrial({
+      inputMassGrams: 100, inputPurityPae: 12, recoveredMassGrams: 71.25, recoveredPurityPae: 16,
+    }, new Date('2026-01-05T00:00:00.000Z'));
+    const backup = createWorkshopBackup([trial], [inventory], new Date('2026-01-06T00:00:00.000Z'), [jobOrder], [recovery]);
+    const restored = parseWorkshopBackup(serializeWorkshopBackup(backup));
+    expect(restored.version).toBe(3);
+    expect(restored.recoveryTrials).toEqual([recovery]);
+    const storage = memoryStorage();
+    restoreWorkshopBackup(storage, restored);
+    expect(JSON.parse(storage.getItem(GOLD_RECOVERY_TRIALS_STORAGE_KEY) || '[]')).toEqual([recovery]);
+  });
+  it('rejects inconsistent recovery-rate data in a version 3 backup', () => {
+    const recovery = createGoldRecoveryTrial({
+      inputMassGrams: 100, inputPurityPae: 12, recoveredMassGrams: 71.25, recoveredPurityPae: 16,
+    });
+    const backup = createWorkshopBackup([trial], [inventory], new Date(), [], [recovery]);
+    expect(() => parseWorkshopBackup(JSON.stringify({ ...backup, recoveryTrials: [{ ...recovery, recoveryRatePercent: 1 }] }))).toThrow(/အခေါက်ချွတ်/);
+  });
   it('migrates legacy version 1 backups without losing their datasets', () => {
     const legacy = { app: 'goldsmith-workshop', version: 1, exportedAt: '2026-01-03T00:00:00.000Z', alloyTrials: [trial], inventoryTransactions: [inventory] };
     const migrated = parseWorkshopBackup(JSON.stringify(legacy));
     expect(migrated.version).toBe(2);
     expect(migrated.jobOrders).toEqual([]);
+    expect(migrated.recoveryTrials).toEqual([]);
     expect(migrated.alloyTrials).toEqual([trial]);
   });
   it('rejects malformed JSON, wrong app, unsupported versions and invalid rows', () => {
@@ -72,12 +92,14 @@ describe('workshop backup and restore', () => {
     expect(JSON.parse(storage.getItem('goldsmith-alloy-trials-v1') || '[]')).toEqual([trial]);
     expect(JSON.parse(storage.getItem('goldsmith-workshop-inventory-v1') || '[]')).toEqual([inventory]);
     expect(JSON.parse(storage.getItem('goldsmith-workshop-job-orders-v1') || '[]')).toEqual([]);
+    expect(JSON.parse(storage.getItem(GOLD_RECOVERY_TRIALS_STORAGE_KEY) || '[]')).toEqual([]);
   });
   it('rolls back the first write if the second storage write fails', () => {
     const storage = memoryStorage({
       'goldsmith-alloy-trials-v1': '[{"old":"trial"}]',
       'goldsmith-workshop-inventory-v1': '[{"old":"stock"}]',
       'goldsmith-workshop-job-orders-v1': '[{"old":"job"}]',
+      [GOLD_RECOVERY_TRIALS_STORAGE_KEY]: '[{"old":"recovery"}]',
     });
     const originalSet = storage.setItem;
     let calls = 0;
@@ -91,5 +113,6 @@ describe('workshop backup and restore', () => {
     expect(storage.getItem('goldsmith-alloy-trials-v1')).toBe('[{"old":"trial"}]');
     expect(storage.getItem('goldsmith-workshop-inventory-v1')).toBe('[{"old":"stock"}]');
     expect(storage.getItem('goldsmith-workshop-job-orders-v1')).toBe('[{"old":"job"}]');
+    expect(storage.getItem(GOLD_RECOVERY_TRIALS_STORAGE_KEY)).toBe('[{"old":"recovery"}]');
   });
 });

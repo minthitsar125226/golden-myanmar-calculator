@@ -13,6 +13,15 @@ const GOLD_URL = API_BASE + '/api/market-prices/gold';
 const fmt = (n: number, d = 2) => new Intl.NumberFormat('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }).format(n);
 type BiquoteTick = { symbol: string; description?: string; bid: number; ask: number; timestamp: string; source?: string; marketState?: string; stale?: boolean; quoteAgeSeconds?: number };
 type GlobalMarketQuote = { symbol: string; label: string; tick: BiquoteTick | null; error?: string };
+
+/** A broker quote is fresh only when its timestamp and age are both valid and non-negative. */
+export function isFreshBiquote(tick: BiquoteTick | null, now = Date.now()): boolean {
+  if (!tick || tick.stale || tick.marketState !== 'open') return false;
+  const timestamp = Date.parse(tick.timestamp || '');
+  const ageSeconds = tick.quoteAgeSeconds ?? ((now - timestamp) / 1000);
+  return Number.isFinite(timestamp) && timestamp <= now &&
+    Number.isFinite(ageSeconds) && ageSeconds >= 0 && ageSeconds <= 300;
+}
 const BIQUOTE_SYMBOLS = [
   { symbol: 'XAGUSD', label: 'Silver · XAG/USD' },
   { symbol: 'XPTUSD', label: 'Platinum · XPT/USD' },
@@ -163,7 +172,7 @@ export function FinancialMarketScreen() {
           {globalQuotes.map(item => {
             const q = item.tick;
             const age = q?.quoteAgeSeconds ?? (q?.timestamp ? Math.max(0, Math.floor((Date.now() - Date.parse(q.timestamp)) / 1000)) : Number.POSITIVE_INFINITY);
-            const fresh = Boolean(q && !q.stale && q.marketState === 'open' && age <= 300);
+            const fresh = isFreshBiquote(q);
             return <div key={item.symbol} className="rounded-lg border border-border/70 p-3 space-y-2">
               <div className="flex items-center justify-between gap-2"><span className="text-xs font-medium">{item.label}</span><span className={fresh ? 'text-[10px] text-emerald-500' : 'text-[10px] text-amber-500'}>{q ? (q.marketState === 'closed' ? 'Market closed · နောက်ဆုံးဈေး' : fresh ? 'Fresh quote' : 'Stale / အတည်မပြုနိုင်') : 'Quote မရရှိပါ'}</span></div>
               {q ? <><div className="grid grid-cols-2 gap-3"><div><p className="text-[10px] text-muted-foreground">Bid · အဝယ်</p><p className="font-mono text-sm font-semibold text-emerald-500">{fmt(q.bid, item.symbol === 'USDJPY' ? 3 : 2)}</p></div><div><p className="text-[10px] text-muted-foreground">Ask · အရောင်း</p><p className="font-mono text-sm font-semibold text-primary">{fmt(q.ask, item.symbol === 'USDJPY' ? 3 : 2)}</p></div></div><p className="text-[10px] text-muted-foreground">Source: {q.source || 'Biquote broker feed'} · Quote time: {new Date(q.timestamp).toLocaleString('my-MM')} · Age: {Number.isFinite(age) ? age + 's' : '—'}</p></> : <p className="text-[10px] text-amber-500">{item.error || 'Provider quote မရရှိပါ။'}</p>}

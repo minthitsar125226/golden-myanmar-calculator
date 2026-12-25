@@ -27,6 +27,10 @@ describe('isFreshBiquote', () => {
     expect(isFreshBiquote(tick({ quoteAgeSeconds: -1 }), NOW)).toBe(false);
   });
 
+  it('rejects provider age that contradicts an old timestamp', () => {
+    expect(isFreshBiquote(tick({ timestamp: new Date(NOW - 600_000).toISOString(), quoteAgeSeconds: 0 }), NOW)).toBe(false);
+  });
+
   it('rejects quotes older than five minutes', () => {
     expect(isFreshBiquote(tick({ timestamp: new Date(NOW - 301_000).toISOString() }), NOW)).toBe(false);
   });

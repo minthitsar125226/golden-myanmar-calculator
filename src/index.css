@@ -84,3 +84,315 @@
     scrollbar-width: none;
   }
 }
+
+
+/* Theme identity layer: each preset changes component geometry and surface treatment,
+   not only the color tokens. These selectors intentionally preserve component behavior. */
+@layer components {
+  :root[data-theme="royal-gold"] .bg-card,
+  :root[data-theme="royal-gold"] main > section,
+  :root[data-theme="royal-gold"] main article {
+    box-shadow: var(--theme-card-shadow);
+    border-color: hsl(var(--primary) / 0.24);
+  }
+  :root[data-theme="royal-gold"] .gold-glow {
+    box-shadow: 0 0 0 1px hsl(var(--primary) / 0.28), 0 12px 30px hsl(0 0% 0% / 0.38);
+  }
+
+  :root[data-theme="minimal-light"] .bg-card,
+  :root[data-theme="minimal-light"] main > section,
+  :root[data-theme="minimal-light"] main article {
+    box-shadow: var(--theme-card-shadow);
+    border: 1px solid hsl(38 22% 84% / 0.9);
+  }
+  :root[data-theme="minimal-light"] button {
+    box-shadow: none;
+    text-shadow: none;
+  }
+  :root[data-theme="minimal-light"] nav {
+    background: hsl(45 33% 98% / 0.96);
+    border-top-color: hsl(38 22% 84%);
+    backdrop-filter: blur(12px);
+  }
+  :root[data-theme="minimal-light"] .gold-glow,
+  :root[data-theme="minimal-light"] .gold-ring {
+    box-shadow: 0 2px 8px hsl(25 25% 20% / 0.07);
+  }
+
+  :root[data-theme="midnight-blue"] .bg-card,
+  :root[data-theme="midnight-blue"] main > section,
+  :root[data-theme="midnight-blue"] main article {
+    background-image: linear-gradient(145deg, hsl(220 42% 16% / 0.98), hsl(220 48% 11% / 0.98));
+    border-color: hsl(215 48% 42% / 0.48);
+    box-shadow: var(--theme-card-shadow), inset 0 1px 0 hsl(215 60% 75% / 0.06);
+  }
+  :root[data-theme="midnight-blue"] nav {
+    background: hsl(220 48% 8% / 0.9);
+    backdrop-filter: blur(18px);
+    border-top-color: hsl(215 48% 42% / 0.55);
+  }
+  :root[data-theme="midnight-blue"] .gold-glow {
+    box-shadow: 0 0 0 1px hsl(43 72% 58% / 0.22), 0 0 30px hsl(215 75% 45% / 0.22);
+  }
+
+  :root[data-theme="emerald-luxury"] .bg-card,
+  :root[data-theme="emerald-luxury"] main > section,
+  :root[data-theme="emerald-luxury"] main article {
+    background-image: linear-gradient(150deg, hsl(165 42% 15%), hsl(165 55% 10%));
+    border-color: hsl(155 38% 39% / 0.58);
+    box-shadow: var(--theme-card-shadow), inset 0 1px 0 hsl(44 68% 75% / 0.08);
+  }
+  :root[data-theme="emerald-luxury"] button[aria-pressed="true"] {
+    box-shadow: 0 0 0 1px hsl(var(--primary) / 0.28), 0 5px 16px hsl(165 65% 3% / 0.3);
+  }
+  :root[data-theme="emerald-luxury"] nav {
+    background: hsl(165 55% 8% / 0.94);
+    backdrop-filter: blur(16px);
+    border-top-color: hsl(155 38% 39% / 0.6);
+  }
+
+  :root[data-theme="classic-myanmar"] .bg-card,
+  :root[data-theme="classic-myanmar"] main > section,
+  :root[data-theme="classic-myanmar"] main article {
+    border-style: double;
+    border-width: 3px;
+    border-color: hsl(31 40% 39% / 0.8);
+    box-shadow: var(--theme-card-shadow);
+  }
+  :root[data-theme="classic-myanmar"] h1,
+  :root[data-theme="classic-myanmar"] h2 {
+    letter-spacing: 0.025em;
+    text-shadow: 0 1px 0 hsl(34 55% 80% / 0.08);
+  }
+  :root[data-theme="classic-myanmar"] nav {
+    background: hsl(27 42% 9% / 0.97);
+    border-top: 3px double hsl(31 40% 39% / 0.8);
+  }
+
+  :root[data-theme] .bg-card,
+  :root[data-theme] main article,
+  :root[data-theme] main > section {
+    border-radius: var(--radius);
+    transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, border-radius 180ms ease;
+  }
+}
+
+
+/* Strong theme-specific component skins.
+   Kept outside Tailwind layers so these rules override utility classes such as rounded-xl. */
+:root[data-theme="royal-gold"] .bg-card,
+:root[data-theme="royal-gold"] article.bg-card,
+:root[data-theme="royal-gold"] section.bg-card {
+  border-radius: 18px !important;
+  border: 1px solid hsl(var(--primary) / .34) !important;
+  box-shadow: 0 10px 28px hsl(0 0% 0% / .28), inset 0 1px 0 hsl(var(--primary) / .08) !important;
+}
+:root[data-theme="royal-gold"] nav {
+  border-top: 1px solid hsl(var(--primary) / .45) !important;
+  box-shadow: 0 -8px 28px hsl(0 0% 0% / .25) !important;
+}
+:root[data-theme="royal-gold"] main h1 { text-shadow: 0 2px 14px hsl(var(--primary) / .18); }
+
+:root[data-theme="minimal-light"] .bg-card,
+:root[data-theme="minimal-light"] article.bg-card,
+:root[data-theme="minimal-light"] section.bg-card {
+  border-radius: 10px !important;
+  border: 1px solid hsl(38 22% 84%) !important;
+  box-shadow: 0 2px 8px hsl(25 25% 20% / .045) !important;
+}
+:root[data-theme="minimal-light"] nav {
+  border-top: 1px solid hsl(38 22% 84%) !important;
+  box-shadow: 0 -3px 14px hsl(25 25% 20% / .06) !important;
+}
+:root[data-theme="minimal-light"] input,
+:root[data-theme="minimal-light"] select {
+  border-radius: 7px !important;
+  box-shadow: inset 0 1px 2px hsl(25 25% 20% / .035) !important;
+}
+:root[data-theme="minimal-light"] button { text-shadow: none !important; filter: none !important; }
+
+:root[data-theme="midnight-blue"] .bg-card,
+:root[data-theme="midnight-blue"] article.bg-card,
+:root[data-theme="midnight-blue"] section.bg-card {
+  border-radius: 22px !important;
+  border: 1px solid hsl(215 48% 46% / .58) !important;
+  background-image: linear-gradient(145deg, hsl(220 42% 17%), hsl(220 48% 10%)) !important;
+  box-shadow: 0 14px 34px hsl(220 70% 3% / .48), inset 0 1px 0 hsl(215 60% 75% / .1) !important;
+}
+:root[data-theme="midnight-blue"] nav {
+  border-top: 1px solid hsl(215 48% 46% / .62) !important;
+  box-shadow: 0 -10px 30px hsl(220 70% 3% / .42) !important;
+}
+:root[data-theme="midnight-blue"] button[aria-pressed="true"] {
+  border-radius: 14px !important;
+  box-shadow: 0 0 0 1px hsl(var(--primary) / .25), 0 0 20px hsl(215 75% 50% / .2) !important;
+}
+:root[data-theme="midnight-blue"] input,
+:root[data-theme="midnight-blue"] select { border-radius: 12px !important; }
+
+:root[data-theme="emerald-luxury"] .bg-card,
+:root[data-theme="emerald-luxury"] article.bg-card,
+:root[data-theme="emerald-luxury"] section.bg-card {
+  border-radius: 26px !important;
+  border: 1px solid hsl(155 38% 42% / .7) !important;
+  background-image: linear-gradient(155deg, hsl(165 42% 16%), hsl(165 55% 9%)) !important;
+  box-shadow: 0 16px 36px hsl(165 65% 3% / .42), inset 0 1px 0 hsl(44 68% 75% / .12) !important;
+}
+:root[data-theme="emerald-luxury"] nav {
+  border-top: 2px solid hsl(155 38% 42% / .72) !important;
+  box-shadow: 0 -10px 30px hsl(165 65% 3% / .36) !important;
+}
+:root[data-theme="emerald-luxury"] button[aria-pressed="true"] {
+  border-radius: 18px !important;
+  box-shadow: 0 0 0 1px hsl(var(--primary) / .3), 0 7px 20px hsl(165 65% 3% / .35) !important;
+}
+:root[data-theme="emerald-luxury"] input,
+:root[data-theme="emerald-luxury"] select { border-radius: 15px !important; }
+
+:root[data-theme="classic-myanmar"] .bg-card,
+:root[data-theme="classic-myanmar"] article.bg-card,
+:root[data-theme="classic-myanmar"] section.bg-card {
+  border-radius: 5px !important;
+  border: 3px double hsl(31 40% 43% / .9) !important;
+  box-shadow: 0 6px 18px hsl(20 45% 3% / .3), inset 0 0 0 3px hsl(31 40% 43% / .08) !important;
+}
+:root[data-theme="classic-myanmar"] nav {
+  border-top: 3px double hsl(31 40% 43% / .9) !important;
+  box-shadow: 0 -6px 18px hsl(20 45% 3% / .25) !important;
+}
+:root[data-theme="classic-myanmar"] button,
+:root[data-theme="classic-myanmar"] input,
+:root[data-theme="classic-myanmar"] select { border-radius: 5px !important; }
+:root[data-theme="classic-myanmar"] h1,
+:root[data-theme="classic-myanmar"] h2 { letter-spacing: .025em; }
+
+:root[data-theme] .bg-card,
+:root[data-theme] article.bg-card,
+:root[data-theme] section.bg-card,
+:root[data-theme] nav,
+:root[data-theme] button,
+:root[data-theme] input,
+:root[data-theme] select {
+  transition: border-radius .2s ease, border-color .2s ease, box-shadow .2s ease, background-color .2s ease;
+}
+
+
+/* Screen-level visual identities: each theme changes composition and surface treatment,
+   not only the color tokens. */
+:root[data-theme="royal-gold"] .home-screen {
+  background: radial-gradient(ellipse at 50% 0%, hsl(43 60% 24% / .18), transparent 48%);
+}
+:root[data-theme="royal-gold"] .home-hero { position: relative; }
+:root[data-theme="royal-gold"] .home-hero::before,
+:root[data-theme="royal-gold"] .home-hero::after {
+  content: ""; position: absolute; left: 14%; right: 14%; height: 1px;
+  background: linear-gradient(90deg, transparent, hsl(var(--primary) / .65), transparent);
+}
+:root[data-theme="royal-gold"] .home-hero::before { top: 0; }
+:root[data-theme="royal-gold"] .home-hero::after { bottom: 0; }
+
+:root[data-theme="minimal-light"] .home-screen {
+  background: linear-gradient(180deg, hsl(42 35% 93% / .75), transparent 42%);
+}
+:root[data-theme="minimal-light"] .home-hero { text-align: left; align-items: stretch; }
+:root[data-theme="minimal-light"] .home-brand { flex-direction: row; align-items: center; text-align: left; }
+:root[data-theme="minimal-light"] .home-logo-wrap { background: hsl(42 30% 92%); }
+:root[data-theme="minimal-light"] .home-measure-card { display: flex; flex-direction: column; align-items: flex-start; }
+:root[data-theme="minimal-light"] .home-measure-card svg { margin-left: 0; }
+
+:root[data-theme="midnight-blue"] .home-screen {
+  background:
+    radial-gradient(ellipse at 15% 0%, hsl(215 75% 35% / .2), transparent 38%),
+    radial-gradient(ellipse at 100% 48%, hsl(230 75% 30% / .14), transparent 42%);
+}
+:root[data-theme="midnight-blue"] .home-hero {
+  background-image: linear-gradient(155deg, hsl(220 42% 17% / .96), hsl(220 48% 9% / .98));
+}
+:root[data-theme="midnight-blue"] .home-video-frame { transform: perspective(900px) rotateX(1.5deg); }
+
+:root[data-theme="emerald-luxury"] .home-screen {
+  background:
+    radial-gradient(ellipse at 50% 0%, hsl(155 55% 28% / .22), transparent 44%),
+    linear-gradient(180deg, hsl(165 45% 8%), transparent 72%);
+}
+:root[data-theme="emerald-luxury"] .home-hero {
+  background-image: linear-gradient(145deg, hsl(165 42% 16%), hsl(165 55% 8%));
+}
+:root[data-theme="emerald-luxury"] .home-logo-wrap { box-shadow: 0 0 0 7px hsl(var(--primary) / .06), 0 0 28px hsl(var(--primary) / .12); }
+
+:root[data-theme="classic-myanmar"] .home-screen {
+  background-image: repeating-linear-gradient(0deg, transparent 0, transparent 27px, hsl(31 40% 43% / .055) 28px);
+}
+:root[data-theme="classic-myanmar"] .home-hero { background: hsl(27 38% 15% / .58); }
+:root[data-theme="classic-myanmar"] .home-brand { padding-bottom: 1rem; border-bottom: 1px double hsl(var(--primary) / .55); }
+:root[data-theme="classic-myanmar"] .home-measure-card { background-image: linear-gradient(145deg, hsl(27 38% 18%), hsl(27 42% 12%)); }
+
+/* The floating navigation styles must win over generic theme nav decoration. */
+:root[data-theme="minimal-light"] nav[aria-label="Main navigation"] {
+  border-top: 1px solid hsl(38 22% 84%) !important;
+}
+:root[data-theme="midnight-blue"] nav[aria-label="Main navigation"],
+:root[data-theme="emerald-luxury"] nav[aria-label="Main navigation"] {
+  border-top: 1px solid hsl(var(--primary) / .32) !important;
+}
+:root[data-theme="classic-myanmar"] nav[aria-label="Main navigation"] {
+  border-top: 4px double hsl(var(--primary) / .65) !important;
+}
+
+
+/* Calculator screen composition variants */
+:root[data-theme] .calculator-screen { isolation: isolate; }
+:root[data-theme] .calculator-tabs {
+  position: sticky; top: 0; z-index: 20; padding: .55rem .1rem;
+  background: hsl(var(--background) / .94); backdrop-filter: blur(14px);
+}
+:root[data-theme] .calculator-tab { min-height: 2.8rem; white-space: nowrap; }
+:root[data-theme] .calculator-result-panel { border: 1px solid hsl(var(--primary) / .35); }
+:root[data-theme] .calculator-market-panel { position: relative; overflow: hidden; }
+:root[data-theme] .calculator-market-panel::before {
+  content: ""; position: absolute; inset: 0 auto 0 0; width: 4px;
+  background: hsl(var(--primary) / .75);
+}
+:root[data-theme="royal-gold"] .calculator-tabs { border-bottom: 1px solid hsl(var(--primary) / .22); }
+:root[data-theme="royal-gold"] .calculator-result-panel { border-radius: 1.1rem; }
+:root[data-theme="minimal-light"] .calculator-tabs { border-bottom: 1px solid hsl(38 22% 84%); }
+:root[data-theme="minimal-light"] .calculator-tab { border-radius: .45rem !important; }
+:root[data-theme="minimal-light"] .calculator-result-panel { border-radius: .55rem; box-shadow: 0 3px 12px hsl(25 25% 20% / .07); }
+:root[data-theme="minimal-light"] .calculator-market-panel::before { width: 3px; }
+:root[data-theme="midnight-blue"] .calculator-tabs { border: 1px solid hsl(215 48% 42% / .4); border-radius: 1rem; }
+:root[data-theme="midnight-blue"] .calculator-tab { border-radius: 999px !important; }
+:root[data-theme="midnight-blue"] .calculator-result-panel { border-radius: 1.4rem; background-image: linear-gradient(120deg, hsl(220 42% 18%), hsl(220 48% 10%)); }
+:root[data-theme="emerald-luxury"] .calculator-tabs { border: 1px solid hsl(155 38% 39% / .5); border-radius: 1.35rem; padding: .7rem; }
+:root[data-theme="emerald-luxury"] .calculator-tab { border-radius: 1rem !important; }
+:root[data-theme="emerald-luxury"] .calculator-result-panel { border-radius: 1.6rem; border-width: 2px; }
+:root[data-theme="classic-myanmar"] .calculator-tabs { border-block: 3px double hsl(31 40% 43% / .7); }
+:root[data-theme="classic-myanmar"] .calculator-tab { border-radius: 2px !important; border: 1px solid hsl(31 40% 43% / .35); }
+:root[data-theme="classic-myanmar"] .calculator-result-panel { border: 4px double hsl(31 40% 43% / .8); border-radius: 3px; }
+
+/* Market dashboard layouts: domestic and international quote cards get distinct visual hierarchy. */
+:root[data-theme] .market-dashboard-header { padding: .25rem 0 .8rem; }
+:root[data-theme] .market-status-panel { display: grid; gap: .55rem; }
+:root[data-theme] .market-quote-card { position: relative; overflow: hidden; }
+:root[data-theme] .market-price-grid > div { padding: .65rem; border-radius: calc(var(--radius) * .65); background: hsl(var(--muted) / .32); }
+:root[data-theme="royal-gold"] .market-dashboard-header { border-bottom: 1px solid hsl(var(--primary) / .24); }
+:root[data-theme="royal-gold"] .market-quote-domestic { border-left: 4px solid hsl(var(--primary) / .8) !important; }
+:root[data-theme="royal-gold"] .market-quote-international { border-left: 4px solid hsl(205 65% 55% / .85) !important; }
+:root[data-theme="minimal-light"] .market-dashboard-header { align-items: end; }
+:root[data-theme="minimal-light"] .market-status-panel { grid-template-columns: 1fr 1fr; align-items: center; }
+:root[data-theme="minimal-light"] .market-quote-card { display: grid; grid-template-columns: 1fr; border-radius: .55rem !important; }
+:root[data-theme="minimal-light"] .market-price-grid > div { background: hsl(42 30% 94%); border-radius: .35rem; }
+:root[data-theme="midnight-blue"] .market-dashboard-header { padding: .8rem; border: 1px solid hsl(215 48% 42% / .45); border-radius: 1.1rem; background: linear-gradient(110deg, hsl(220 42% 16%), transparent); }
+:root[data-theme="midnight-blue"] .market-status-panel { grid-template-columns: 1fr 1fr; border-radius: 1.2rem !important; }
+:root[data-theme="midnight-blue"] .market-quote-card { border-radius: 1.35rem !important; }
+:root[data-theme="midnight-blue"] .market-price-grid > div { background: linear-gradient(145deg, hsl(215 35% 22%), hsl(220 42% 13%)); border: 1px solid hsl(215 48% 42% / .3); }
+:root[data-theme="emerald-luxury"] .market-dashboard-header { padding: .8rem 1rem; border-radius: 1.4rem; background: linear-gradient(120deg, hsl(165 42% 16%), hsl(165 55% 8%)); border: 1px solid hsl(155 38% 39% / .6); }
+:root[data-theme="emerald-luxury"] .market-status-panel { border-radius: 1.5rem !important; padding: 1rem; }
+:root[data-theme="emerald-luxury"] .market-quote-card { border-radius: 1.6rem !important; padding: 1.15rem !important; }
+:root[data-theme="emerald-luxury"] .market-price-grid > div { border: 1px solid hsl(155 38% 39% / .38); background: hsl(165 55% 7% / .48); border-radius: 1rem; }
+:root[data-theme="classic-myanmar"] .market-dashboard-header { border-block: 4px double hsl(31 40% 43% / .7); padding: .8rem .3rem; }
+:root[data-theme="classic-myanmar"] .market-status-panel { border: 4px double hsl(31 40% 43% / .7) !important; border-radius: 3px !important; }
+:root[data-theme="classic-myanmar"] .market-quote-card { border: 4px double hsl(31 40% 43% / .7) !important; border-radius: 3px !important; }
+:root[data-theme="classic-myanmar"] .market-price-grid > div { border: 1px solid hsl(31 40% 43% / .35); border-radius: 2px; }
+@media (min-width: 640px) {
+  :root[data-theme="minimal-light"] .gold-market-screen > section:has(.market-quote-card) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+}

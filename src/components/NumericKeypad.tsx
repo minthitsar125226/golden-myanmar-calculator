@@ -17,7 +17,7 @@ export function NumericKeypad({ onKey, onBackspace, onClear, showDot = false }: 
           return (
             <button
               key={i}
-              onTouchStart={(e) => { e.preventDefault(); onBackspace(); }}
+              onMouseDown={(e) => e.preventDefault()}
               onClick={onBackspace}
               className="flex items-center justify-center h-12 rounded-lg bg-card gold-ring text-primary active:scale-95 transition-transform"
             >
@@ -29,7 +29,7 @@ export function NumericKeypad({ onKey, onBackspace, onClear, showDot = false }: 
           return (
             <button
               key={i}
-              onTouchStart={(e) => { e.preventDefault(); onClear(); }}
+              onMouseDown={(e) => e.preventDefault()}
               onClick={onClear}
               className="flex items-center justify-center h-12 rounded-lg bg-destructive/20 gold-ring text-destructive active:scale-95 transition-transform"
             >
@@ -40,7 +40,7 @@ export function NumericKeypad({ onKey, onBackspace, onClear, showDot = false }: 
         return (
           <button
             key={i}
-            onTouchStart={(e) => { e.preventDefault(); onKey(k); }}
+            onMouseDown={(e) => e.preventDefault()}
             onClick={() => onKey(k)}
             className="flex items-center justify-center h-12 rounded-lg bg-card gold-ring text-foreground text-lg font-mono font-semibold active:scale-95 active:bg-primary/20 transition-all"
           >

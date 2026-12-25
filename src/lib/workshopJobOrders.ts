@@ -29,8 +29,8 @@ export interface JobOrderMassSummary {
 const STATUSES: JobOrderStatus[] = ['planned', 'in-progress', 'completed', 'cancelled'];
 const MATERIALS: InventoryMaterial[] = ['gold', 'copper', 'silver'];
 export function validateJobOrder(input: Omit<WorkshopJobOrder, 'id' | 'createdAt' | 'updatedAt'>): void {
-  if (!input.title.trim()) throw new RangeError('အလုပ်အမည် ထည့်ပါ။');
-  if (!input.productType.trim()) throw new RangeError('ပစ္စည်းအမျိုးအစား ထည့်ပါ။');
+  if (typeof input.title !== 'string' || !input.title.trim()) throw new RangeError('အလုပ်အမည် ထည့်ပါ။');
+  if (typeof input.productType !== 'string' || !input.productType.trim()) throw new RangeError('ပစ္စည်းအမျိုးအစား ထည့်ပါ။');
   if (!STATUSES.includes(input.status)) throw new RangeError('အလုပ်အခြေအနေ မမှန်ပါ။');
   if (input.status === 'completed' && input.finishedWeightGrams === null) throw new RangeError('ပြီးစီးပစ္စည်းအလေးချိန် ထည့်ပါ။');
   if (input.finishedWeightGrams !== null &&
@@ -70,19 +70,23 @@ export function parseJobOrders(raw: string | null): WorkshopJobOrder[] {
   try {
     const value: unknown = JSON.parse(raw);
     if (!Array.isArray(value)) return [];
+    const seenIds = new Set<string>();
     return value.filter((item): item is WorkshopJobOrder => {
-      if (!item || typeof item !== 'object') return false;
+      if (!item || typeof item !== 'object' || Array.isArray(item)) return false;
       const row = item as Partial<WorkshopJobOrder>;
-      return typeof row.id === 'string' && !!row.id &&
-        typeof row.createdAt === 'string' && Number.isFinite(Date.parse(row.createdAt)) &&
-        typeof row.updatedAt === 'string' && Number.isFinite(Date.parse(row.updatedAt)) &&
-        typeof row.title === 'string' && !!row.title.trim() &&
-        typeof row.productType === 'string' && !!row.productType.trim() &&
-        typeof row.customerReference === 'string' && typeof row.notes === 'string' &&
-        STATUSES.includes(row.status as JobOrderStatus) &&
-        (row.status !== 'completed' || row.finishedWeightGrams !== null) &&
-        (row.finishedWeightGrams === null ||
-          (typeof row.finishedWeightGrams === 'number' && Number.isFinite(row.finishedWeightGrams) && row.finishedWeightGrams > 0));
+      if (typeof row.id !== 'string' || !row.id.trim() ||
+          typeof row.createdAt !== 'string' || !Number.isFinite(Date.parse(row.createdAt)) ||
+          typeof row.updatedAt !== 'string' || !Number.isFinite(Date.parse(row.updatedAt))) return false;
+      try {
+        validateJobOrder({
+          title: row.title as string, productType: row.productType as string,
+          customerReference: row.customerReference as string, status: row.status as JobOrderStatus,
+          finishedWeightGrams: row.finishedWeightGrams as number | null, notes: row.notes as string,
+        });
+        if (seenIds.has(row.id)) return false;
+        seenIds.add(row.id);
+        return true;
+      } catch { return false; }
     });
   } catch { return []; }
 }

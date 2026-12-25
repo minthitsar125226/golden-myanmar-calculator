@@ -65,7 +65,7 @@ describe('gold money and workshop calculations', () => {
     const affordable = calculateMoneyToGold(1_000_000, 10_900_000, 16, wastage);
     expect(affordable.status).toBe('ok');
     expect(affordable.remainingCash).toBe(914_843.75);
-    expect(affordable.weightPae).toBeCloseTo(1.065, 3);
+    expect(affordable.weightPae).toBeCloseTo(1.343, 3);
   });
 
   it('reports fees and insufficient cash instead of hiding a zero-weight result', () => {

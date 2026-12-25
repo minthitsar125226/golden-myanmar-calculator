@@ -139,8 +139,8 @@ function GoldPricePanel(props: GoldPricePanelProps) {
         </div>
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <button type="button" onClick={() => onSideChange('buy')} aria-pressed={side === 'buy'} className={`rounded-lg border p-2 text-xs ${side === 'buy' ? 'border-emerald-500 bg-emerald-500/10 text-emerald-500' : 'border-border text-muted-foreground'}`}>တွက်ရန် အဝယ်ဈေး</button>
-        <button type="button" onClick={() => onSideChange('sell')} aria-pressed={side === 'sell'} className={`rounded-lg border p-2 text-xs ${side === 'sell' ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground'}`}>တွက်ရန် အရောင်းဈေး</button>
+        <button type="button" onClick={() => onSideChange('buy')} aria-pressed={side === 'buy'} className={`rounded-lg border p-2 text-xs ${side === 'buy' ? 'border-emerald-500 bg-emerald-500/10 text-emerald-500' : 'border-border text-muted-foreground'}`}>ဆိုင်က ရွှေဝယ်ဈေး</button>
+        <button type="button" onClick={() => onSideChange('sell')} aria-pressed={side === 'sell'} className={`rounded-lg border p-2 text-xs ${side === 'sell' ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground'}`}>ဆိုင်က ရွှေရောင်းဈေး</button>
       </div>
       <div className="flex gap-2">
         <button type="button" onClick={() => onModeChange('market')} aria-pressed={mode === 'market'} className={`flex-1 rounded-lg p-2 text-xs ${mode === 'market' ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>ဈေးကွက် ရည်ညွှန်းဈေး</button>
@@ -155,6 +155,7 @@ function GoldPricePanel(props: GoldPricePanelProps) {
       )}
       <div className="text-xs text-muted-foreground space-y-1">
         <p>အသုံးပြုမည့်ဈေး — <strong className="text-foreground">{active ? formatMMK(Number(active)) + ' ကျပ်' : 'မရရှိသေးပါ'}</strong></p>
+        <p>{side === 'buy' ? 'ဆိုင်က သင့်ထံမှ ရွှေဝယ်ယူမည့်ဈေးကို အသုံးပြုနေသည်။' : 'ဆိုင်က သင့်အား ရွှေရောင်းချမည့်ဈေးကို အသုံးပြုနေသည်။'}</p>
         {mode === 'market' && latestQuote && <p>နောက်ဆုံးရင်းမြစ်ဈေးအချိန် — {new Date(latestQuote.quote.recorded_at).toLocaleString('my-MM')} · {latestQuote.quote.source || 'SetLive'} · {isFreshGoldQuote(latestQuote) ? 'လတ်ဆတ်' : 'ဈေးဟောင်း/တွက်ချက်ရာတွင် အသုံးမပြု'}</p>}
         {estimated && <p className="text-amber-500">၁၆ ပဲရည် အခြေခံဈေးမှ {purity} ပဲရည်အတွက် အချိုးကျတွက်ထားသောဈေးဖြစ်သည်။</p>}
         {mode === 'market' && !selectedQuote && <p>လက်ရှိအသုံးပြုနိုင်သော ၁၆ ပဲရည် ရည်ညွှန်းဈေး မရရှိသေးပါ။ နောက်ဆုံးရင်းမြစ်ဈေးသည် ၆ နာရီကျော်ပါက တွက်ချက်မှုတွင် မသုံးပါ။ ကိုယ်တိုင်ဈေးထည့်နိုင်ပါသည်။</p>}
@@ -233,7 +234,7 @@ export function CalculatorScreen() {
   const [quoteLoading, setQuoteLoading] = useState(false);
   const [quoteError, setQuoteError] = useState('');
   const [priceMode, setPriceMode] = useState<'market' | 'manual'>('market');
-  const [priceSide, setPriceSide] = useState<'buy' | 'sell'>('sell');
+  const [priceSide, setPriceSide] = useState<'buy' | 'sell'>('buy');
   // Manual prices are always entered as a 16-pae base; all other grades derive from it.
   const [manualBuyPrice, setManualBuyPrice] = useState('');
   const [manualSellPrice, setManualSellPrice] = useState('');
@@ -376,7 +377,7 @@ export function CalculatorScreen() {
         {SUB_MENUS.map((m) => (
           <button
             key={m.id}
-            onClick={() => setSubMenu(m.id)}
+            onClick={() => { setSubMenu(m.id); if (m.id === 'goldToMoney') setPriceSide('buy'); else if (m.id === 'moneyToGold') setPriceSide('sell'); }}
             className={`calculator-tab flex-shrink-0 py-2 px-3 text-xs font-medium rounded-xl transition-all ${
               subMenu === m.id
                 ? 'bg-primary text-primary-foreground shadow-lg'

@@ -269,7 +269,7 @@ export function CalculatorScreen() {
         ? payload.data
         : (payload.data?.gold || payload.data?.data || []);
       const validRows = rows.filter(isStructurallyValidGoldQuote);
-      const baseQuote = validRows.find(item => item.series.code.toLowerCase() === '16peye');
+      const baseQuote = getLatest16PaeQuote(validRows);
       if (!baseQuote) throw new Error('၁၆ ပဲရည် အခြေခံဈေး မရရှိသေးပါ။');
       setMarketQuotes(validRows);
       try { localStorage.setItem(GOLD_MARKET_CACHE_KEY, JSON.stringify(validRows)); } catch { /* optional local cache */ }

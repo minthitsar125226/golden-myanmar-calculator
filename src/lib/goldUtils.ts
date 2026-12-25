@@ -172,10 +172,15 @@ export function calculateCashToGold(
   const wastageFee = useWaste ? wastageYway * (currentKyatPrice / 128) : 0;
   const laborCost = useLabor ? laborFee : 0;
   const remainingCash = cashAmount - wastageFee - laborCost;
-  const status = remainingCash > 0 ? 'ok' : 'insufficient';
+  // Weight is represented to 0.1 point. Round DOWN so the quoted metal
+  // value can never exceed the cash left after fees.
+  const affordablePoints = remainingCash > 0
+    ? Math.floor((remainingCash / pricePerPoint + 1e-9) * 10) / 10
+    : 0;
+  const weight = affordablePoints > 0 ? fromTotalPoints(affordablePoints) : emptyWeight();
+  const status = affordablePoints > 0 ? 'ok' : 'insufficient';
   return {
-    weight: remainingCash > 0 ? fromTotalPoints(remainingCash / pricePerPoint) : emptyWeight(),
-    status, wastageFee, laborFee: laborCost, remainingCash,
+    weight, status, wastageFee, laborFee: laborCost, remainingCash,
   };
 }
 

@@ -78,6 +78,15 @@ describe('gold money and workshop calculations', () => {
     expect(affordable.weightPae).toBeCloseTo(1.343, 3);
   });
 
+  it('rounds affordable gold weight down so its value never exceeds remaining cash', () => {
+    // At this price each point costs 10,000 MMK; 10,600 MMK buys 1.06
+    // points, so the 0.1-point display precision must return 1.0, not 1.1.
+    const result = calculateCashToGold(10_600, 12_800_000, 0, 0, 16, false, false);
+    expect(result.status).toBe('ok');
+    expect(toTotalPoints(result.weight)).toBe(1);
+    expect(toTotalPoints(result.weight) * (12_800_000 / 1280)).toBeLessThanOrEqual(result.remainingCash);
+  });
+
   it('reports fees and insufficient cash instead of hiding a zero-weight result', () => {
     const result = calculateCashToGold(50_000, 10_900_000, 1, 30_000, 16, true, true);
     expect(result).toMatchObject({

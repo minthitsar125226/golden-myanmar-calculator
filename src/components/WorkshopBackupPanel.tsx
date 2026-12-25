@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Download, FileJson, ShieldCheck } from 'lucide-react';
 import { parseAlloyTrials, ALLOY_TRIALS_STORAGE_KEY } from '@/lib/alloyTrialDatabase';
 import { parseInventoryTransactions, WORKSHOP_INVENTORY_STORAGE_KEY } from '@/lib/workshopInventory';
-import { parseJobOrders, WORKSHOP_JOB_ORDERS_STORAGE_KEY } from '@/lib/workshopJobOrders';
+import { parseJobOrders, WORKSHOP_JOB_ORDERS_STORAGE_KEY } from '@/lib/workshopJobOrders';\nimport { parseGoldRecoveryTrials, GOLD_RECOVERY_TRIALS_STORAGE_KEY } from '@/lib/goldRecoveryTrialDatabase';
 import {
   createWorkshopBackup, downloadWorkshopBackup, parseWorkshopBackup,
   restoreWorkshopBackup, type WorkshopBackup,
@@ -22,6 +22,7 @@ export function WorkshopBackupPanel() {
         parseInventoryTransactions(readStored(WORKSHOP_INVENTORY_STORAGE_KEY)),
         new Date(),
         parseJobOrders(readStored(WORKSHOP_JOB_ORDERS_STORAGE_KEY)),
+        parseGoldRecoveryTrials(readStored(GOLD_RECOVERY_TRIALS_STORAGE_KEY)),
       );
       downloadWorkshopBackup(backup);
       setMessage('Backup ဖိုင် ထုတ်ယူပြီးပါပြီ။ ဖုန်းအပြင်ဘက် လုံခြုံသောနေရာတွင် သိမ်းထားပါ။');
@@ -46,7 +47,7 @@ export function WorkshopBackupPanel() {
   const restore = () => {
     if (!pending) return;
     const confirmed = window.confirm(
-      `လက်ရှိ အလုပ်ရုံမှတ်တမ်းများကို အစားထိုးမည်။\\nစမ်းသပ်မှတ်တမ်း: ${pending.alloyTrials.length} ခု\\nကုန်ကြမ်းစာရင်း: ${pending.inventoryTransactions.length} ခု\\nအလုပ်အမိန့်: ${pending.jobOrders.length} ခု\\nဆက်လုပ်မလား?`,
+      `လက်ရှိ အလုပ်ရုံမှတ်တမ်းများကို အစားထိုးမည်။\\nစမ်းသပ်မှတ်တမ်း: ${pending.alloyTrials.length} ခု\\nကုန်ကြမ်းစာရင်း: ${pending.inventoryTransactions.length} ခု\\nအလုပ်အမိန့်: ${pending.jobOrders.length} ခု\\nအခေါက်ချွတ်စမ်းသပ်မှု: ${pending.recoveryTrials.length} ခု\\nဆက်လုပ်မလား?`,
     );
     if (!confirmed) return;
     try {
@@ -71,7 +72,7 @@ export function WorkshopBackupPanel() {
     {pending && <div className="space-y-2 rounded-lg border border-primary/30 bg-primary/5 p-3">
       <p className="text-xs font-semibold">Restore လုပ်မည့် Backup</p>
       <p className="text-xs text-muted-foreground">ထုတ်ယူခဲ့သည့်ရက် — {new Date(pending.exportedAt).toLocaleString('my-MM')}</p>
-      <div className="grid grid-cols-2 gap-2 text-xs"><p>သတ္တုစပ်မှတ်တမ်း — <strong>{pending.alloyTrials.length} ခု</strong></p><p>ကုန်ကြမ်းစာရင်း — <strong>{pending.inventoryTransactions.length} ခု</strong></p><p>အလုပ်အမိန့် — <strong>{pending.jobOrders.length} ခု</strong></p></div>
+      <div className="grid grid-cols-2 gap-2 text-xs"><p>သတ္တုစပ်မှတ်တမ်း — <strong>{pending.alloyTrials.length} ခု</strong></p><p>ကုန်ကြမ်းစာရင်း — <strong>{pending.inventoryTransactions.length} ခု</strong></p><p>အလုပ်အမိန့် — <strong>{pending.jobOrders.length} ခု</strong></p><p>အခေါက်ချွတ်စမ်းသပ်မှု — <strong>{pending.recoveryTrials.length} ခု</strong></p></div>
       <p className="text-[10px] text-amber-600">Restore သည် လက်ရှိမှတ်တမ်းအားလုံးကို Backup ဖိုင်ထဲရှိဒေတာဖြင့် အစားထိုးမည်။ ပေါင်းစပ်ခြင်းမဟုတ်ပါ။</p>
       <button type="button" onClick={restore} className="w-full rounded-lg bg-primary p-2.5 text-xs font-semibold text-primary-foreground">အတည်ပြုပြီး Restore လုပ်မည်</button>
       <button type="button" onClick={()=>setPending(null)} className="w-full rounded-lg bg-muted p-2.5 text-xs">မလုပ်တော့ပါ</button>

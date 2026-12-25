@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isFreshBiquote, isValidFxPayload, isValidGoldQuote } from './FinancialMarketScreen';
+import { isFreshBiquote, isValidFxPayload, isValidGoldQuote, normalizeDecimalInput } from './FinancialMarketScreen';
 
 const NOW = Date.parse('2026-12-25T12:00:00.000Z');
 function tick(overrides: Record<string, unknown> = {}) {
@@ -93,5 +93,20 @@ describe('financial feed payload validation', () => {
     expect(isValidGoldQuote(goldQuote({ quote: { recorded_at: new Date(NOW + 60_000).toISOString(), buy: '4300', sell: '4301' } }), NOW)).toBe(false);
     expect(isValidGoldQuote(goldQuote({ quote: { recorded_at: new Date(NOW - 30_000).toISOString(), buy: 'NaN', sell: '4301' } }), NOW)).toBe(false);
     expect(isValidGoldQuote(goldQuote({ quote: { recorded_at: new Date(NOW - 30_000).toISOString(), buy: '4302', sell: '4301' } }), NOW)).toBe(false);
+  });
+});
+
+describe('normalizeDecimalInput', () => {
+  it('removes non-numeric characters', () => {
+    expect(normalizeDecimalInput('MMK 12a3')).toBe('123');
+  });
+
+  it('preserves a single decimal separator', () => {
+    expect(normalizeDecimalInput('12.34')).toBe('12.34');
+    expect(normalizeDecimalInput('.75')).toBe('.75');
+  });
+
+  it('collapses additional decimal separators without losing digits', () => {
+    expect(normalizeDecimalInput('1.2.3.4')).toBe('1.234');
   });
 });

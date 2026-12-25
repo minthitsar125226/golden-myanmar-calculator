@@ -589,7 +589,7 @@ export function CalculatorScreen() {
               <p className="text-2xl font-bold text-primary font-mono">{formatWeight(diff)}</p>
               <p className={`text-sm font-bold ${
                 diff.status === 'ပြန်ကျန်' ? 'text-green-500' :
-                diff.status === 'လိုအပ်' ? 'text-destructive' : 'text-foreground'
+                diff.status === 'ထပ်ပေးရန်' ? 'text-destructive' : 'text-foreground'
               }`}>
                 {diff.status === 'ကိုက်ညီ' ? '✅ ကိုက်ညီပါသည်' : diff.status === 'ထပ်ပေးရန်' ? '⚠️ ထပ်ပေးရန် ရွှေလိုပါသည်' : 'ရွှေ ပြန်ကျန်ပါသည်'}
               </p>
@@ -639,13 +639,13 @@ export function CalculatorScreen() {
               <NumberInput value={waxWeight} onChange={setWaxWeight} label="ဖယောင်းအလေးချိန် (Gram)" placeholder="5" />
               <div>
                 <label className="text-[10px] uppercase tracking-widest text-primary/60 font-medium">ပဲရည်</label>
-                <select value={waxPaeYe} onChange={(e) => setWaxPaeYe(e.target.value)}
+                <select value={waxPaeYe} onChange={(e) => { const selected = e.target.value; setWaxPaeYe(selected); const suggestedFactors: Record<string, string> = { '12': '13.5', '13': '14.0', '14': '14.5', '14.2': '14.6', '15': '15.0', '15.2': '15.2', '16': '15.8' }; setWaxFactor(suggestedFactors[selected] ?? ''); }}
                   className="w-full bg-input gold-ring rounded-lg p-3 text-foreground font-mono outline-none mt-1">
                   {[12, 13, 14, 14.2, 15, 15.2, 16].map(v => <option key={v} value={v}>{v} ပဲရည်</option>)}
                 </select>
               </div>
-              <NumberInput value={waxFactor} onChange={setWaxFactor} label="ဆိုင်သတ်မှတ် Factor (ရွှေဂရမ် / ဖယောင်းဂရမ်)" placeholder="14.5" />
-              <p className="text-xs text-muted-foreground">ပဲရည်အလိုက် factor ကို ကိုယ့်ဆိုင်ရဲ့ စမ်းသပ်/မှတ်တမ်းတင်ထားတဲ့ အချိုးအစားအတိုင်း ကိုယ်တိုင်ပြင်ပါ။</p>
+              <NumberInput value={waxFactor} onChange={setWaxFactor} label="အကြံပြု Factor (ကိုယ်တိုင်အတည်ပြုပြင်ရန်) · ရွှေဂရမ် / ဖယောင်းဂရမ်" placeholder="14.5" />
+              <p className="text-xs text-muted-foreground">ပဲရည်ရွေးချယ်လျှင် ဥပမာ factor တစ်ခုကို အလိုအလျောက် ဖြည့်ပေးသည်။ အဲဒီတန်ဖိုးသည် စံနှုန်းမဟုတ်ပါ—ကိုယ့်ဆိုင်၏ စမ်းသပ်/မှတ်တမ်းတင်ထားသော factor ဖြင့် ပြန်အတည်ပြုပြင်ပါ။</p>
             </div>
             {baseGrams !== null && sprueGrams !== null && (
               <ResultBox title="ရွှေချိန် ခန့်မှန်းချက်">

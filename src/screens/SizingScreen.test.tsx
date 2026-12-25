@@ -3,9 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { SizingScreen } from './SizingScreen';
 
 describe('SizingScreen measurement integration', () => {
-  it('keeps the camera scanner available as the primary ring measurement method', () => {
+  it('uses manual sizing inputs and does not render the removed camera scanner', () => {
     render(<SizingScreen />);
-    expect(screen.getByText(/Marker မလိုသော Ring Scanner/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/အတွင်းအချင်း.*mm/)).toBeInTheDocument();
+    expect(screen.queryByText(/Marker မလိုသော Ring Scanner/)).not.toBeInTheDocument();
   });
 
   it('converts a metric ring diameter and shows the nearest US size', () => {

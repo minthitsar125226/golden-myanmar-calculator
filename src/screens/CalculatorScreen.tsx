@@ -639,7 +639,7 @@ export function CalculatorScreen() {
               <NumberInput value={waxWeight} onChange={setWaxWeight} label="ဖယောင်းအလေးချိန် (Gram)" placeholder="5" />
               <div>
                 <label className="text-[10px] uppercase tracking-widest text-primary/60 font-medium">ပဲရည်</label>
-                <select value={waxPaeYe} onChange={(e) => { const selected = e.target.value; setWaxPaeYe(selected); const suggestedFactors: Record<string, string> = { '12': '13.5', '13': '14.0', '14': '14.5', '14.2': '14.6', '15': '15.0', '15.2': '15.2', '16': '15.8' }; setWaxFactor(suggestedFactors[selected] ?? ''); }}
+                <select value={waxPaeYe} onChange={(e) => { const selected = e.target.value; setWaxPaeYe(selected); const suggestedFactors: Record<string, string> = { '12': '13.5', '13': '14.0', '14': '14.5', '14.2': '14.6', '15': '15.0', '15.2': '15.2', '16': '15.8' }; const previousSuggestion = suggestedFactors[waxPaeYe] ?? ''; const nextSuggestion = suggestedFactors[selected] ?? ''; if (!waxFactor || waxFactor === previousSuggestion) setWaxFactor(nextSuggestion); }}
                   className="w-full bg-input gold-ring rounded-lg p-3 text-foreground font-mono outline-none mt-1">
                   {[12, 13, 14, 14.2, 15, 15.2, 16].map(v => <option key={v} value={v}>{v} ပဲရည်</option>)}
                 </select>

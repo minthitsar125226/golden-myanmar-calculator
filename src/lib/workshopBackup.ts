@@ -6,7 +6,11 @@ import {
   parseInventoryTransactions, validateInventoryTransaction,
   WORKSHOP_INVENTORY_STORAGE_KEY, type InventoryTransaction,
 } from './workshopInventory';
-import {\n  calculateObservedRecoveryRate,\n  type GoldRecoveryTrial,\n  GOLD_RECOVERY_TRIALS_STORAGE_KEY,\n} from './goldRecoveryTrialDatabase';
+import {
+  calculateObservedRecoveryRate,
+  type GoldRecoveryTrial,
+  GOLD_RECOVERY_TRIALS_STORAGE_KEY,
+} from './goldRecoveryTrialDatabase';
 import { parseJobOrders, WORKSHOP_JOB_ORDERS_STORAGE_KEY, type WorkshopJobOrder } from './workshopJobOrders';
 
 export const WORKSHOP_BACKUP_VERSION = 3 as const;

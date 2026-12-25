@@ -36,12 +36,25 @@ const GOLD_MARKET_API_URL = import.meta.env.VITE_GOLD_MARKET_API_URL || 'https:/
 const GOLD_MARKET_CACHE_KEY = 'gold-market-quotes-v1';
 const MAX_GOLD_QUOTE_AGE_MS = 6 * 60 * 60 * 1000;
 
+function isStructurallyValidGoldQuote(value: unknown): value is GoldMarketQuote {
+  if (!value || typeof value !== 'object') return false;
+  const quote = value as Partial<GoldMarketQuote>;
+  const buy = Number(quote.quote?.buy), sell = Number(quote.quote?.sell);
+  return typeof quote.series?.code === 'string' &&
+    quote.series.code.length > 0 &&
+    quote.series.quote_currency === 'MMK' &&
+    typeof quote.quote?.recorded_at === 'string' &&
+    Number.isFinite(Date.parse(quote.quote.recorded_at)) &&
+    Number.isFinite(buy) && buy > 0 &&
+    Number.isFinite(sell) && sell >= buy;
+}
+
 function readCachedGoldQuotes(): GoldMarketQuote[] {
   try {
     const raw = localStorage.getItem(GOLD_MARKET_CACHE_KEY);
     if (!raw) return [];
     const rows = JSON.parse(raw) as unknown;
-    return Array.isArray(rows) ? rows as GoldMarketQuote[] : [];
+    return Array.isArray(rows) ? rows.filter(isStructurallyValidGoldQuote) : [];
   } catch {
     return [];
   }
@@ -254,7 +267,7 @@ export function CalculatorScreen() {
       const rows = Array.isArray(payload.data)
         ? payload.data
         : (payload.data?.gold || payload.data?.data || []);
-      const validRows = rows.filter(item => item?.series?.code && item.series.quote_currency === 'MMK' && Number.isFinite(Number(item.quote?.buy)) && Number(item.quote.buy) > 0 && Number.isFinite(Number(item.quote?.sell)) && Number(item.quote.sell) >= Number(item.quote.buy));
+      const validRows = rows.filter(isStructurallyValidGoldQuote);
       const baseQuote = validRows.find(item => item.series.code.toLowerCase() === '16peye');
       if (!baseQuote) throw new Error('၁၆ ပဲရည် အခြေခံဈေး မရရှိသေးပါ။');
       setMarketQuotes(validRows);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  UNITS, addWeights, calculateCashToGold, calculateMoneyToGold, calculateGoldToMoney, calculateGoldDifference, cashToGold, fromGrams,
+  UNITS, addWeights, calculateCashToGold, calculateMoneyToGold, calculateGoldToMoney, calculateGoldDifference, calculateRatiPrice, cashToGold, fromGrams,
   fromTotalPoints, gemToGoldUnits, goldToMoney, normalizeWeight, formatMassWithMyanmar,
   subtractWeights, toGrams, toTotalPoints, waxToGold, waxToGoldWithFactor, weightPerInch,
   type GoldWeight,
@@ -117,6 +117,14 @@ describe('gold money and workshop calculations', () => {
     expect(calculateGoldDifference(onePae, onePae, { ...zero, point: 1 }).status).toBe('ထပ်ပေးရန်');
     expect(calculateGoldDifference(onePae, { ...onePae, point: 0 }, { ...zero, point: 0 }).status).toBe('ကိုက်ညီ');
     expect(calculateGoldDifference(onePae, sevenYway, zero).status).toBe('ပြန်ကျန်');
+  });
+
+  it('rounds ratti totals to exactly two decimal places', () => {
+    expect(calculateRatiPrice(1.234, 15_000, 1.5)).toEqual({
+      ratiTotal: 1.85,
+      totalPrice: 27_750,
+    });
+    expect(calculateRatiPrice(0.333, 12_000, 1.5).ratiTotal).toBe(0.5);
   });
 
   it('calculates per-inch totals from kyat, pae, yway and point units', () => {

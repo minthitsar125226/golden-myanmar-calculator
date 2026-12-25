@@ -59,6 +59,12 @@ describe('workshop backup and restore', () => {
     const backup = createWorkshopBackup([trial], [{ ...inventory, jobOrderId: 'missing-job' }]);
     expect(() => parseWorkshopBackup(serializeWorkshopBackup(backup))).toThrow(/မရှိတော့သော Job Order/);
   });
+  it('rejects duplicate IDs and invalid datasets before touching storage', () => {
+    const storage = memoryStorage({ 'goldsmith-alloy-trials-v1': '[{"kept":true}]' });
+    const backup = createWorkshopBackup([trial, { ...trial, name: 'duplicate id' }], [inventory]);
+    expect(() => restoreWorkshopBackup(storage, backup)).toThrow(/သတ္တုစပ်/);
+    expect(storage.getItem('goldsmith-alloy-trials-v1')).toBe('[{"kept":true}]');
+  });
   it('restores both datasets into their original storage keys', () => {
     const storage = memoryStorage();
     const backup = createWorkshopBackup([trial], [inventory]);

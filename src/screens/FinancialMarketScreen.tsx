@@ -18,9 +18,10 @@ type GlobalMarketQuote = { symbol: string; label: string; tick: BiquoteTick | nu
 export function isFreshBiquote(tick: BiquoteTick | null, now = Date.now()): boolean {
   if (!tick || tick.stale || tick.marketState !== 'open') return false;
   const timestamp = Date.parse(tick.timestamp || '');
-  const ageSeconds = tick.quoteAgeSeconds ?? ((now - timestamp) / 1000);
-  return Number.isFinite(timestamp) && timestamp <= now &&
-    Number.isFinite(ageSeconds) && ageSeconds >= 0 && ageSeconds <= 300;
+  const timestampAgeSeconds = (now - timestamp) / 1000;
+  const reportedAgeSeconds = tick.quoteAgeSeconds;
+  return Number.isFinite(timestamp) && timestampAgeSeconds >= 0 && timestampAgeSeconds <= 300 &&
+    (reportedAgeSeconds === undefined || (Number.isFinite(reportedAgeSeconds) && reportedAgeSeconds >= 0 && reportedAgeSeconds <= 300));
 }
 const BIQUOTE_SYMBOLS = [
   { symbol: 'XAGUSD', label: 'Silver · XAG/USD' },

@@ -220,7 +220,7 @@ export function gemToGoldUnits(carat: number, gramStandard: GramStandard = 'old'
   return { ...fromTotalPoints((grams / gramsPerKyat) * 1280), grams, ratti: null };
 }
 
-/** Wax factors are shop/process-specific. Unknown purity is rejected, never guessed. */
+/** Legacy lookup: factors are illustrative shop/process estimates, not a verified Myanmar-wide standard. Prefer waxToGoldWithFactor for user-configured shop factors. */
 const WAX_FACTORS: Readonly<Record<number, number>> = {
   12: 13.5, 13: 14.0, 14: 14.5, 14.2: 14.6, 15: 15.0, 15.2: 15.2, 16: 15.8,
 };
@@ -228,6 +228,13 @@ export function waxToGold(waxWeight: number, paeYe: number): number {
   assertNonNegative('waxWeight', waxWeight);
   const factor = WAX_FACTORS[paeYe];
   if (factor === undefined) throw new RangeError('Unsupported purity: configure a verified wax factor');
+  return waxToGoldWithFactor(waxWeight, factor);
+}
+
+/** Calculate wax mass using a factor configured/verified by the individual shop. */
+export function waxToGoldWithFactor(waxWeight: number, factor: number): number {
+  assertNonNegative('waxWeight', waxWeight);
+  assertPositive('waxFactor', factor);
   return waxWeight * factor;
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isFreshBiquote, isValidFxPayload, isValidGoldQuote, normalizeDecimalInput } from './FinancialMarketScreen';
+import { getBiquoteAgeSeconds, isFreshBiquote, isValidFxPayload, isValidGoldQuote, normalizeDecimalInput } from './FinancialMarketScreen';
 
 const NOW = Date.parse('2026-12-25T12:00:00.000Z');
 function tick(overrides: Record<string, unknown> = {}) {
@@ -108,5 +108,29 @@ describe('normalizeDecimalInput', () => {
 
   it('collapses additional decimal separators without losing digits', () => {
     expect(normalizeDecimalInput('1.2.3.4')).toBe('1.234');
+  });
+});
+
+describe('getBiquoteAgeSeconds', () => {
+  const now = Date.parse('2026-12-26T12:00:00.000Z');
+
+  it('uses provider age when it is valid and non-negative', () => {
+    expect(getBiquoteAgeSeconds({
+      symbol: 'XAUUSD', bid: 1, ask: 2,
+      timestamp: new Date(now - 10_000).toISOString(),
+      quoteAgeSeconds: 7,
+    }, now)).toBe(7);
+  });
+
+  it('returns unknown for future timestamps or negative provider ages', () => {
+    expect(getBiquoteAgeSeconds({
+      symbol: 'XAUUSD', bid: 1, ask: 2,
+      timestamp: new Date(now + 1_000).toISOString(),
+    }, now)).toBeNull();
+    expect(getBiquoteAgeSeconds({
+      symbol: 'XAUUSD', bid: 1, ask: 2,
+      timestamp: new Date(now - 1_000).toISOString(),
+      quoteAgeSeconds: -1,
+    }, now)).toBeNull();
   });
 });

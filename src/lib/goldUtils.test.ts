@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   UNITS, addWeights, calculateCashToGold, calculateMoneyToGold, calculateGoldToMoney, calculateGoldDifference, cashToGold, fromGrams,
   fromTotalPoints, gemToGoldUnits, goldToMoney, normalizeWeight, formatMassWithMyanmar,
-  subtractWeights, toGrams, toTotalPoints, waxToGold, weightPerInch,
+  subtractWeights, toGrams, toTotalPoints, waxToGold, waxToGoldWithFactor, weightPerInch,
   type GoldWeight,
 } from './goldUtils';
 
@@ -140,8 +140,11 @@ describe('metric conversion and shop-specific estimates', () => {
     expect(toGrams(weight, 'old')).toBeCloseTo(1, 2);
   });
 
-  it('rejects unknown wax factors instead of silently defaulting', () => {
+  it('keeps legacy wax lookup labeled as estimates and supports shop-configured factors', () => {
     expect(waxToGold(5, 14)).toBe(72.5);
     expect(() => waxToGold(5, 11)).toThrow(RangeError);
+    expect(waxToGoldWithFactor(5, 14.2)).toBe(71);
+    expect(() => waxToGoldWithFactor(5, 0)).toThrow(RangeError);
+    expect(() => waxToGoldWithFactor(-1, 14.2)).toThrow(RangeError);
   });
 });

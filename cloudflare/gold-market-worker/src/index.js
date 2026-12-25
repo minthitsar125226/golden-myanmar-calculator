@@ -262,14 +262,16 @@ export default {
           const buyChange = item?.quote?.buy_change;
           const sellChange = item?.quote?.sell_change;
           const validChange = (value) => value == null || (value !== "" && Number.isFinite(Number(value)));
-          return item?.series?.kind === "currency" &&
+          const valid = item?.series?.kind === "currency" &&
             /^[A-Z]{3}$/.test(code) &&
             item?.series?.quote_currency === "MMK" &&
             Number.isFinite(recordedAt) && recordedAt <= now &&
             Number.isFinite(buy) && buy > 0 &&
             Number.isFinite(sell) && sell >= buy &&
-            validChange(buyChange) && validChange(sellChange) &&
-            !seenCurrencyCodes.has(code) && (seenCurrencyCodes.add(code), true);
+            validChange(buyChange) && validChange(sellChange);
+          if (!valid || seenCurrencyCodes.has(code)) return false;
+          seenCurrencyCodes.add(code);
+          return true;
         }).map((item) => ({
           code: String(item.series.code).toUpperCase(),
           name: item.series.name?.my || item.series.name?.en || String(item.series.code).toUpperCase(),

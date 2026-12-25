@@ -29,17 +29,25 @@ describe('CalculatorScreen purity pricing', () => {
 });
 
 describe('CalculatorScreen numeric input focus', () => {
-  it('shows the timestamp of an old market quote but never uses it as a current price', async () => {
-    const oldTimestamp = '2026-12-15T10:10:00.000Z';
+  it('never falls back to an older fresh quote when the newest quote is marked stale', async () => {
+    const olderFreshTimestamp = new Date(Date.now() - 60_000).toISOString();
+    const newestStaleTimestamp = new Date().toISOString();
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({
         result: 1,
-        data: [{
-          series: { kind: 'myanmar_gold', code: '16peye', quote_currency: 'MMK' },
-          quote: { recorded_at: oldTimestamp, buy: '10410000', sell: '10510000', source: 'SetLive' },
-          stale: false,
-        }],
+        data: [
+          {
+            series: { kind: 'myanmar_gold', code: '16peye', quote_currency: 'MMK' },
+            quote: { recorded_at: olderFreshTimestamp, buy: '10410000', sell: '10510000', source: 'SetLive' },
+            stale: false,
+          },
+          {
+            series: { kind: 'myanmar_gold', code: '16peye', quote_currency: 'MMK' },
+            quote: { recorded_at: newestStaleTimestamp, buy: '10810000', sell: '10910000', source: 'SetLive' },
+            stale: true,
+          },
+        ],
       }),
     }));
     render(<CalculatorScreen />);

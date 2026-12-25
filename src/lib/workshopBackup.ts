@@ -30,32 +30,15 @@ function validDate(value: string): boolean {
   return Number.isFinite(Date.parse(value));
 }
 function validateTrial(value: unknown): value is AlloyTrial {
-  if (!isRecord(value)) return false;
-  const trial = value as unknown as AlloyTrial;
-  if (typeof trial.id !== 'string' || !trial.id || typeof trial.createdAt !== 'string' || !validDate(trial.createdAt)) return false;
-  if (!['old', 'new'].includes(trial.gramStandard) ||
-      !['as-cast', 'annealed', 'cold-worked'].includes(trial.workCondition)) return false;
-  if (!trial.goldWeight || !['kyat', 'pae', 'yway', 'point'].every(key =>
-    typeof trial.goldWeight[key as keyof typeof trial.goldWeight] === 'number' &&
-    Number.isFinite(trial.goldWeight[key as keyof typeof trial.goldWeight]) &&
-    trial.goldWeight[key as keyof typeof trial.goldWeight] >= 0)) return false;
+  if (!isRecord(value) || typeof value.id !== 'string' || !value.id.trim() ||
+      typeof value.createdAt !== 'string' || !validDate(value.createdAt)) return false;
   try {
-    toTotalPoints(trial.goldWeight);
-    validateAlloyTrial({
-      name: trial.name, status: trial.status, goldWeight: trial.goldWeight,
-      goldPurityPae: trial.goldPurityPae, copperGrams: trial.copperGrams,
-      silverGrams: trial.silverGrams, gramStandard: trial.gramStandard,
-      theoreticalPurityPae: trial.theoreticalPurityPae,
-      measuredPurityPae: trial.measuredPurityPae, observedColor: trial.observedColor,
-      workCondition: trial.workCondition, workability: trial.workability,
-      processNotes: trial.processNotes, generalNotes: trial.generalNotes,
-    });
-    return ['observedColor', 'workability', 'processNotes', 'generalNotes'].every(key =>
-      typeof trial[key as keyof AlloyTrial] === 'string');
+    validateAlloyTrial(value as unknown as Omit<AlloyTrial, 'id' | 'createdAt'>);
+    return true;
   } catch { return false; }
 }
 function validateTransaction(value: unknown): value is InventoryTransaction {
-  if (!isRecord(value) || typeof value.id !== 'string' || !value.id ||
+  if (!isRecord(value) || typeof value.id !== 'string' || !value.id.trim() ||
       typeof value.createdAt !== 'string' || !validDate(value.createdAt)) return false;
   try {
     validateInventoryTransaction({
@@ -108,15 +91,16 @@ export function parseWorkshopBackup(raw: string): WorkshopBackup {
   }
   return { ...parsed, version: WORKSHOP_BACKUP_VERSION, jobOrders } as unknown as WorkshopBackup;
 }
-/** Replace all workshop datasets together; restore original values if any write fails. */
+/** Replace all workshop datasets together; validate and roll back if any write fails. */
 export function restoreWorkshopBackup(storage: WorkshopBackupStorage, backup: WorkshopBackup): void {
+  const validated = parseWorkshopBackup(serializeWorkshopBackup(backup));
   const oldTrials = storage.getItem(ALLOY_TRIALS_STORAGE_KEY);
   const oldInventory = storage.getItem(WORKSHOP_INVENTORY_STORAGE_KEY);
   const oldJobOrders = storage.getItem(WORKSHOP_JOB_ORDERS_STORAGE_KEY);
   try {
-    storage.setItem(ALLOY_TRIALS_STORAGE_KEY, JSON.stringify(backup.alloyTrials));
-    storage.setItem(WORKSHOP_INVENTORY_STORAGE_KEY, JSON.stringify(backup.inventoryTransactions));
-    storage.setItem(WORKSHOP_JOB_ORDERS_STORAGE_KEY, JSON.stringify(backup.jobOrders));
+    storage.setItem(ALLOY_TRIALS_STORAGE_KEY, JSON.stringify(validated.alloyTrials));
+    storage.setItem(WORKSHOP_INVENTORY_STORAGE_KEY, JSON.stringify(validated.inventoryTransactions));
+    storage.setItem(WORKSHOP_JOB_ORDERS_STORAGE_KEY, JSON.stringify(validated.jobOrders));
   } catch (error) {
     try {
       if (oldTrials === null) storage.removeItem(ALLOY_TRIALS_STORAGE_KEY);

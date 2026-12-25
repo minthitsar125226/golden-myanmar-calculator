@@ -104,8 +104,9 @@ describe('gold money and workshop calculations', () => {
     expect(calculateGoldDifference(onePae, eightYway, zero)).toMatchObject({
       kyat: 0, pae: 0, yway: 0, point: 0, status: 'ကိုက်ညီ',
     });
-    expect(calculateGoldDifference(onePae, onePae, { ...zero, point: 1 }).status).toBe('ပိုအပ်');
+    expect(calculateGoldDifference(onePae, onePae, { ...zero, point: 1 }).status).toBe('ထပ်ပေးရန်');
     expect(calculateGoldDifference(onePae, { ...onePae, point: 0 }, { ...zero, point: 0 }).status).toBe('ကိုက်ညီ');
+    expect(calculateGoldDifference(onePae, eightYway, zero).status).toBe('ပြန်ကျန်');
   });
 
   it('calculates per-inch totals from kyat, pae, yway and point units', () => {

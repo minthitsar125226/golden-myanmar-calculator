@@ -8,7 +8,7 @@ import {
   subtractWeights,
   calculatePrice,
   goldToMoney,
-  cashToGold,
+  calculateCashToGold,
   calculateGoldDifference,
   gemToGoldUnits,
   waxToGold,
@@ -406,7 +406,7 @@ export function CalculatorScreen() {
       {/* ===== ငွေ → ရွှေ (Money to Gold) ===== */}
       {subMenu === 'moneyToGold' && (() => {
         const result = cashAmount && marketPrice
-          ? cashToGold(
+          ? calculateCashToGold(
               parseFloat(cashAmount), parseFloat(marketPrice),
               parseFloat(wastageYway) || 0, parseFloat(laborFee) || 0,
               selectedPurity, useWaste, useLabor
@@ -415,11 +415,24 @@ export function CalculatorScreen() {
         return (
           <>
             {result && (
-              <ResultBox title="ရရှိမည့် ရွှေအလေးချိန်">
-                <p className="text-2xl font-bold text-primary font-mono">{formatWeight(result)}</p>
-                <p className="text-sm text-muted-foreground">
-                  {result.kyat} ကျပ် {result.pae} ပဲ {result.yway} ရွေး {result.point} ပွိုင့်
-                </p>
+              <ResultBox title={result.status === 'ok' ? "ရရှိမည့် ရွှေအလေးချိန်" : "ငွေမလုံလောက်ပါ"}>
+                {result.status === 'ok' ? (
+                  <>
+                    <p className="text-2xl font-bold text-primary font-mono">{formatWeight(result.weight)}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {result.weight.kyat} ကျပ် {result.weight.pae} ပဲ {result.weight.yway} ရွေး {result.weight.point} ပွိုင့်
+                    </p>
+                  </>
+                ) : (
+                  <p role="alert" className="text-sm font-semibold text-destructive">
+                    အလျော့တွက်နှင့် လက်ခအပါအဝင် ကုန်ကျစရိတ်ထက် ငွေလက်ကျန် မလုံလောက်ပါ။ ရွှေချိန် ၀ ဟုသာ ပြမည့်အစား ငွေပမာဏနှင့် အခကြေးငွေများကို ပြန်စစ်ပါ။
+                  </p>
+                )}
+                <div className="mt-2 border-t border-border pt-2 text-xs text-muted-foreground space-y-1">
+                  <p>အလျော့တွက်ခ: {formatMMK(result.wastageFee)} ကျပ်</p>
+                  <p>လက်ခ: {formatMMK(result.laborFee)} ကျပ်</p>
+                  <p>အခကြေးငွေဖြတ်ပြီး ငွေလက်ကျန်: {formatMMK(result.remainingCash)} ကျပ်</p>
+                </div>
               </ResultBox>
             )}
             <div className="bg-card rounded-xl p-4 gold-ring space-y-3">

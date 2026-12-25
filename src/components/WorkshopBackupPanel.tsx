@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Download, FileJson, ShieldCheck } from 'lucide-react';
 import { parseAlloyTrials, ALLOY_TRIALS_STORAGE_KEY } from '@/lib/alloyTrialDatabase';
 import { parseInventoryTransactions, WORKSHOP_INVENTORY_STORAGE_KEY } from '@/lib/workshopInventory';
-import { parseJobOrders, WORKSHOP_JOB_ORDERS_STORAGE_KEY } from '@/lib/workshopJobOrders';\nimport { parseGoldRecoveryTrials, GOLD_RECOVERY_TRIALS_STORAGE_KEY } from '@/lib/goldRecoveryTrialDatabase';
+import { parseJobOrders, WORKSHOP_JOB_ORDERS_STORAGE_KEY } from '@/lib/workshopJobOrders';
+import { parseGoldRecoveryTrials, GOLD_RECOVERY_TRIALS_STORAGE_KEY } from '@/lib/goldRecoveryTrialDatabase';
 import {
   createWorkshopBackup, downloadWorkshopBackup, parseWorkshopBackup,
   restoreWorkshopBackup, type WorkshopBackup,

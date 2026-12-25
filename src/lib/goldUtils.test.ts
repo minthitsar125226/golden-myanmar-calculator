@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  UNITS, addWeights, calculateCashToGold, calculateGoldDifference, cashToGold, fromGrams,
+  UNITS, addWeights, calculateCashToGold, calculateMoneyToGold, calculateGoldDifference, cashToGold, fromGrams,
   fromTotalPoints, gemToGoldUnits, goldToMoney, normalizeWeight, formatMassWithMyanmar,
   subtractWeights, toGrams, toTotalPoints, waxToGold, weightPerInch,
   type GoldWeight,
@@ -51,6 +51,21 @@ describe('gold money and workshop calculations', () => {
   it('converts cash into the same 1280-point weight scale', () => {
     const result = cashToGold(1_000_000, 10_900_000, 0, 0, 16, false, false);
     expect(toTotalPoints(result)).toBe(117.4);
+  });
+
+  it('exposes money-to-gold wastage cost and insufficient-budget status', () => {
+    const wastage = { kyat: 0, pae: 0, yway: 1, point: 0 };
+    const result = calculateMoneyToGold(50_000, 10_900_000, 16, wastage);
+    expect(result).toMatchObject({
+      status: 'insufficient',
+      wastageCost: 85_156.25,
+      remainingCash: -35_156.25,
+      weightPae: 0,
+    });
+    const affordable = calculateMoneyToGold(1_000_000, 10_900_000, 16, wastage);
+    expect(affordable.status).toBe('ok');
+    expect(affordable.remainingCash).toBe(914_843.75);
+    expect(affordable.weightPae).toBeCloseTo(1.065, 3);
   });
 
   it('reports fees and insufficient cash instead of hiding a zero-weight result', () => {

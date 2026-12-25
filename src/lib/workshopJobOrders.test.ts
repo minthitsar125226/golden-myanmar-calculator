@@ -17,6 +17,10 @@ describe('workshop job orders', () => {
     expect(parseJobOrders(JSON.stringify([order]))).toEqual([order]);
     expect(parseJobOrders('{')).toEqual([]);
   });
+  it('drops duplicate IDs and malformed records when parsing stored orders', () => {
+    expect(parseJobOrders(JSON.stringify([order, { ...order, title: 'duplicate' }]))).toEqual([order]);
+    expect(parseJobOrders(JSON.stringify([{ ...order, id: ' ', createdAt: 'invalid' }]))).toEqual([]);
+  });
   it('tracks material issue and scrap return against one order and global stock', () => {
     const initial = [
       { id: 'gold-stock', createdAt: '2026-01-01T00:00:00.000Z', material: 'gold' as const, movement: 'purchase' as const, quantityGrams: 20, note: '' },

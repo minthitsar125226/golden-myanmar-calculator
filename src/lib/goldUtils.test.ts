@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  UNITS, addWeights, calculateCashToGold, calculateMoneyToGold, calculateGoldDifference, cashToGold, fromGrams,
+  UNITS, addWeights, calculateCashToGold, calculateMoneyToGold, calculateGoldToMoney, calculateGoldDifference, cashToGold, fromGrams,
   fromTotalPoints, gemToGoldUnits, goldToMoney, normalizeWeight, formatMassWithMyanmar,
   subtractWeights, toGrams, toTotalPoints, waxToGold, weightPerInch,
   type GoldWeight,
@@ -40,6 +40,16 @@ describe('gold money and workshop calculations', () => {
     const oneKyat = { kyat: 1, pae: 0, yway: 0, point: 0 };
     expect(goldToMoney(oneKyat, zero, 10_900_000, 16)).toBe(10_900_000);
     expect(goldToMoney(oneKyat, zero, 10_900_000, 8)).toBe(5_450_000);
+  });
+
+  it('breaks a gold quotation into metal price, wastage and total', () => {
+    const oneKyat = { kyat: 1, pae: 0, yway: 0, point: 0 };
+    const onePae = { kyat: 0, pae: 1, yway: 0, point: 0 };
+    const result = calculateGoldToMoney(oneKyat, onePae, 10_900_000, 16);
+    expect(result.goldCost).toBe(10_900_000);
+    expect(result.wastageCost).toBe(681_250);
+    expect(result.totalCost).toBe(11_581_250);
+    expect(goldToMoney(oneKyat, onePae, 10_900_000, 16)).toBe(result.totalCost);
   });
 
   it('rejects invalid market prices, purity and negative amounts', () => {

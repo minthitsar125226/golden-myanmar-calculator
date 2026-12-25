@@ -12,7 +12,7 @@ import {
   calculateCashToGold,
   calculateGoldDifference,
   gemToGoldUnits,
-  waxToGold,
+  waxToGoldWithFactor,
   weightPerInch,
   calculateRatiPrice,
   formatWeight,
@@ -331,6 +331,7 @@ export function CalculatorScreen() {
   // Wax
   const [waxWeight, setWaxWeight] = useState('');
   const [waxPaeYe, setWaxPaeYe] = useState('14');
+  const [waxFactor, setWaxFactor] = useState('14.5');
 
   // Rati price
   const [ratiCarat, setRatiCarat] = useState('');
@@ -629,7 +630,8 @@ export function CalculatorScreen() {
       {/* ===== ဖယောင်း (Wax to Gold) ===== */}
       {subMenu === 'wax' && (() => {
         const ww = parseFloat(waxWeight) || 0;
-        const baseGrams = ww > 0 ? waxToGold(ww, parseFloat(waxPaeYe)) : null;
+        const factor = parseFloat(waxFactor);
+        const baseGrams = ww > 0 && Number.isFinite(factor) && factor > 0 ? waxToGoldWithFactor(ww, factor) : null;
         const sprueGrams = baseGrams !== null ? baseGrams * 1.15 : null;
         return (
           <>
@@ -642,6 +644,8 @@ export function CalculatorScreen() {
                   {[12, 13, 14, 14.2, 15, 15.2, 16].map(v => <option key={v} value={v}>{v} ပဲရည်</option>)}
                 </select>
               </div>
+              <NumberInput value={waxFactor} onChange={setWaxFactor} label="ဆိုင်သတ်မှတ် Factor (ရွှေဂရမ် / ဖယောင်းဂရမ်)" placeholder="14.5" />
+              <p className="text-xs text-muted-foreground">ပဲရည်အလိုက် factor ကို ကိုယ့်ဆိုင်ရဲ့ စမ်းသပ်/မှတ်တမ်းတင်ထားတဲ့ အချိုးအစားအတိုင်း ကိုယ်တိုင်ပြင်ပါ။</p>
             </div>
             {baseGrams !== null && sprueGrams !== null && (
               <ResultBox title="ရွှေချိန် ခန့်မှန်းချက်">
@@ -651,7 +655,7 @@ export function CalculatorScreen() {
               </ResultBox>
             )}
             <p className="text-xs text-muted-foreground px-1">
-              💡 ဤရလဒ်သည် ပျမ်းမျှတွက်ချက်မှုသာဖြစ်ပါသည်။
+              ⚠️ မူလ factor များသည် အတည်ပြုထားသော မြန်မာ့စံနှုန်းမဟုတ်ပါ။ ဆိုင်အလိုက် alloy၊ casting loss နှင့် process မတူနိုင်သဖြင့် ရလဒ်ကို ခန့်မှန်းချက်အဖြစ်သာ သုံးပါ။
             </p>
           </>
         );

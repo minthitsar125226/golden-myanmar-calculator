@@ -541,7 +541,7 @@ export function CalculatorScreen() {
         const rVal = parseFloat(ratioVal) || 0;
         const totalIn = tIn * rVal;
         const feet = Math.floor(totalIn / 12);
-        const remIn = Math.floor(totalIn % 12);
+        const remIn = Number((totalIn % 12).toFixed(2));
         return (
           <>
             <h3 className="text-sm font-bold text-primary">⚖️ လက်မအလိုက် ရွှေအလေးချိန်</h3>

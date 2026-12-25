@@ -51,11 +51,47 @@ async function fetchBiquoteMarkets(): Promise<GlobalMarketQuote[]> {
   }));
 }
 
-function cache<T>(key: string): T | null { try { const s = localStorage.getItem(key); return s ? JSON.parse(s) as T : null; } catch { return null; } }
+/** Reject malformed, non-positive, or future-dated FX feed data before it reaches the UI/cache. */
+export function isValidFxPayload(value: unknown, now = Date.now()): value is FxPayload {
+  if (!value || typeof value !== 'object') return false;
+  const payload = value as Partial<FxPayload>;
+  const updatedAt = Date.parse(payload.updated_at || '');
+  if (!Number.isFinite(updatedAt) || updatedAt > now || !Array.isArray(payload.currencies) || payload.currencies.length === 0) return false;
+  return payload.currencies.every((item) => {
+    if (!item || typeof item !== 'object') return false;
+    const c = item as Currency;
+    const recordedAt = Date.parse(c.recorded_at || '');
+    return /^[A-Z]{3}$/.test(c.code) && typeof c.name === 'string' && c.name.trim().length > 0 &&
+      Number.isFinite(c.buy) && c.buy > 0 && Number.isFinite(c.sell) && c.sell >= c.buy &&
+      Number.isFinite(recordedAt) && recordedAt <= now &&
+      (c.buy_change === null || Number.isFinite(c.buy_change)) &&
+      (c.sell_change === null || Number.isFinite(c.sell_change)) &&
+      typeof c.source === 'string' && typeof c.stale === 'boolean' && c.quote_currency === 'MMK';
+  });
+}
+
+/** Validate a world-gold quote before displaying or persisting it. */
+export function isValidGoldQuote(value: unknown, now = Date.now()): value is GoldQuote {
+  if (!value || typeof value !== 'object') return false;
+  const q = value as GoldQuote;
+  const recordedAt = Date.parse(q.quote?.recorded_at || '');
+  const buy = Number(q.quote?.buy), sell = Number(q.quote?.sell);
+  return q.series?.code === 'XAU/USD' && Number.isFinite(recordedAt) && recordedAt <= now &&
+    Number.isFinite(buy) && buy > 0 && Number.isFinite(sell) && sell >= buy;
+}
+
+function cache<T>(key: string, validate: (value: unknown) => value is T): T | null {
+  try {
+    const stored = localStorage.getItem(key);
+    if (!stored) return null;
+    const value: unknown = JSON.parse(stored);
+    return validate(value) ? value : null;
+  } catch { return null; }
+}
 
 export function FinancialMarketScreen() {
-  const [fx, setFx] = useState<FxPayload | null>(() => cache<FxPayload>('financial-market-live-fx-v2'));
-  const [gold, setGold] = useState<GoldQuote | null>(() => cache<GoldQuote>('financial-market-gold-v1'));
+  const [fx, setFx] = useState<FxPayload | null>(() => cache<FxPayload>('financial-market-live-fx-v2', isValidFxPayload));
+  const [gold, setGold] = useState<GoldQuote | null>(() => cache<GoldQuote>('financial-market-gold-v1', isValidGoldQuote));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [goldError, setGoldError] = useState('');
@@ -72,14 +108,14 @@ export function FinancialMarketScreen() {
       fetch(GOLD_URL, { cache: 'no-store' }).then(async r => { if (!r.ok) throw new Error('GoldAPI HTTP ' + r.status); return await r.json() as GoldPayload; }),
     ]);
     const f = results[0];
-    if (f.status === 'fulfilled' && Array.isArray(f.value.currencies)) {
+    if (f.status === 'fulfilled' && isValidFxPayload(f.value)) {
       setFx(f.value);
       try { localStorage.setItem('financial-market-live-fx-v2', JSON.stringify(f.value)); } catch { /* optional cache */ }
     } else setError(f.status === 'rejected' ? String(f.reason) : 'ပြင်ပဈေးကွက် FX ဒေတာပုံစံ မမှန်ပါ။');
     const g = results[1];
     if (g.status === 'fulfilled') {
       const rows = Array.isArray(g.value.data) ? g.value.data : g.value.data?.data;
-      const q = rows?.find(x => x.series?.code === 'XAU/USD') || null;
+      const candidate = rows?.find(x => x.series?.code === 'XAU/USD') || null;\n      const q = isValidGoldQuote(candidate) ? candidate : null;
       setGold(q); setGoldError(q ? '' : 'XAU/USD ကမ္ဘာ့ရွှေဈေး မရရှိသေးပါ။');
       if (q) { try { localStorage.setItem('financial-market-gold-v1', JSON.stringify(q)); } catch { /* optional cache */ } }
     } else setGoldError(g.reason instanceof Error ? g.reason.message : 'ကမ္ဘာ့ရွှေဈေး မရရှိပါ။');
@@ -110,9 +146,9 @@ export function FinancialMarketScreen() {
   const selected = fx?.currencies.find(x => x.code === currency);
   const converted = useMemo(() => Number.isFinite(Number(amount)) && Number(amount) >= 0 && selected ? Number(amount) * selected.buy : null, [amount, selected]);
   const fxAge = fx?.updated_at ? Date.now() - Date.parse(fx.updated_at) : 0;
-  const fxStale = !fx || !Number.isFinite(fxAge) || fxAge > 30 * 60_000 || fx.currencies.some(x => x.stale);
+  const fxStale = !fx || !Number.isFinite(fxAge) || fxAge < 0 || fxAge > 30 * 60_000 || fx.currencies.some(x => x.stale);
   const goldAge = gold?.quote.recorded_at ? Date.now() - Date.parse(gold.quote.recorded_at) : Number.POSITIVE_INFINITY;
-  const goldStale = !gold || Boolean(gold.stale) || !Number.isFinite(goldAge) || goldAge > 6 * 60 * 60_000;
+  const goldStale = !gold || Boolean(gold.stale) || !Number.isFinite(goldAge) || goldAge < 0 || goldAge > 6 * 60 * 60_000;
   const currencies = fx?.currencies ?? [];
 
   return <main className="px-4 pb-28 pt-3 space-y-4">

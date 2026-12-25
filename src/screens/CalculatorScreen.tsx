@@ -8,6 +8,7 @@ import {
   subtractWeights,
   calculatePrice,
   goldToMoney,
+  calculateGoldToMoney,
   calculateCashToGold,
   calculateGoldDifference,
   gemToGoldUnits,
@@ -377,11 +378,19 @@ export function CalculatorScreen() {
       {subMenu === 'goldToMoney' && (() => {
         const price = parseFloat(marketPrice) || 0;
         const pur = parseFloat(purity) || 16;
-        const cost = price ? goldToMoney(gtmWeight, gtmWastage, price, pur) : 0;
+        const breakdown = price ? calculateGoldToMoney(gtmWeight, gtmWastage, price, pur) : null;
+        const cost = breakdown?.totalCost ?? 0;
         return (
           <>
             <ResultBox title={`စုစုပေါင်း ကျသင့်ငွေ (${pur} ပဲရည်)`}>
               <p className="text-2xl font-bold text-primary font-mono">{formatMMK(cost)} ကျပ်</p>
+              {breakdown && (
+                <div className="mt-2 border-t border-border pt-2 text-xs text-muted-foreground space-y-1">
+                  <p>ရွှေအသားဈေး: {formatMMK(breakdown.goldCost)} ကျပ်</p>
+                  <p>အလျော့တွက်ဈေး: {formatMMK(breakdown.wastageCost)} ကျပ်</p>
+                  <p>စုစုပေါင်း: {formatMMK(breakdown.totalCost)} ကျပ်</p>
+                </div>
+              )}
             </ResultBox>
             {pricePanel}
             <div className="bg-card rounded-xl p-4 gold-ring space-y-3">

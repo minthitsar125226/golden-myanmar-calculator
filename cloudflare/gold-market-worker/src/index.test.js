@@ -25,6 +25,7 @@ describe("gold-market Worker currency endpoint", () => {
   it("returns only quotes with valid codes, MMK base, timestamps and ordered positive prices", async () => {
     mockSetLive([
       currency("USD", 4400, 4450),
+      currency("USD", 4410, 4460),
       currency("EUR", 4700, 4690),
       currency("GBP", 5500, 5600, "2027-01-01T00:00:00.000Z"),
       currency("JPY1", 30, 31),

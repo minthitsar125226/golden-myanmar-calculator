@@ -20,7 +20,8 @@ export interface WorkshopBackup {
   exportedAt: string;
   alloyTrials: AlloyTrial[];
   inventoryTransactions: InventoryTransaction[];
-  jobOrders: WorkshopJobOrder[];\n  recoveryTrials: GoldRecoveryTrial[];
+  jobOrders: WorkshopJobOrder[];
+  recoveryTrials: GoldRecoveryTrial[];
 }
 export interface WorkshopBackupStorage {
   getItem(key: string): string | null;

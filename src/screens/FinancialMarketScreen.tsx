@@ -70,6 +70,14 @@ export function isValidFxPayload(value: unknown, now = Date.now()): value is FxP
   });
 }
 
+/** Keep numeric input usable while allowing at most one decimal separator. */
+export function normalizeDecimalInput(value: string): string {
+  const sanitized = value.replace(/[^0-9.]/g, '');
+  const decimalIndex = sanitized.indexOf('.');
+  if (decimalIndex < 0) return sanitized;
+  return sanitized.slice(0, decimalIndex + 1) + sanitized.slice(decimalIndex + 1).replace(/\./g, '');
+}
+
 /** Validate a world-gold quote before displaying or persisting it. */
 export function isValidGoldQuote(value: unknown, now = Date.now()): value is GoldQuote {
   if (!value || typeof value !== 'object') return false;
@@ -121,8 +129,13 @@ export function FinancialMarketScreen() {
       const rows = Array.isArray(g.value.data) ? g.value.data : g.value.data?.data;
       const candidate = rows?.find(x => x.series?.code === 'XAU/USD') || null;
       const q = isValidGoldQuote(candidate) ? candidate : null;
-      setGold(q); setGoldError(q ? '' : 'XAU/USD ကမ္ဘာ့ရွှေဈေး မရရှိသေးပါ။');
-      if (q) { try { localStorage.setItem('financial-market-gold-v1', JSON.stringify(q)); } catch { /* optional cache */ } }
+      if (q) {
+        setGold(q); setGoldError('');
+        try { localStorage.setItem('financial-market-gold-v1', JSON.stringify(q)); } catch { /* optional cache */ }
+      } else {
+        // Keep the last-known-good quote visible; never replace it with an invalid/empty feed.
+        setGoldError('XAU/USD ကမ္ဘာ့ရွှေဈေး feed အသစ် မမှန်ကန်ပါ။ ယခင် valid quote ကို ဆက်ပြသထားသည်။');
+      }
     } else setGoldError(g.reason instanceof Error ? g.reason.message : 'ကမ္ဘာ့ရွှေဈေး မရရှိပါ။');
     setCheckedAt(new Date());
     if (requestId === refreshSequence.current) setLoading(false);
@@ -186,7 +199,7 @@ export function FinancialMarketScreen() {
       <div className="flex items-center gap-2"><Coins size={18} className="text-primary"/><h2 className="font-semibold">FX Reference Converter</h2></div>
       <div className="grid grid-cols-2 gap-2">
         <label className="text-xs text-muted-foreground space-y-1">ငွေကြေး<select value={currency} onChange={e => setCurrency(e.target.value)} className="w-full rounded-lg border border-border bg-background p-2 text-foreground">{currencies.map(x => <option key={x.code} value={x.code}>{x.code} · {x.name}</option>)}</select></label>
-        <label className="text-xs text-muted-foreground space-y-1">ပမာဏ<input inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value.replace(/[^0-9.]/g, ''))} className="w-full rounded-lg border border-border bg-background p-2 text-foreground font-mono" placeholder="1"/></label>
+        <label className="text-xs text-muted-foreground space-y-1">ပမာဏ<input inputMode="decimal" value={amount} onChange={e => setAmount(normalizeDecimalInput(e.target.value))} className="w-full rounded-lg border border-border bg-background p-2 text-foreground font-mono" placeholder="1"/></label>
       </div>
       <div className="rounded-lg bg-primary/10 p-3"><p className="text-xs text-muted-foreground">ငွေလဲဆိုင်က သင့်ထံမှ ဝယ်ယူသည့်နှုန်း (Buy) ဖြင့် MMK တန်ဖိုး</p><p className="text-2xl font-bold text-primary font-mono">{converted === null ? '—' : fmt(converted) + ' ကျပ်'}</p><p className="text-[10px] text-muted-foreground">၁ {currency} = {selected ? fmt(selected.buy, 4) : '—'} MMK</p></div>
     </section>
@@ -206,6 +219,7 @@ export function FinancialMarketScreen() {
       <article className="rounded-xl border border-primary/20 bg-card p-4 space-y-2">
         <div className="flex items-center justify-between"><div><p className="font-semibold">XAU/USD · ကမ္ဘာ့ရွှေ Spot</p><p className="text-[10px] text-muted-foreground">USD / Troy Ounce · GoldAPI.net</p></div><Activity size={18} className="text-primary"/></div>
         {gold ? <div className="grid grid-cols-2 gap-3"><div><p className="text-xs text-muted-foreground">Bid · အဝယ်</p><p className="font-mono text-lg font-bold text-emerald-500">$ {fmt(Number(gold.quote.buy))}</p></div><div><p className="text-xs text-muted-foreground">Ask · အရောင်း</p><p className="font-mono text-lg font-bold text-primary">$ {fmt(Number(gold.quote.sell))}</p></div></div> : <p className="text-sm text-amber-500 flex items-center gap-2"><WifiOff size={15}/>{goldError || 'ကမ္ဘာ့ရွှေဈေး မရရှိသေးပါ။'}</p>}
+        {goldError && gold && <p className="text-xs text-amber-500">{goldError}</p>}
         {goldStale && <p className="text-xs text-amber-500">ဈေးနှုန်းဟောင်းနေနိုင်သည် သို့မဟုတ် ယခင် quote ကို ဆက်လက်ပြသထားသည်။</p>}
         {gold && <p className="text-[10px] text-muted-foreground">Source: {gold.quote.source || 'GoldAPI.net'} · ရယူချိန်: {new Date(gold.quote.recorded_at).toLocaleString('my-MM')}</p>}
         {gold && <p className="text-[10px] text-muted-foreground">{gold.quote.timestamp_basis === 'provider' ? 'Provider quote timestamp' : 'Provider timestamp မပါ — API ရယူစစ်ဆေးချိန်ကိုသာ ပြထားသည်။'}</p>}

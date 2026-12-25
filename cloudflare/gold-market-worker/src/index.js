@@ -252,32 +252,41 @@ export default {
         if (payload.result === 0 || !Array.isArray(rows) || !rows.length) {
           throw new Error(payload.message || "SetLive returned no currency market quotes.");
         }
-        const currencies = rows.filter((item) =>
-          item?.series?.kind === "currency" &&
-          item?.series?.code &&
-          item?.quote?.recorded_at &&
-          Number.isFinite(Number(item.quote.buy)) &&
-          Number.isFinite(Number(item.quote.sell)) &&
-          Number(item.quote.buy) > 0 &&
-          Number(item.quote.sell) > 0
-        ).map((item) => ({
+        const now = Date.now();
+        const currencies = rows.filter((item) => {
+          const code = String(item?.series?.code || "").toUpperCase();
+          const recordedAt = Date.parse(item?.quote?.recorded_at || "");
+          const buy = Number(item?.quote?.buy);
+          const sell = Number(item?.quote?.sell);
+          const buyChange = item?.quote?.buy_change;
+          const sellChange = item?.quote?.sell_change;
+          const validChange = (value) => value == null || (value !== "" && Number.isFinite(Number(value)));
+          return item?.series?.kind === "currency" &&
+            /^[A-Z]{3}$/.test(code) &&
+            item?.series?.quote_currency === "MMK" &&
+            Number.isFinite(recordedAt) && recordedAt <= now + 5 * 60_000 &&
+            Number.isFinite(buy) && buy > 0 &&
+            Number.isFinite(sell) && sell >= buy &&
+            validChange(buyChange) && validChange(sellChange);
+        }).map((item) => ({
           code: String(item.series.code).toUpperCase(),
           name: item.series.name?.my || item.series.name?.en || String(item.series.code).toUpperCase(),
           buy: Number(item.quote.buy),
           sell: Number(item.quote.sell),
-          buy_change: Number.isFinite(Number(item.quote.buy_change)) ? Number(item.quote.buy_change) : null,
-          sell_change: Number.isFinite(Number(item.quote.sell_change)) ? Number(item.quote.sell_change) : null,
+          buy_change: item.quote.buy_change == null ? null : Number(item.quote.buy_change),
+          sell_change: item.quote.sell_change == null ? null : Number(item.quote.sell_change),
           recorded_at: item.quote.recorded_at,
           source: item.quote.source || "SetLive market feed",
           stale: Boolean(item.stale),
-          quote_currency: item.series.quote_currency || "MMK",
+          quote_currency: "MMK",
           quote_type: item.series.quote_type || "two_way",
         }));
         if (!currencies.length) throw new Error("SetLive currency response contained no valid live buy/sell quotes.");
+        const latestRecordedAt = Math.max(...currencies.map((item) => Date.parse(item.recorded_at)));
         return json({
           source: "SetLive Myanmar currency market feed",
           source_url: "https://setlive.myanmarnode.com/",
-          updated_at: currencies.reduce((latest, item) => item.recorded_at > latest ? item.recorded_at : latest, currencies[0].recorded_at),
+          updated_at: new Date(latestRecordedAt).toISOString(),
           base: "MMK",
           currencies,
           indicative_only: true,

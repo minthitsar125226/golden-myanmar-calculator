@@ -111,11 +111,19 @@ export function calculatePrice(w: GoldWeight, goldPrice16Pae: number): number {
   return (toTotalPoints(w) / 1280) * goldPrice16Pae;
 }
 
-/** Convert budget to gold after optional wastage and labor deductions. */
-export function cashToGold(
+export interface CashToGoldResult {
+  weight: GoldWeight;
+  status: 'ok' | 'insufficient';
+  wastageFee: number;
+  laborFee: number;
+  remainingCash: number;
+}
+
+/** Calculate cash-to-gold and expose fees/shortfall instead of silently returning zero. */
+export function calculateCashToGold(
   cashAmount: number, goldPrice16Pae: number, wastageYway: number, laborFee: number,
   paeyayValue: number, useWaste: boolean, useLabor: boolean
-): GoldWeight {
+): CashToGoldResult {
   assertNonNegative('cashAmount', cashAmount);
   assertPositive('goldPrice16Pae', goldPrice16Pae);
   assertNonNegative('wastageYway', wastageYway);
@@ -125,10 +133,21 @@ export function cashToGold(
   const currentKyatPrice = goldPrice16Pae * (paeyayValue / 16);
   const pricePerPoint = currentKyatPrice / 1280;
   const wastageFee = useWaste ? wastageYway * (currentKyatPrice / 128) : 0;
-  const labor = useLabor ? laborFee : 0;
-  const available = cashAmount - wastageFee - labor;
-  if (available <= 0) return emptyWeight();
-  return fromTotalPoints(available / pricePerPoint);
+  const laborCost = useLabor ? laborFee : 0;
+  const remainingCash = cashAmount - wastageFee - laborCost;
+  const status = remainingCash > 0 ? 'ok' : 'insufficient';
+  return {
+    weight: remainingCash > 0 ? fromTotalPoints(remainingCash / pricePerPoint) : emptyWeight(),
+    status, wastageFee, laborFee: laborCost, remainingCash,
+  };
+}
+
+/** Backward-compatible weight-only helper; prefer calculateCashToGold for UI. */
+export function cashToGold(
+  cashAmount: number, goldPrice16Pae: number, wastageYway: number, laborFee: number,
+  paeyayValue: number, useWaste: boolean, useLabor: boolean
+): GoldWeight {
+  return calculateCashToGold(cashAmount, goldPrice16Pae, wastageYway, laborFee, paeyayValue, useWaste, useLabor).weight;
 }
 
 export interface GoldDifferenceResult extends GoldWeight {

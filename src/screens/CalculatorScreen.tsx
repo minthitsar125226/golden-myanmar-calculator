@@ -429,6 +429,13 @@ export function CalculatorScreen() {
           : null;
         return (
           <>
+            {cashAmount && !marketPrice && (
+              <ResultBox title="ရွှေဈေး မရရှိသေးပါ">
+                <p role="alert" className="text-sm font-semibold text-amber-500">
+                  ရွှေဈေး မရရှိသေးသောကြောင့် အလေးချိန်ကို မတွက်နိုင်ပါ။ ဈေးကွက်ဈေး ပြန်စစ်ပါ သို့မဟုတ် ကိုယ်တိုင်ဈေးထည့်ပါ။
+                </p>
+              </ResultBox>
+            )}
             {result && (
               <ResultBox title={result.status === 'ok' ? "ရရှိမည့် ရွှေအလေးချိန်" : "ငွေမလုံလောက်ပါ"}>
                 {result.status === 'ok' ? (

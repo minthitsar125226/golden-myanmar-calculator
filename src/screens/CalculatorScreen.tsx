@@ -587,10 +587,10 @@ export function CalculatorScreen() {
             <ResultBox title="ခြားနားချက်">
               <p className="text-2xl font-bold text-primary font-mono">{formatWeight(diff)}</p>
               <p className={`text-sm font-bold ${
-                diff.status === 'ပိုအပ်' ? 'text-green-500' :
+                diff.status === 'ပြန်ကျန်' ? 'text-green-500' :
                 diff.status === 'လိုအပ်' ? 'text-destructive' : 'text-foreground'
               }`}>
-                {diff.status === 'ကိုက်ညီ' ? '✅ ကိုက်ညီပါသည်' : `${diff.status}ရွှေ`}
+                {diff.status === 'ကိုက်ညီ' ? '✅ ကိုက်ညီပါသည်' : diff.status === 'ထပ်ပေးရန်' ? '⚠️ ထပ်ပေးရန် ရွှေလိုပါသည်' : 'ရွှေ ပြန်ကျန်ပါသည်'}
               </p>
             </ResultBox>
             <div className="bg-card rounded-xl p-4 gold-ring">

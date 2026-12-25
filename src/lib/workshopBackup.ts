@@ -61,6 +61,7 @@ export function createWorkshopBackup(
   inventoryTransactions: InventoryTransaction[],
   now = new Date(),
   jobOrders: WorkshopJobOrder[] = [],
+  recoveryTrials: GoldRecoveryTrial[] = [],
 ): WorkshopBackup {
   return {
     app: 'goldsmith-workshop', version: WORKSHOP_BACKUP_VERSION,

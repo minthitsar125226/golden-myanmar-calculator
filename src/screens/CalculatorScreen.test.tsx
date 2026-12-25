@@ -126,4 +126,11 @@ describe('CalculatorScreen menu scope', () => {
     render(<CalculatorScreen />);
     expect(screen.queryByRole('button', { name: /လက်စွပ်\/ကောက်|လက်စွပ်|လက်ကောက်/ })).not.toBeInTheDocument();
   });
+
+  it('clarifies that gemstone mass conversion is not a gemstone valuation', () => {
+    render(<CalculatorScreen />);
+    fireEvent.click(screen.getByRole('button', { name: /စိန်\/ကျောက်/ }));
+    fireEvent.change(screen.getByPlaceholderText('1.5'), { target: { value: '1' } });
+    expect(screen.getByText(/ကျောက်၏တန်ဖိုး၊ ရွှေသန့်စင်မှု သို့မဟုတ် ရွှေဈေးနှုန်းကို မဆိုလိုပါ/)).toBeInTheDocument();
+  });
 });

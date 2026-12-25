@@ -93,16 +93,38 @@ export function goldToMoney(
   return (goldPrice16Pae / 16) * (purity / 16) * totalPae;
 }
 
-/** Return purchasable gold in pae after deducting wastage weight from budget. */
-export function moneyToGold(
+export interface MoneyToGoldResult {
+  weightPae: number;
+  status: 'ok' | 'insufficient';
+  wastageCost: number;
+  remainingCash: number;
+}
+
+/** Calculate money-to-gold with explicit wastage cost and shortfall status. */
+export function calculateMoneyToGold(
   budget: number, goldPrice16Pae: number, purity: number, wastage: GoldWeight
-): number {
+): MoneyToGoldResult {
   assertNonNegative('budget', budget);
   assertPositive('goldPrice16Pae', goldPrice16Pae);
   assertFinite('purity', purity);
   if (purity <= 0 || purity > 16) throw new RangeError('purity must be in the range (0, 16]');
   const onePaePrice = (goldPrice16Pae / 16) * (purity / 16);
-  return Math.max(0, budget / onePaePrice - toTotalPoints(wastage) / 80);
+  const wastagePae = toTotalPoints(wastage) / 80;
+  const wastageCost = wastagePae * onePaePrice;
+  const remainingCash = budget - wastageCost;
+  return {
+    weightPae: remainingCash > 0 ? remainingCash / onePaePrice : 0,
+    status: remainingCash > 0 ? 'ok' : 'insufficient',
+    wastageCost,
+    remainingCash,
+  };
+}
+
+/** Backward-compatible weight-only result; prefer calculateMoneyToGold for UI. */
+export function moneyToGold(
+  budget: number, goldPrice16Pae: number, purity: number, wastage: GoldWeight
+): number {
+  return calculateMoneyToGold(budget, goldPrice16Pae, purity, wastage).weightPae;
 }
 
 /** Price a weight using a 16-pae kyat price; no purity adjustment is applied. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getBiquoteAgeSeconds, isFreshBiquote, isValidFxPayload, isValidGoldQuote, normalizeDecimalInput } from './FinancialMarketScreen';
+import { getBiquoteAgeSeconds, getCurrencyFlag, isFreshBiquote, isValidFxPayload, isValidGoldQuote, normalizeDecimalInput } from './FinancialMarketScreen';
 
 const NOW = Date.parse('2026-12-25T12:00:00.000Z');
 function tick(overrides: Record<string, unknown> = {}) {
@@ -132,5 +132,19 @@ describe('getBiquoteAgeSeconds', () => {
       timestamp: new Date(now - 1_000).toISOString(),
       quoteAgeSeconds: -1,
     }, now)).toBeNull();
+  });
+});
+
+
+describe('getCurrencyFlag', () => {
+  it('returns matching national or regional flags for common currencies', () => {
+    expect(getCurrencyFlag('USD')).toBe('🇺🇸');
+    expect(getCurrencyFlag('MMK')).toBe('🇲🇲');
+    expect(getCurrencyFlag('EUR')).toBe('🇪🇺');
+  });
+
+  it('normalizes lowercase currency codes and falls back for unknown codes', () => {
+    expect(getCurrencyFlag('gbp')).toBe('🇬🇧');
+    expect(getCurrencyFlag('XYZ')).toBe('🌐');
   });
 });

@@ -1,5 +1,8 @@
 apply plugin: 'com.android.application'
 
+// CI supplies a monotonically increasing versionCode so Android accepts in-place upgrades.
+def buildVersionCode = (System.getenv("ANDROID_VERSION_CODE") ?: "2").toInteger()
+
 android {
     namespace = "com.minthitsaraung.goldcalc"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -7,8 +10,8 @@ android {
         applicationId "com.minthitsaraung.goldcalc"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode buildVersionCode
+        versionName "1.0.${buildVersionCode}"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

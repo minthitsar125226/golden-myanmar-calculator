@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.minthitsaraung.goldcalc',
-  appName: 'Golden Myanmar Calculator',
+  appName: 'ShwePantein',
   webDir: 'dist',
   server: {
     androidScheme: 'https',

@@ -6,6 +6,7 @@ on:
       - main
       - feature/production-calculation-engine
       - feature/financial-market-dashboard
+      - feature/remove-gemini-api-key-settings
   workflow_dispatch:
 
 jobs:

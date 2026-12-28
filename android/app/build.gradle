@@ -3,7 +3,24 @@ apply plugin: 'com.android.application'
 // CI supplies a monotonically increasing versionCode so Android accepts in-place upgrades.
 def buildVersionCode = (System.getenv("ANDROID_VERSION_CODE") ?: "2").toInteger()
 
+// Release APKs use the persistent keystore supplied securely by GitHub Actions.
+def releaseStoreFile = System.getenv("ANDROID_KEYSTORE_PATH")
+def releaseStorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+def releaseKeyAlias = System.getenv("ANDROID_KEY_ALIAS")
+def releaseKeyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+
 android {
+    signingConfigs {
+        release {
+            if (releaseStoreFile && releaseStorePassword && releaseKeyAlias && releaseKeyPassword) {
+                storeFile file(releaseStoreFile)
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
+    }
+
     namespace = "com.minthitsaraung.goldcalc"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
@@ -21,6 +38,7 @@ android {
     }
     buildTypes {
         release {
+            signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

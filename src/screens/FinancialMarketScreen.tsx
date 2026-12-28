@@ -11,6 +11,21 @@ const API_BASE = (import.meta.env.VITE_GOLD_MARKET_API_URL || 'https://gold-mark
 const FX_URL = API_BASE + '/api/financial-market/currencies';
 const GOLD_URL = API_BASE + '/api/market-prices/gold';
 const fmt = (n: number, d = 2) => new Intl.NumberFormat('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }).format(n);
+
+/** Currency-to-country/region flag for the FX UI; unknown codes get a neutral globe. */
+export function getCurrencyFlag(code: string): string {
+  const flags: Record<string, string> = {
+    USD: '🇺🇸', EUR: '🇪🇺', GBP: '🇬🇧', JPY: '🇯🇵', CNY: '🇨🇳',
+    THB: '🇹🇭', SGD: '🇸🇬', MYR: '🇲🇾', INR: '🇮🇳', KRW: '🇰🇷',
+    AUD: '🇦🇺', CAD: '🇨🇦', CHF: '🇨🇭', HKD: '🇭🇰', IDR: '🇮🇩',
+    VND: '🇻🇳', AED: '🇦🇪', SAR: '🇸🇦', NZD: '🇳🇿', BDT: '🇧🇩',
+    PKR: '🇵🇰', PHP: '🇵🇭', LKR: '🇱🇰', NPR: '🇳🇵', RUB: '🇷🇺',
+    BRL: '🇧🇷', ZAR: '🇿🇦', TRY: '🇹🇷', KWD: '🇰🇼', QAR: '🇶🇦',
+    MMK: '🇲🇲', TWD: '🇹🇼', SEK: '🇸🇪', NOK: '🇳🇴', DKK: '🇩🇰',
+    PLN: '🇵🇱', CZK: '🇨🇿', HUF: '🇭🇺', MXN: '🇲🇽',
+  };
+  return flags[code.toUpperCase()] || '🌐';
+}
 type BiquoteTick = { symbol: string; description?: string; bid: number; ask: number; timestamp: string; source?: string; marketState?: string; stale?: boolean; quoteAgeSeconds?: number };
 type GlobalMarketQuote = { symbol: string; label: string; tick: BiquoteTick | null; error?: string };
 
@@ -211,7 +226,7 @@ export function FinancialMarketScreen() {
     <section className="rounded-xl border border-primary/20 bg-card p-4 space-y-3">
       <div className="flex items-center gap-2"><Coins size={18} className="text-primary"/><h2 className="font-semibold">FX Reference Converter</h2></div>
       <div className="grid grid-cols-2 gap-2">
-        <label className="text-xs text-muted-foreground space-y-1">ငွေကြေး<select value={currency} onChange={e => setCurrency(e.target.value)} className="w-full rounded-lg border border-border bg-background p-2 text-foreground">{currencies.map(x => <option key={x.code} value={x.code}>{x.code} · {x.name}</option>)}</select></label>
+        <label className="text-xs text-muted-foreground space-y-1"><span className="flex items-center gap-2"><span className="inline-flex h-7 w-7 items-center justify-center overflow-hidden rounded-full border border-border bg-muted text-lg">{getCurrencyFlag(currency)}</span>ငွေကြေး</span><select value={currency} onChange={e => setCurrency(e.target.value)} className="w-full rounded-lg border border-border bg-background p-2 text-foreground">{currencies.map(x => <option key={x.code} value={x.code}>{getCurrencyFlag(x.code)} {x.code} · {x.name}</option>)}</select></label>
         <label className="text-xs text-muted-foreground space-y-1">ပမာဏ<input inputMode="decimal" value={amount} onChange={e => setAmount(normalizeDecimalInput(e.target.value))} className="w-full rounded-lg border border-border bg-background p-2 text-foreground font-mono" placeholder="1"/></label>
       </div>
       <div className="rounded-lg bg-primary/10 p-3"><p className="text-xs text-muted-foreground">ငွေလဲဆိုင်က သင့်ထံမှ ဝယ်ယူသည့်နှုန်း (Buy) ဖြင့် MMK တန်ဖိုး</p><p className="text-2xl font-bold text-primary font-mono">{converted === null ? '—' : fmt(converted) + ' ကျပ်'}</p><p className="text-[10px] text-muted-foreground">၁ {currency} = {selected ? fmt(selected.buy, 4) : '—'} MMK</p></div>
@@ -221,7 +236,7 @@ export function FinancialMarketScreen() {
       <div className="flex items-center justify-between"><h2 className="font-semibold">ပြင်ပဈေးကွက် ငွေကြေးများ</h2><span className="text-[10px] text-muted-foreground">{currencies.length} pairs</span></div>
       <div className="overflow-hidden rounded-xl border border-border bg-card">
         <div className="grid grid-cols-[1fr_auto_auto] gap-3 border-b border-border px-3 py-2 text-[10px] text-muted-foreground"><span>Currency</span><span>Ref. Buy · MMK</span><span>Ref. Sell · MMK</span></div>
-        {currencies.map(x => <button key={x.code} onClick={() => { setCurrency(x.code); setAmount('1'); }} className="grid w-full grid-cols-[1fr_auto_auto] items-center gap-3 border-b border-border/60 px-3 py-2.5 text-left last:border-0 hover:bg-primary/5"><span><strong className="text-sm">{x.code}</strong><span className="block text-[10px] text-muted-foreground">{x.name}</span><span className="block text-[9px] text-muted-foreground">{new Date(x.recorded_at).toLocaleTimeString('my-MM')}</span></span><span className="font-mono text-xs text-emerald-500 tabular-nums">{fmt(x.buy, 2)}</span><span className="font-mono text-xs text-primary tabular-nums">{fmt(x.sell, 2)}</span></button>)}
+        {currencies.map(x => <button key={x.code} onClick={() => { setCurrency(x.code); setAmount('1'); }} className="grid w-full grid-cols-[1fr_auto_auto] items-center gap-3 border-b border-border/60 px-3 py-2.5 text-left last:border-0 hover:bg-primary/5"><span className="flex min-w-0 items-center gap-2"><span className="inline-flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-muted text-xl shadow-sm">{getCurrencyFlag(x.code)}</span><span className="min-w-0"><strong className="text-sm">{x.code}</strong><span className="block truncate text-[10px] text-muted-foreground">{x.name}</span><span className="block text-[9px] text-muted-foreground">{new Date(x.recorded_at).toLocaleTimeString('my-MM')}</span></span></span><span className="font-mono text-xs text-emerald-500 tabular-nums">{fmt(x.buy, 2)}</span><span className="font-mono text-xs text-primary tabular-nums">{fmt(x.sell, 2)}</span></button>)}
         {!currencies.length && <p className="p-4 text-center text-sm text-muted-foreground">FX Reference Feed ကို ရယူနေပါသည်.</p>}
       </div>
       <p className="text-[10px] text-muted-foreground">Source: SetLive · Reference data only; not verified dealer quotes.</p>

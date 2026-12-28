@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Settings, Check, Palette } from 'lucide-react';
+import { Settings, Check, Palette, UserRound, Phone, Music2, Facebook, ExternalLink } from 'lucide-react';
 import { AppFooter } from '@/components/AppFooter';
 import { APP_THEMES, useAppTheme, type AppThemeId } from '@/components/AppThemeProvider';
 
@@ -28,6 +28,11 @@ export function SettingsScreen() {
     appearance: language === 'my' ? 'အသွင်အပြင်ပုံစံ' : 'App Style',
     appearanceDesc: language === 'my' ? 'ကြိုက်နှစ်သက်ရာ ဒီဇိုင်းကို ရွေးချယ်ပါ။ ချက်ချင်းပြောင်းလဲပါမည်။' : 'Choose a design. Changes apply instantly.',
     lang: language === 'my' ? 'ဘာသာစကား' : 'Language',
+    contact: language === 'my' ? 'အကြံပြုရန်နှင့် ဆွေးနွေးရန်' : 'Feedback & Discussion',
+    contactDesc: language === 'my' ? 'အကြံပြုချက်များ၊ မေးမြန်းမှုများနှင့် ဆွေးနွေးလိုသည်များကို ဆက်သွယ်နိုင်ပါသည်။' : 'Contact us with suggestions, questions, or feedback.',
+    phone: language === 'my' ? 'ဖုန်းဖြင့် ဆက်သွယ်ရန်' : 'Call',
+    facebook: language === 'my' ? 'Facebook စာမျက်နှာ' : 'Facebook Page',
+    tiktok: language === 'my' ? 'TikTok အကောင့်' : 'TikTok Account',
   };
 
   return (
@@ -90,6 +95,53 @@ export function SettingsScreen() {
               <span>{l.flag}</span> {l.label}
             </button>
           ))}
+        </div>
+      </section>
+
+      <section className="relative overflow-hidden bg-card rounded-2xl p-4 border border-border space-y-4">
+        <div className="absolute -right-8 -top-8 w-28 h-28 rounded-full bg-primary/10 blur-2xl pointer-events-none" />
+        <div className="relative flex items-center gap-3">
+          <div className="w-11 h-11 rounded-2xl bg-primary/15 border border-primary/20 flex items-center justify-center">
+            <UserRound size={21} className="text-primary" />
+          </div>
+          <div className="min-w-0">
+            <h2 className="text-sm font-bold text-foreground">{t.contact}</h2>
+            <p className="text-xs text-muted-foreground mt-1">{t.contactDesc}</p>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-border bg-background/70 p-3">
+          <p className="text-[11px] uppercase tracking-wider text-muted-foreground mb-1">Contact Person</p>
+          <p className="text-base font-semibold text-foreground">MinThitSarAung</p>
+        </div>
+
+        <div className="grid gap-2">
+          <a href="tel:09777429848" className="group flex items-center gap-3 rounded-xl border border-border bg-background p-3 transition-colors hover:border-primary/50 hover:bg-primary/5">
+            <span className="w-10 h-10 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-500"><Phone size={19} /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-xs text-muted-foreground">{t.phone}</span>
+              <span className="block text-sm font-semibold text-foreground">09777429848</span>
+            </span>
+            <ExternalLink size={15} className="text-muted-foreground group-hover:text-primary" />
+          </a>
+
+          <a href="https://www.tiktok.com/@thitsargoldsmith" target="_blank" rel="noopener noreferrer" className="group flex items-center gap-3 rounded-xl border border-border bg-background p-3 transition-colors hover:border-primary/50 hover:bg-primary/5">
+            <span className="w-10 h-10 rounded-xl bg-black/5 dark:bg-white/10 flex items-center justify-center text-foreground"><Music2 size={20} /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-xs text-muted-foreground">{t.tiktok}</span>
+              <span className="block text-sm font-semibold text-foreground"> @thitsargoldsmith </span>
+            </span>
+            <ExternalLink size={15} className="text-muted-foreground group-hover:text-primary" />
+          </a>
+
+          <a href="https://www.facebook.com/ThitSarJewelleryGoldsmiths" target="_blank" rel="noopener noreferrer" className="group flex items-center gap-3 rounded-xl border border-border bg-background p-3 transition-colors hover:border-primary/50 hover:bg-primary/5">
+            <span className="w-10 h-10 rounded-xl bg-blue-600/10 flex items-center justify-center text-blue-600"><Facebook size={20} /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-xs text-muted-foreground">{t.facebook}</span>
+              <span className="block text-sm font-semibold text-foreground">ThitSar Jewellery Goldsmiths</span>
+            </span>
+            <ExternalLink size={15} className="text-muted-foreground group-hover:text-primary" />
+          </a>
         </div>
       </section>
 

@@ -11,6 +11,8 @@ on:
 jobs:
   verify-and-build:
     runs-on: ubuntu-latest
+    env:
+      ANDROID_VERSION_CODE: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
 

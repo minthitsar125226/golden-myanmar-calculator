@@ -543,3 +543,72 @@
     transform: none;
   }
 }
+
+/* New visual identities: soft cute pink and futuristic robot-tech. */
+:root[data-theme="cute-pink"] body,
+:root[data-theme="cute-pink"] .home-screen {
+  background-image: radial-gradient(ellipse at 10% 0%, hsl(334 85% 88% / .55), transparent 42%),
+    radial-gradient(ellipse at 100% 30%, hsl(336 100% 92% / .8), transparent 38%);
+}
+:root[data-theme="cute-pink"] .bg-card,
+:root[data-theme="cute-pink"] main > section,
+:root[data-theme="cute-pink"] main article {
+  border: 1px solid hsl(336 55% 84% / .95) !important;
+  border-radius: 1.35rem !important;
+  background-image: linear-gradient(145deg, #fff 0%, #fff8fb 100%) !important;
+  box-shadow: 0 8px 24px hsl(334 55% 65% / .12), inset 0 1px 0 #fff !important;
+}
+:root[data-theme="cute-pink"] nav {
+  background: hsl(0 0% 100% / .96);
+  border-top: 1px solid hsl(336 55% 84%) !important;
+  box-shadow: 0 -6px 22px hsl(334 55% 65% / .1) !important;
+  backdrop-filter: blur(16px);
+}
+:root[data-theme="cute-pink"] .home-hero {
+  border: 1px solid hsl(336 65% 86%);
+  border-radius: 1.6rem;
+  background: linear-gradient(145deg, #fff, #fff0f6);
+}
+:root[data-theme="cute-pink"] button[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px hsl(334 72% 62% / .22), 0 5px 16px hsl(334 55% 65% / .16);
+}
+:root[data-theme="cute-pink"] .calculator-result-panel {
+  background: linear-gradient(135deg, #fff, #fff0f6);
+  border-color: hsl(334 72% 72% / .65);
+}
+:root[data-theme="robot-tech"] body,
+:root[data-theme="robot-tech"] .home-screen {
+  background-image: radial-gradient(ellipse at 15% 0%, hsl(185 78% 52% / .12), transparent 38%),
+    linear-gradient(180deg, hsl(205 68% 8%), hsl(207 65% 6%));
+}
+:root[data-theme="robot-tech"] .bg-card,
+:root[data-theme="robot-tech"] main > section,
+:root[data-theme="robot-tech"] main article {
+  border: 1px solid hsl(188 55% 30% / .85) !important;
+  border-radius: .7rem !important;
+  background-image: linear-gradient(145deg, hsl(205 55% 14%), hsl(205 68% 9%)) !important;
+  box-shadow: 0 0 0 1px hsl(185 78% 52% / .06), 0 8px 24px hsl(205 75% 3% / .35), inset 0 1px 0 hsl(185 78% 75% / .07) !important;
+}
+:root[data-theme="robot-tech"] nav {
+  background: hsl(205 68% 7% / .96);
+  border-top: 1px solid hsl(185 78% 52% / .4) !important;
+  box-shadow: 0 -8px 26px hsl(185 78% 52% / .08) !important;
+  backdrop-filter: blur(16px);
+}
+:root[data-theme="robot-tech"] .home-hero {
+  border: 1px solid hsl(185 78% 52% / .3);
+  background: linear-gradient(145deg, hsl(205 55% 15%), hsl(205 68% 8%));
+  box-shadow: inset 0 0 28px hsl(185 78% 52% / .05), 0 0 22px hsl(185 78% 52% / .08);
+}
+:root[data-theme="robot-tech"] .home-hero h1,
+:root[data-theme="robot-tech"] main h1,
+:root[data-theme="robot-tech"] main h2 {
+  text-shadow: 0 0 14px hsl(185 78% 52% / .18);
+}
+:root[data-theme="robot-tech"] .calculator-result-panel {
+  background: linear-gradient(120deg, hsl(205 55% 16%), hsl(205 68% 8%));
+  border-color: hsl(185 78% 52% / .42);
+}
+:root[data-theme="robot-tech"] button[aria-pressed="true"] {
+  box-shadow: 0 0 0 1px hsl(185 78% 52% / .5), 0 0 18px hsl(185 78% 52% / .15);
+}

@@ -1,6 +1,6 @@
 import { createContext, useContext, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 
-export type AppThemeId = "royal-gold" | "minimal-light" | "midnight-blue" | "emerald-luxury" | "classic-myanmar";
+export type AppThemeId = "royal-gold" | "minimal-light" | "midnight-blue" | "emerald-luxury" | "classic-myanmar" | "cute-pink" | "robot-tech";
 
 type ThemeTokens = Record<string, string>;
 
@@ -29,6 +29,16 @@ export const APP_THEMES: { id: AppThemeId; name: string; description: string; sw
     id: "classic-myanmar", name: "Classic Myanmar", description: "ရိုးရာအညိုနဲ့ ကြေးဝါရောင်",
     swatches: ["#26180f", "#c58b48", "#49301d"],
     tokens: { background:"27 42% 11%", foreground:"34 55% 68%", card:"27 38% 15%", "card-foreground":"34 52% 72%", popover:"27 38% 15%", "popover-foreground":"34 52% 72%", primary:"34 55% 56%", "primary-foreground":"27 42% 10%", secondary:"27 32% 23%", "secondary-foreground":"34 52% 72%", muted:"27 25% 20%", "muted-foreground":"30 20% 58%", accent:"30 35% 31%", "accent-foreground":"34 52% 72%", destructive:"0 68% 55%", "destructive-foreground":"0 0% 100%", border:"31 32% 31%", input:"27 32% 18%", ring:"34 55% 56%", gold:"34 55% 56%", "gold-muted":"30 35% 38%", "surface-1":"27 38% 15%", "surface-2":"27 32% 23%" }
+  },
+  {
+    id: "cute-pink", name: "Cute Pink", description: "ပန်းရောင်နုနှင့် အဖြူရောင် ချစ်စရာပုံစံ",
+    swatches: ["#fff1f6", "#e879a8", "#ffd6e5"],
+    tokens: { background:"340 100% 98%", foreground:"334 48% 31%", card:"0 0% 100%", "card-foreground":"334 48% 27%", popover:"0 0% 100%", "popover-foreground":"334 48% 27%", primary:"334 72% 62%", "primary-foreground":"0 0% 100%", secondary:"336 100% 94%", "secondary-foreground":"334 48% 27%", muted:"336 55% 94%", "muted-foreground":"334 20% 47%", accent:"336 85% 90%", "accent-foreground":"334 48% 27%", destructive:"0 72% 52%", "destructive-foreground":"0 0% 100%", border:"336 48% 86%", input:"336 55% 96%", ring:"334 72% 62%", gold:"334 72% 62%", "gold-muted":"336 50% 78%", "surface-1":"0 0% 100%", "surface-2":"336 100% 96%" }
+  },
+  {
+    id: "robot-tech", name: "Robot Tech", description: "သိပ္ပံဆန်သော နည်းပညာနှင့် AI စက်ရုပ်ပုံစံ",
+    swatches: ["#071827", "#32d7e8", "#15364b"],
+    tokens: { background:"205 68% 8%", foreground:"185 82% 67%", card:"205 55% 12%", "card-foreground":"185 70% 72%", popover:"205 55% 12%", "popover-foreground":"185 70% 72%", primary:"185 78% 52%", "primary-foreground":"205 68% 8%", secondary:"202 48% 19%", "secondary-foreground":"185 70% 72%", muted:"202 38% 17%", "muted-foreground":"195 28% 62%", accent:"190 55% 24%", "accent-foreground":"185 70% 72%", destructive:"0 72% 55%", "destructive-foreground":"0 0% 100%", border:"188 55% 30%", input:"205 48% 15%", ring:"185 78% 52%", gold:"185 78% 52%", "gold-muted":"190 45% 35%", "surface-1":"205 55% 12%", "surface-2":"202 48% 19%" }
   }
 ];
 
@@ -58,6 +68,8 @@ function applyTheme(themeId: AppThemeId) {
     "midnight-blue": { radius: "1.1rem", shadow: "0 12px 32px hsl(220 70% 3% / 0.42)" },
     "emerald-luxury": { radius: "1.25rem", shadow: "0 14px 34px hsl(165 65% 3% / 0.34)" },
     "classic-myanmar": { radius: "0.45rem", shadow: "0 5px 16px hsl(20 45% 3% / 0.28)" },
+    "cute-pink": { radius: "1.35rem", shadow: "0 10px 28px hsl(334 55% 55% / 0.13)" },
+    "robot-tech": { radius: "0.7rem", shadow: "0 0 22px hsl(185 78% 52% / 0.12)" },
   };
   root.style.setProperty("--radius", themeShape[selected.id].radius);
   root.style.setProperty("--theme-card-shadow", themeShape[selected.id].shadow);

@@ -26,7 +26,7 @@ export function BottomNav({ active, onChange }: Props) {
           ? 'bottom-0 left-0 right-0 border-t-4 border-double border-primary/50 bg-background'
           : 'bottom-0 left-0 right-0 border-t border-primary/30 bg-background/95 shadow-[0_-8px_28px_hsl(0_0%_0%/0.25)]';
 
-  return <nav aria-label="Main navigation" className={`fixed z-50 flex items-center justify-around px-1 pb-safe pt-2 backdrop-blur-xl ${navShape}`}>
+  return <nav aria-label="Main navigation" className={`fixed z-50 flex h-[calc(68px+env(safe-area-inset-bottom))] items-center justify-around px-1 pb-safe pt-1 backdrop-blur-xl ${navShape}`}>
     {items.map(({ id, icon: Icon, label }) => {
       const isActive = active === id;
       const activeShape = theme === 'minimal-light'
@@ -39,10 +39,10 @@ export function BottomNav({ active, onChange }: Props) {
               ? 'rounded-sm border-b-2 border-primary text-primary'
               : 'rounded-lg text-primary drop-shadow-[0_0_8px_hsl(43_76%_52%/0.5)]';
       return <button key={id} type="button" onClick={() => onChange(id)} aria-current={isActive ? 'page' : undefined}
-        className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-1 px-0.5 py-2 transition-all ${isActive ? activeShape : 'text-muted-foreground'}`}>
+        className={`flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-0.5 py-0 transition-colors ${isActive ? activeShape : 'text-muted-foreground'}`}>
         <Icon size={theme === 'minimal-light' ? 19 : 21} strokeWidth={isActive ? 2.5 : 1.5}/>
         <span className="whitespace-nowrap text-[9px] font-medium">{label}</span>
-        {isActive && theme === 'emerald-luxury' && <span className="h-1 w-4 rounded-full bg-primary" />}
+        <span aria-hidden="true" className={`h-1 w-4 rounded-full bg-primary ${isActive && theme === 'emerald-luxury' ? 'opacity-100' : 'opacity-0'}`} />
       </button>;
     })}
   </nav>;

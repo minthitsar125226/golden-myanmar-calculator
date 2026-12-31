@@ -1,6 +1,6 @@
 import { createContext, useContext, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 
-export type AppThemeId = "royal-gold" | "minimal-light" | "midnight-blue" | "emerald-luxury" | "classic-myanmar";
+export type AppThemeId = "royal-gold" | "minimal-light" | "midnight-blue" | "emerald-luxury" | "classic-myanmar" | "cute-pink" | "robot-tech";
 
 type ThemeTokens = Record<string, string>;
 
@@ -29,7 +29,7 @@ export const APP_THEMES: { id: AppThemeId; name: string; description: string; sw
     id: "classic-myanmar", name: "Classic Myanmar", description: "ရိုးရာအညိုနဲ့ ကြေးဝါရောင်",
     swatches: ["#26180f", "#c58b48", "#49301d"],
     tokens: { background:"27 42% 11%", foreground:"34 55% 68%", card:"27 38% 15%", "card-foreground":"34 52% 72%", popover:"27 38% 15%", "popover-foreground":"34 52% 72%", primary:"34 55% 56%", "primary-foreground":"27 42% 10%", secondary:"27 32% 23%", "secondary-foreground":"34 52% 72%", muted:"27 25% 20%", "muted-foreground":"30 20% 58%", accent:"30 35% 31%", "accent-foreground":"34 52% 72%", destructive:"0 68% 55%", "destructive-foreground":"0 0% 100%", border:"31 32% 31%", input:"27 32% 18%", ring:"34 55% 56%", gold:"34 55% 56%", "gold-muted":"30 35% 38%", "surface-1":"27 38% 15%", "surface-2":"27 32% 23%" }
-  }
+  },
   {
     id: "cute-pink", name: "Cute Pink", description: "ပန်းရောင်နုနှင့် အဖြူရောင် ချစ်စရာပုံစံ",
     swatches: ["#fff1f6", "#e879a8", "#ffd6e5"],

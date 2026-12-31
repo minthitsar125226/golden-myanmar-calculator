@@ -47,31 +47,60 @@ export function SettingsScreen() {
         </div>
       </div>
 
-      <section className="bg-card rounded-2xl p-4 border border-border space-y-3">
+      <section className="settings-section bg-card border border-border space-y-3">
         <div className="flex items-center gap-2">
           <Palette size={17} className="text-primary" />
           <h2 className="text-sm font-semibold text-foreground">{t.appearance}</h2>
         </div>
         <p className="text-xs text-muted-foreground">{t.appearanceDesc}</p>
-        <div className="grid grid-cols-1 gap-2">
+        <div className="grid grid-cols-2 gap-3">
           {APP_THEMES.map((item) => {
             const selected = theme === item.id;
+            const themeDetail: Record<AppThemeId, string> = {
+              'royal-gold': 'ရွှေရောင်အလှဆင်မှုနှင့် နက်ညိုရောင် Premium ပုံစံ',
+              'minimal-light': 'Cream အဖြူရောင်၊ သန့်ရှင်းပေါ့ပါးပြီး ဖတ်ရလွယ်သောပုံစံ',
+              'midnight-blue': 'နက်ပြာရောင်၊ ရွှေရောင် Highlight နှင့် ခေတ်မီပုံစံ',
+              'emerald-luxury': 'မြစိမ်းရောင်နှင့် ရွှေရောင် Luxury အပြင်အဆင်',
+              'classic-myanmar': 'ရိုးရာအညို၊ ကြေးဝါရောင်နှင့် အနုစိတ်ဘောင်ပုံစံ',
+            };
             return (
               <button
                 key={item.id}
                 type="button"
                 aria-pressed={selected}
+                aria-label={`${item.name} theme ${selected ? 'selected' : 'select'}`}
                 onClick={() => setTheme(item.id as AppThemeId)}
-                className={`w-full flex items-center gap-3 rounded-xl border p-3 text-left transition-colors ${selected ? 'border-primary bg-primary/10 ring-1 ring-primary/30' : 'border-border bg-background hover:bg-muted/60'}`}
+                className={`theme-picker-card relative flex min-w-0 flex-col border text-left transition-all ${selected ? 'border-primary' : 'border-border hover:border-primary/50'}`}
               >
-                <span className="flex shrink-0 overflow-hidden rounded-lg border border-border">
-                  {item.swatches.map((color) => <span key={color} className="h-10 w-4" style={{ backgroundColor: color }} />)}
+                <div
+                  className="theme-picker-preview w-full"
+                  style={{ background: item.swatches[0], color: item.swatches[1] }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="theme-picker-preview-caption" style={{ color: item.swatches[1] }}>SHWE PANTEIN</span>
+                    <span className="flex h-5 w-5 items-center justify-center rounded-full border text-[10px]" style={{ borderColor: item.swatches[1], color: item.swatches[1] }}>
+                      {selected ? <Check size={12} /> : '✦'}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="theme-picker-preview-title block" style={{ color: item.swatches[1] }}>၁ ကျပ်သား</span>
+                    <span className="theme-picker-preview-value block" style={{ color: item.swatches[1] }}>16.606 g</span>
+                    <span className="theme-picker-preview-caption block" style={{ color: item.swatches[1] }}>ရွှေအလေးချိန်</span>
+                  </div>
+                  <div className="theme-picker-swatch w-full" style={{ background: item.swatches[1] }} />
+                </div>
+                <span className="flex w-full flex-1 flex-col gap-1 p-3">
+                  <span className="flex items-center gap-1.5">
+                    <span className="min-w-0 flex-1 text-xs font-bold text-foreground">{item.name}</span>
+                    {selected && <Check size={14} className="shrink-0 text-primary" />}
+                  </span>
+                  <span className="text-[10px] leading-relaxed text-muted-foreground">{themeDetail[item.id]}</span>
+                  <span className="mt-1 flex gap-1.5">
+                    {item.swatches.map((color) => (
+                      <span key={color} className="h-2.5 w-2.5 rounded-full border border-border/50" style={{ backgroundColor: color }} />
+                    ))}
+                  </span>
                 </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-semibold text-foreground">{item.name}</span>
-                  <span className="block text-[11px] text-muted-foreground">{item.description}</span>
-                </span>
-                {selected && <Check size={18} className="shrink-0 text-primary" />}
               </button>
             );
           })}

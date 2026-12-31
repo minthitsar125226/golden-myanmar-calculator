@@ -83,8 +83,8 @@ export function SizingScreen() {
   const [mode, setMode] = useState<MeasureMode>('ring');
   const [system, setSystem] = useState<InputSystem>('metric');
   const [kind, setKind] = useState<MeasureKind>('diameter');
-  const [metricValue, setMetricValue] = useState('17.3');
-  const [imperialValue, setImperialValue] = useState('0.6811');
+  // Shared value converted whenever the selected unit changes.
+  const [inputValue, setInputValue] = useState('17.3');
   const [ruler, setRuler] = useState<MyanmarRulerLength>(initialRuler);
 
   const inputNanometres = useMemo(() => {
@@ -92,10 +92,25 @@ export function SizingScreen() {
       const hasValue = ruler.feet + ruler.inches + ruler.pae + ruler.pyar > 0;
       return hasValue ? myanmarRulerToNanometres(ruler) : null;
     }
-    const value = parsePositive(system === 'metric' ? metricValue : imperialValue);
+    const value = parsePositive(inputValue);
     if (value === null) return null;
-    return lengthToNanometres(String(value), system === 'metric' ? 'mm' : 'in');
-  }, [system, metricValue, imperialValue, ruler]);
+    return lengthToNanometres(inputValue, system === 'metric' ? 'mm' : 'in');
+  }, [system, inputValue, ruler]);
+
+  const changeSystem = (nextSystem: InputSystem) => {
+    if (nextSystem === system) return;
+    const currentNm = system === 'myanmar'
+      ? (ruler.feet + ruler.inches + ruler.pae + ruler.pyar > 0 ? myanmarRulerToNanometres(ruler) : null)
+      : (parsePositive(inputValue) ? lengthToNanometres(inputValue, system === 'metric' ? 'mm' : 'in') : null);
+    if (nextSystem === 'myanmar') {
+      setRuler(currentNm === null ? initialRuler : nanometresToMyanmarRuler(currentNm).ruler);
+    } else if (currentNm !== null) {
+      setInputValue(formatLength(currentNm, nextSystem === 'metric' ? 'mm' : 'in', nextSystem === 'metric' ? 6 : 8));
+    } else {
+      setInputValue('');
+    }
+    setSystem(nextSystem);
+  };
 
   const result = useMemo(() => {
     if (inputNanometres === null) return null;
@@ -115,6 +130,8 @@ export function SizingScreen() {
       circumferenceMm,
       ringSize: closestRingSize(diameterMm),
       myanmarSize: closestMyanmarSize(diameterMm),
+      usInRange: diameterMm >= RING_SIZES[0].mm && diameterMm <= RING_SIZES[RING_SIZES.length - 1].mm,
+      myanmarInRange: diameterMm >= MYANMAR_RING_SIZES[0].diameterMm && diameterMm <= MYANMAR_RING_SIZES[MYANMAR_RING_SIZES.length - 1].diameterMm,
       rulerDiameter: nanometresToMyanmarRuler(diameterNm).ruler,
       rulerCircumference: nanometresToMyanmarRuler(circumferenceNm).ruler,
       isoSize: Math.round(circumferenceMm),
@@ -129,11 +146,13 @@ export function SizingScreen() {
     setMode(nextMode);
     setKind('diameter');
     if (nextMode === 'bangle') {
-      setMetricValue('60');
-      setImperialValue('2.3622');
+      setSystem('metric');
+      setInputValue('60');
+      setRuler(initialRuler);
     } else {
-      setMetricValue('17.3');
-      setImperialValue('0.6811');
+      setSystem('metric');
+      setInputValue('17.3');
+      setRuler(initialRuler);
     }
   };
 
@@ -168,7 +187,7 @@ export function SizingScreen() {
             ['metric', 'Metric (mm)'],
             ['imperial', 'Imperial (in)'],
           ] as const).map(([value, label]) => (
-            <button key={value} type="button" onClick={() => setSystem(value)}
+            <button key={value} type="button" onClick={() => changeSystem(value)}
               aria-pressed={system === value}
               className={`rounded-lg border px-2 py-2 text-xs ${system === value ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground'}`}>
               {label}
@@ -190,8 +209,8 @@ export function SizingScreen() {
         {system === 'metric' && (
           <label className="block space-y-1">
             <span className="text-xs text-muted-foreground">{kind === 'diameter' ? 'အတွင်းအချင်း' : 'ပတ်လည်အရှည်'} (mm)</span>
-            <input type="number" min="0" step="0.01" inputMode="decimal" value={metricValue}
-              onChange={event => setMetricValue(event.target.value)}
+            <input type="number" min="0" step="0.01" inputMode="decimal" value={inputValue}
+              onChange={event => setInputValue(event.target.value)}
               className="w-full rounded-lg bg-muted p-3 font-mono outline-none focus:ring-1 focus:ring-primary" />
           </label>
         )}
@@ -199,8 +218,8 @@ export function SizingScreen() {
         {system === 'imperial' && (
           <label className="block space-y-1">
             <span className="text-xs text-muted-foreground">{kind === 'diameter' ? 'အတွင်းအချင်း' : 'ပတ်လည်အရှည်'} (inch)</span>
-            <input type="number" min="0" step="0.0001" inputMode="decimal" value={imperialValue}
-              onChange={event => setImperialValue(event.target.value)}
+            <input type="number" min="0" step="0.0001" inputMode="decimal" value={inputValue}
+              onChange={event => setInputValue(event.target.value)}
               className="w-full rounded-lg bg-muted p-3 font-mono outline-none focus:ring-1 focus:ring-primary" />
           </label>
         )}
@@ -269,6 +288,7 @@ export function SizingScreen() {
                 <p className="text-2xl font-bold text-primary">US {result.ringSize.size}</p>
                 <p className="text-lg font-bold text-foreground">မြန်မာ MM Size {result.myanmarSize.size}</p>
                 <p className="mt-1 text-sm font-semibold text-foreground">ISO 8653: {result.isoSize} mm</p>
+                {(!result.usInRange || !result.myanmarInRange) && <p role="alert" className="mt-2 text-xs font-semibold text-amber-700">ထည့်သွင်းထားသော အချင်းသည် size ဇယားအတိုင်းအတာပြင်ပတွင် ရှိနေပါသည်။ ပြထားသော size သည် အနီးဆုံးဇယားတန်ဖိုးသာဖြစ်ပြီး fitting အတွက် ထပ်မံစစ်ဆေးပါ။</p>}
                 <p className="text-[10px] text-muted-foreground">ISO အရွယ်အစားသည် အတွင်းပတ်လည်အရှည် (mm) ကို အခြေခံသည်။ US ဇယားပါ အချင်း {result.ringSize.mm.toFixed(1)} mm နှင့် မြန်မာ MM ဇယားပါ ပတ်လည် {result.myanmarSize.circumferenceMm.toFixed(2)} mm တို့သည် အနီးစပ်ဆုံး size များသာဖြစ်သည်။</p>
               </div>
             ) : (
@@ -287,7 +307,7 @@ export function SizingScreen() {
               <p className="mb-3 text-xs font-semibold text-primary">US Size ဇယား — ရွေးချယ်ရန်</p>
               <div className="grid grid-cols-2 gap-1">
                 {RING_SIZES.map(item => (
-                  <button key={item.size} type="button" onClick={() => { setMetricValue(item.mm.toFixed(2)); setSystem('metric'); setKind('diameter'); }} className={`flex justify-between rounded-lg px-3 py-1.5 text-xs font-mono ${result.ringSize.size === item.size ? 'bg-primary/15 text-primary' : 'text-muted-foreground'}`}>
+                  <button key={item.size} type="button" onClick={() => { setInputValue(item.mm.toFixed(2)); setSystem('metric'); setKind('diameter'); setRuler(initialRuler); }} className={`flex justify-between rounded-lg px-3 py-1.5 text-xs font-mono ${result.ringSize.size === item.size ? 'bg-primary/15 text-primary' : 'text-muted-foreground'}`}>
                     <span>US {item.size}</span><span>{item.mm.toFixed(1)} mm</span>
                   </button>
                 ))}
@@ -298,7 +318,7 @@ export function SizingScreen() {
               <p className="mb-3 text-[10px] text-muted-foreground">ဦးထုံရွှေပန်းထိမ်၏ ထုတ်ပြန်ထားသော MM Size ဇယား။ ရွေးချယ်ပါက ဇယားပါ အတွင်းအချင်းဖြင့် တွက်ချက်ပေးမည်။</p>
               <div className="grid grid-cols-2 gap-1">
                 {MYANMAR_RING_SIZES.map(item => <button key={item.size} type="button"
-                  onClick={() => { setMetricValue(item.diameterMm.toFixed(2)); setSystem('metric'); setKind('diameter'); }}
+                  onClick={() => { setInputValue(item.diameterMm.toFixed(2)); setSystem('metric'); setKind('diameter'); setRuler(initialRuler); }}
                   className={`flex justify-between rounded-lg px-3 py-1.5 text-xs font-mono ${result.myanmarSize.size === item.size ? 'bg-primary/15 text-primary' : 'text-muted-foreground'}`}>
                   <span>MM {item.size}</span><span>{item.diameterMm.toFixed(2)} mm</span>
                 </button>)}

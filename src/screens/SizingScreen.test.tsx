@@ -53,6 +53,28 @@ describe('SizingScreen measurement integration', () => {
     expect(screen.getByText('မြန်မာ MM Size 16')).toBeInTheDocument();
   });
 
+  it('preserves the same physical measurement when switching metric and imperial units', () => {
+    render(<SizingScreen />);
+    fireEvent.change(screen.getByLabelText(/အတွင်းအချင်း.*mm/), { target: { value: '18' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Imperial (in)' }));
+    expect(screen.getByLabelText(/အတွင်းအချင်း.*inch/)).toHaveValue(0.70866142);
+    expect(screen.getByText('18.000 mm')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Metric (mm)' }));
+    expect(screen.getByLabelText(/အတွင်းအချင်း.*mm/)).toHaveValue(18);
+    expect(screen.getByText('18.000 mm')).toBeInTheDocument();
+  });
 
+  it('warns when the measured ring diameter is outside the available size charts', () => {
+    render(<SizingScreen />);
+    fireEvent.change(screen.getByLabelText(/အတွင်းအချင်း.*mm/), { target: { value: '30' } });
+    expect(screen.getByRole('alert')).toHaveTextContent(/ဇယားအတိုင်းအတာပြင်ပ/);
+  });
 
+  it('keeps the selected Myanmar MM size after switching measurement units', () => {
+    render(<SizingScreen />);
+    fireEvent.click(screen.getByRole('button', { name: /MM 16/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Imperial (in)' }));
+    expect(screen.getByText('17.830 mm')).toBeInTheDocument();
+    expect(screen.getByLabelText(/အတွင်းအချင်း.*inch/)).toHaveValue(0.7019685);
+  });
 });

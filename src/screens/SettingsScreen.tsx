@@ -62,6 +62,8 @@ export function SettingsScreen() {
               'midnight-blue': 'နက်ပြာရောင်၊ ရွှေရောင် Highlight နှင့် ခေတ်မီပုံစံ',
               'emerald-luxury': 'မြစိမ်းရောင်နှင့် ရွှေရောင် Luxury အပြင်အဆင်',
               'classic-myanmar': 'ရိုးရာအညို၊ ကြေးဝါရောင်နှင့် အနုစိတ်ဘောင်ပုံစံ',
+              'cute-pink': 'ပန်းရောင်နု၊ အဖြူရောင်နှင့် ဝိုင်းဝိုင်းနူးညံ့သော Cute ဒီဇိုင်း',
+              'robot-tech': 'အပြာနက်၊ Neon အလင်းနှင့် စက်ရုပ်ဆန်သော Futuristic ဒီဇိုင်း',
             };
             return (
               <button
